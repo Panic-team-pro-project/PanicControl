@@ -1,4 +1,3 @@
-import type { FormEvent } from 'react';
 
 interface JoinRoomFormProps {
     roomCode: string;
@@ -21,9 +20,9 @@ export function JoinRoomForm({
     onPlayerNameChange,
     onSubmit,
 }: JoinRoomFormProps) {
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-        onSubmit();
+        onSubmit(event);
     }
 
     return (
