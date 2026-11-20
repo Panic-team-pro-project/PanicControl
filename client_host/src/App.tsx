@@ -3,6 +3,7 @@ import Home from './pages/Home';
 import BonjourMartin from './pages/BonjourMartin';
 import BonjourMartinController from './pages/BonjourMartinController';
 import DevToolsProvider from './devtools/DevToolsProvider';
+import BasicController from './pages/BasicController';
 
 export default function App() {
     return (
@@ -24,6 +25,7 @@ export default function App() {
                         path="/bonjour-martin-controller"
                         element={<BonjourMartinController />}
                     />
+                    <Route path="/basic" element={<BasicController />} />
                     <Route
                         path="*"
                         element={
