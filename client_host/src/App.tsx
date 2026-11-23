@@ -4,6 +4,7 @@ import BonjourMartin from './pages/BonjourMartin';
 import BonjourMartinController from './pages/BonjourMartinController';
 import DevToolsProvider from './devtools/DevToolsProvider';
 import BasicController from './pages/BasicController';
+import EpiAirConsole from './pages/EpiAirConsole';
 
 export default function App() {
     return (
@@ -26,6 +27,7 @@ export default function App() {
                         element={<BonjourMartinController />}
                     />
                     <Route path="/basic" element={<BasicController />} />
+                    <Route path="/airconsole" element={<EpiAirConsole />} />
                     <Route
                         path="*"
                         element={

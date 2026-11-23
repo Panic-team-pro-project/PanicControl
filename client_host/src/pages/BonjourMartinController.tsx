@@ -9,10 +9,10 @@ import { PLAYER_ALREADY_CONNECTED } from '../controller/controllerUi';
 
 import { useTouchProtection } from '../hooks/useTouchProtection';
 
-import { ControllerHeader } from '../components/controller/ControllerHeader';
 import { JoinRoomForm } from '../components/controller/JoinRoomForm';
 import { RoomBanner } from '../components/controller/RoomBanner';
 import { WaitingScreen } from '../components/controller/WaitingScreen';
+import { ControllerHeader } from '../components/controller/ControllerHeader';
 
 export default function Controller() {
     useTouchProtection();
@@ -161,8 +161,6 @@ export default function Controller() {
                     </div>
                 </section>
             )}
-
-            <footer>{gameInfo.name}</footer>
         </main>
     );
 }
