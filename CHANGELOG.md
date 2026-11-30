@@ -49,7 +49,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the virtual controllers send and receive, with filters, pause, clearing and JSON export. The virtual controllers and the log can each be
   moved to a separate window that updates live.
 - SDK: `onTraffic` on `ConsoleSDK` and `ControllerSDK` reports every message sent and received and
-  the connection changes (`TrafficEntry`), for debugging tools, at most 100 entries a second.
+  the connection changes (`TrafficEntry`), for debugging tools.
 - Docs: technical documentation (architecture, data model, real-time protocol, server, SDK architecture) and a game developer guide (SDK reference, manifest, tutorial preview) in `docs/`.
 
 ### Changed

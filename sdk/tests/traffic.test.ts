@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_TRAFFIC_PER_SECOND } from '../src/channel.js';
 import { ConsoleSDK, ControllerSDK } from '../src/index.js';
 import type { TrafficEntry } from '../src/index.js';
 
@@ -225,62 +224,5 @@ describe('onTraffic', () => {
 
         expect(sdk.game).toBeNull();
         expect(stopped).toHaveBeenCalledOnce();
-    });
-});
-
-describe('onTraffic limit', () => {
-    function flood(sdk: ControllerSDK, count: number) {
-        for (let i = 0; i < count; i++) sdk.sendAction('tick', i);
-    }
-
-    it(`reports at most ${MAX_TRAFFIC_PER_SECOND} entries a second, then how many were skipped`, () => {
-        const sdk = new ControllerSDK({ serverUrl: 'http://test' });
-        const { entries } = watch(sdk);
-
-        flood(sdk, MAX_TRAFFIC_PER_SECOND + 30);
-        expect(entries).toHaveLength(MAX_TRAFFIC_PER_SECOND);
-
-        vi.advanceTimersByTime(1000);
-        expect(entries).toHaveLength(MAX_TRAFFIC_PER_SECOND + 1);
-        expect(entries.at(-1)).toMatchObject({ direction: 'system', event: 'skipped', data: 30 });
-    });
-
-    it('starts counting again the next second', () => {
-        const sdk = new ControllerSDK({ serverUrl: 'http://test' });
-        const { entries } = watch(sdk);
-
-        flood(sdk, MAX_TRAFFIC_PER_SECOND + 1);
-        vi.advanceTimersByTime(1000);
-        flood(sdk, 3);
-
-        expect(entries.map((entry) => entry.event).slice(-4)).toEqual([
-            'skipped',
-            'send_action',
-            'send_action',
-            'send_action',
-        ]);
-    });
-
-    it('still sends every message: only the reports are limited', () => {
-        const sdk = new ControllerSDK({ serverUrl: 'http://test' });
-        const socket = lastSocket();
-        const emit = vi.spyOn(socket, 'emit');
-        watch(sdk);
-
-        flood(sdk, MAX_TRAFFIC_PER_SECOND + 30);
-
-        expect(emit).toHaveBeenCalledTimes(MAX_TRAFFIC_PER_SECOND + 30);
-    });
-
-    it('reports nothing skipped once no one listens', () => {
-        const sdk = new ControllerSDK({ serverUrl: 'http://test' });
-        const { entries, off } = watch(sdk);
-
-        flood(sdk, MAX_TRAFFIC_PER_SECOND + 5);
-        off();
-        vi.advanceTimersByTime(1000);
-
-        expect(entries).toHaveLength(MAX_TRAFFIC_PER_SECOND);
-        expect(vi.getTimerCount()).toBe(0);
     });
 });

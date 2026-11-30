@@ -8,10 +8,6 @@ const { ClientEvents, ErrorCodes } = eventsCodes;
 
 const REQUEST_TIMEOUT_MS = 5000;
 
-/** Most `onTraffic` entries reported per second and per SDK. */
-export const MAX_TRAFFIC_PER_SECOND = 100;
-const TRAFFIC_WINDOW_MS = 1000;
-
 type TrafficListener = (entry: TrafficEntry) => void;
 
 // The channel carries every message the SDK exchanges with the platform, so the socket
@@ -22,10 +18,6 @@ export class SocketChannel {
     private readonly socket: Socket;
     private readonly trafficListeners = new Set<TrafficListener>();
     private stopWatching: (() => void) | null = null;
-    private trafficWindowStart = 0;
-    private trafficInWindow = 0;
-    private trafficSkipped = 0;
-    private skippedTimer: ReturnType<typeof setTimeout> | null = null;
 
     constructor(socket: Socket) {
         this.socket = socket;
@@ -106,9 +98,9 @@ export class SocketChannel {
     }
 
     /**
-     * Calls the listener with every message sent and received, and with connection changes, up to
-     * MAX_TRAFFIC_PER_SECOND entries a second. The socket is only watched while at least one
-     * listener exists. Returns the unsubscribe function.
+     * Calls the listener with every message sent and received, and with connection changes.
+     * The socket is only watched while at least one listener exists. Returns the unsubscribe
+     * function.
      */
     onTraffic(listener: TrafficListener): () => void {
         this.trafficListeners.add(listener);
@@ -119,9 +111,6 @@ export class SocketChannel {
             if (this.trafficListeners.size === 0) {
                 this.stopWatching?.();
                 this.stopWatching = null;
-                if (this.skippedTimer) clearTimeout(this.skippedTimer);
-                this.skippedTimer = null;
-                this.trafficSkipped = 0;
             }
         };
     }
@@ -149,47 +138,15 @@ export class SocketChannel {
         };
     }
 
-    // At most MAX_TRAFFIC_PER_SECOND entries a second. Beyond that, entries are skipped and one
-    // `skipped` entry gives their number when the second ends.
     private record(direction: TrafficDirection, event: string, args: unknown[]): void {
         if (this.trafficListeners.size === 0) return;
 
-        const now = Date.now();
-        if (now - this.trafficWindowStart >= TRAFFIC_WINDOW_MS) {
-            this.reportSkipped();
-            this.trafficWindowStart = now;
-            this.trafficInWindow = 0;
-        }
-
-        if (this.trafficInWindow >= MAX_TRAFFIC_PER_SECOND) {
-            this.trafficSkipped++;
-            this.skippedTimer ??= setTimeout(
-                () => this.reportSkipped(),
-                this.trafficWindowStart + TRAFFIC_WINDOW_MS - now,
-            );
-            return;
-        }
-
-        this.trafficInWindow++;
-        this.notify({
+        const entry: TrafficEntry = {
             direction,
             event,
             data: args.length > 1 ? args : args[0],
-            time: now,
-        });
-    }
-
-    private reportSkipped(): void {
-        if (this.skippedTimer) clearTimeout(this.skippedTimer);
-        this.skippedTimer = null;
-        if (this.trafficSkipped === 0) return;
-
-        const skipped = this.trafficSkipped;
-        this.trafficSkipped = 0;
-        this.notify({ direction: 'system', event: 'skipped', data: skipped, time: Date.now() });
-    }
-
-    private notify(entry: TrafficEntry): void {
+            time: Date.now(),
+        };
         for (const listener of [...this.trafficListeners]) listener(entry);
     }
 
