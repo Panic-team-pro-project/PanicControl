@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import ControllerSimulator from './ControllerSimulator';
-import MessageLog from './MessageLog';
-import { InPage, InWindow } from './PopOutPanel';
+import ControllerSimulator from '../simulator/ControllerSimulator';
+import MessageLog from '../log/MessageLog';
+import InPage from './InPage';
+import InWindow from './InWindow';
 import { usePopOutWindow } from './usePopOutWindow';
-import { tabStorage } from './devMode';
-import { useDevTools } from './devToolsContext';
+import { tabStorage } from '../devMode';
+import { useDevTools } from '../devToolsContext';
 import {
     SCREEN_MARGIN,
     clampPosition,

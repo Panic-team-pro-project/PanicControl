@@ -4,7 +4,7 @@ import {
     newController,
     nextBotName,
     normalizeRoomCode,
-} from '../src/devtools/virtualControllers';
+} from '../src/devtools/simulator/virtualControllers';
 
 describe('newController', () => {
     it('starts joining its room, not connected and not host', () => {

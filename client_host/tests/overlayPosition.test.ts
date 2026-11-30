@@ -6,7 +6,7 @@ import {
     keyboardMove,
     readPosition,
     storePosition,
-} from '../src/devtools/overlayPosition';
+} from '../src/devtools/overlay/overlayPosition';
 
 const screen = { width: 1280, height: 800 };
 const overlay = { width: 380, height: 400 };

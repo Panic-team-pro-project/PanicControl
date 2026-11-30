@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ControllerSDK } from 'sdk';
-import { SDK_DEBUG, SERVER_URL } from '../config';
-import type { RecordTraffic } from './useMessageLog';
+import { SDK_DEBUG, SERVER_URL } from '../../config';
+import type { RecordTraffic } from '../log/useMessageLog';
 import { controllerSourceId, newController } from './virtualControllers';
 import type { VirtualController } from './virtualControllers';
 

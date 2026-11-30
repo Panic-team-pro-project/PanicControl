@@ -9,8 +9,8 @@ import {
     formatTime,
     receivedMessages,
     sourcesOf,
-} from '../src/devtools/logEntries';
-import type { LogEntry } from '../src/devtools/logEntries';
+} from '../src/devtools/log/logEntries';
+import type { LogEntry } from '../src/devtools/log/logEntries';
 
 let nextId = 1;
 

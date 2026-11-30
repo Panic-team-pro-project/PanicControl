@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import type { ControllerSDK } from 'sdk';
-import ControllerControls from '../controller/ControllerControls';
-import { useControllerState } from '../controller/useControllerState';
+import ControllerControls from '../../controller/ControllerControls';
+import { useControllerState } from '../../controller/useControllerState';
 
 export default function VirtualGameControls({ sdk, id }: { sdk: ControllerSDK; id: number }) {
     const { game, role, status } = useControllerState(sdk);

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect } from 'react';
 import type { TrafficEntry } from 'sdk';
-import type { MessageLog } from './useMessageLog';
-import type { VirtualControllers } from './useVirtualControllers';
+import type { MessageLog } from './log/useMessageLog';
+import type { VirtualControllers } from './simulator/useVirtualControllers';
 
 export interface TrafficSource {
     onTraffic: (callback: (entry: TrafficEntry) => void) => () => void;

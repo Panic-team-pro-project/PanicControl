@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import '../css/devtools_style.css';
-import DevOverlay from './DevOverlay';
+import DevOverlay from './overlay/DevOverlay';
 import { DevToolsContext, MessageLogContext } from './devToolsContext';
 import type { DevTools, TrafficSource } from './devToolsContext';
 import { isDevShortcut, readDevMode, storeDevMode, tabStorage } from './devMode';
-import { useMessageLog } from './useMessageLog';
-import { useVirtualControllers } from './useVirtualControllers';
+import { useMessageLog } from './log/useMessageLog';
+import { useVirtualControllers } from './simulator/useVirtualControllers';
 
 export default function DevToolsProvider({ children }: { children: ReactNode }) {
     const { search } = useLocation();

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { TrafficDirection } from 'sdk';
-import { useMessageLogView } from './devToolsContext';
+import { useMessageLogView } from '../devToolsContext';
 import {
     DIRECTION_LABELS,
     DIRECTION_SYMBOLS,
@@ -9,18 +9,16 @@ import {
     NO_FILTER,
     countNewSince,
     filterEntries,
-    formatPayload,
-    formatPayloadFull,
-    formatTime,
     sourcesOf,
 } from './logEntries';
-import type { LogEntry, LogFilter } from './logEntries';
+import type { LogFilter } from './logEntries';
+import { exportEntries } from './exportLog';
+import LogLine from './LogLine';
 
 const MAX_SHOWN = 200;
 
 const DIRECTIONS = Object.keys(DIRECTION_LABELS) as TrafficDirection[];
 
-// `windowButton` opens or closes the separate window showing the log
 export default function MessageLog({ windowButton }: { windowButton?: ReactNode }) {
     const { entries: live, pause, setPaused, clear } = useMessageLogView();
     const [filter, setFilter] = useState<LogFilter>(NO_FILTER);
@@ -137,48 +135,4 @@ export default function MessageLog({ windowButton }: { windowButton?: ReactNode 
             )}
         </div>
     );
-}
-
-function LogLine({ entry }: { entry: LogEntry }) {
-    const { direction, event, data, time, source } = entry;
-    const summary = formatPayload(data);
-
-    return (
-        <li className={`devtools-log-line devtools-log-${direction}`}>
-            <details>
-                <summary>
-                    <time className="devtools-log-time">{formatTime(time)}</time>
-                    <span className="devtools-log-direction" title={DIRECTION_LABELS[direction]}>
-                        <span aria-hidden="true">{DIRECTION_SYMBOLS[direction]}</span>
-                        <span className="devtools-sr-only">{DIRECTION_LABELS[direction]}</span>
-                    </span>
-                    <span className="devtools-log-source">{source}</span>
-                    <code className="devtools-log-event">{event}</code>
-                    {summary && <code className="devtools-log-payload">{summary}</code>}
-                </summary>
-                <pre>{formatPayloadFull(data)}</pre>
-            </details>
-        </li>
-    );
-}
-
-// Runs in the document of the clicked button: the overlay's, or the separate window's
-function exportEntries(entries: LogEntry[], doc: Document) {
-    const json = JSON.stringify(
-        entries.map(({ time, source, direction, event, data }) => ({
-            time: new Date(time).toISOString(),
-            source,
-            direction,
-            event,
-            data,
-        })),
-        null,
-        2,
-    );
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-    const link = doc.createElement('a');
-    link.href = url;
-    link.download = `panic-control-log-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
 }
