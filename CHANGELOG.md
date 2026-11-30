@@ -39,6 +39,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Server: `MAX_MESSAGE_BYTES` setting (default 64 KB) limiting game message size.
 - Web: `VITE_SDK_DEBUG=true` turns on the SDK debug logs on the console and controller pages
   (`client_host/.env.example`, Docker build argument).
+- Web: developer mode, to test a game without phones. `?debug` or Ctrl+Shift+D turns it on, in
+  development and production builds. A 🛠 Dev button opens a small see-through window that can be
+  dragged anywhere on the screen, on every page. Its virtual controllers join a room like phones:
+  each one is a real `ControllerSDK`, so the server applies the same rules (player limit, host,
+  reconnection), and they stay connected across pages. They drive the catalogue and the game with
+  the same controls as the phone page, show the player's role and status, send game actions, and
+  list the last game messages they received. A message log tab lists what the console page and
+  the virtual controllers send and receive, with filters, pause, clearing and JSON export. The virtual controllers and the log can each be
+  moved to a separate window that updates live.
+- SDK: `onTraffic` on `ConsoleSDK` and `ControllerSDK` reports every message sent and received and
+  the connection changes (`TrafficEntry`), for debugging tools.
 - Docs: technical documentation (architecture, data model, real-time protocol, server, SDK architecture) and a game developer guide (SDK reference, manifest, tutorial preview) in `docs/`.
 
 ### Changed
@@ -50,6 +61,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   console only and includes `role` and `status`.
 - **BREAKING** Protocol: `disconnected_user` is sent to the console only.
 - Server: reconnecting with the id of a player who is still connected is refused.
+- Web: the phone controller page's in-room controls (d-pad, start and stop, waiting text, French
+  refusal messages) are a shared component, also used by developer mode's virtual controllers.
 
 ### Removed
 
