@@ -49,7 +49,7 @@ export function readPosition(storage: Pick<Storage, 'getItem'> | null): Point | 
             return { x: (value as Point).x, y: (value as Point).y };
         }
     } catch {
-        //
+        // Use the default place
     }
     return null;
 }
@@ -58,6 +58,6 @@ export function storePosition(storage: Pick<Storage, 'setItem'> | null, position
     try {
         storage?.setItem(POSITION_KEY, JSON.stringify(position));
     } catch {
-        //
+        // The overlay still moves, its place is just not remembered
     }
 }

@@ -21,7 +21,7 @@ export function storeDevMode(storage: WritableStorage | null, on: boolean): void
             storage?.removeItem(DEV_MODE_KEY);
         }
     } catch {
-        return;
+        // Developer mode works in this page, but is not remembered after a reload
     }
 }
 
