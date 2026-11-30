@@ -211,7 +211,9 @@ log uses it. Games should use the typed methods above; `onTraffic` is for debugg
 - `data`: the event's argument, an array when there are several, `undefined` when there is none.
 - `time`: `Date.now()` when the message went through the SDK.
 
-The socket is only watched while at least one `onTraffic` listener exists.
+The socket is only watched while at least one `onTraffic` listener exists. At most 100 entries a
+second are reported per SDK; the others are dropped from the reports, but every message is still
+sent and received.
 
 ```ts
 const off = sdk.onTraffic(({ direction, event, data }) => {

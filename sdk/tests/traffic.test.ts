@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_RECORDS_PER_SECOND } from '../src/channel.js';
 import { ConsoleSDK, ControllerSDK } from '../src/index.js';
 import type { TrafficEntry } from '../src/index.js';
 
@@ -224,5 +225,41 @@ describe('onTraffic', () => {
 
         expect(sdk.game).toBeNull();
         expect(stopped).toHaveBeenCalledOnce();
+    });
+});
+
+describe('onTraffic limit', () => {
+    function flood(sdk: ControllerSDK, count: number) {
+        for (let i = 0; i < count; i++) sdk.sendAction('tick', i);
+    }
+
+    it(`reports at most ${MAX_RECORDS_PER_SECOND} entries a second`, () => {
+        const sdk = new ControllerSDK({ serverUrl: 'http://test' });
+        const { entries } = watch(sdk);
+
+        flood(sdk, MAX_RECORDS_PER_SECOND + 30);
+
+        expect(entries).toHaveLength(MAX_RECORDS_PER_SECOND);
+    });
+
+    it('reports again the next second', () => {
+        const sdk = new ControllerSDK({ serverUrl: 'http://test' });
+        const { entries } = watch(sdk);
+
+        flood(sdk, MAX_RECORDS_PER_SECOND + 30);
+        vi.advanceTimersByTime(1000);
+        flood(sdk, 3);
+
+        expect(entries).toHaveLength(MAX_RECORDS_PER_SECOND + 3);
+    });
+
+    it('still sends every message: only the reports are limited', () => {
+        const sdk = new ControllerSDK({ serverUrl: 'http://test' });
+        const emit = vi.spyOn(lastSocket(), 'emit');
+        watch(sdk);
+
+        flood(sdk, MAX_RECORDS_PER_SECOND + 30);
+
+        expect(emit).toHaveBeenCalledTimes(MAX_RECORDS_PER_SECOND + 30);
     });
 });

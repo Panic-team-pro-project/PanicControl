@@ -138,6 +138,7 @@ then `↓ game_message` on every box.
 - **Vider** empties the log, and **Exporter en JSON**
   downloads the messages currently shown, to attach to a bug report.
 - **⧉ Ouvrir dans une fenêtre** moves the log to its own window, as for the virtual controllers.
+- Each source reports at most 100 messages a second: during a burst, the others are not in the log.
 - The log keeps the last 500 messages and shows the 200 most recent of the filtered ones. It
   survives page changes, and empties when the tab is reloaded.
 

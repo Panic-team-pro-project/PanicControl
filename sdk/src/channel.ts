@@ -8,6 +8,10 @@ const { ClientEvents, ErrorCodes } = eventsCodes;
 
 const REQUEST_TIMEOUT_MS = 5000;
 
+/** Most `onTraffic` entries reported per second and per SDK. */
+export const MAX_RECORDS_PER_SECOND = 100;
+const RECORD_WINDOW_MS = 1000;
+
 type TrafficListener = (entry: TrafficEntry) => void;
 
 // The channel carries every message the SDK exchanges with the platform, so the socket
@@ -18,6 +22,8 @@ export class SocketChannel {
     private readonly socket: Socket;
     private readonly trafficListeners = new Set<TrafficListener>();
     private stopWatching: (() => void) | null = null;
+    private recordWindowStart = 0;
+    private recordsInWindow = 0;
 
     constructor(socket: Socket) {
         this.socket = socket;
@@ -138,14 +144,23 @@ export class SocketChannel {
         };
     }
 
+    // At most MAX_RECORDS_PER_SECOND entries a second: beyond that, entries are dropped
     private record(direction: TrafficDirection, event: string, args: unknown[]): void {
         if (this.trafficListeners.size === 0) return;
+
+        const now = Date.now();
+        if (now - this.recordWindowStart >= RECORD_WINDOW_MS) {
+            this.recordWindowStart = now;
+            this.recordsInWindow = 0;
+        }
+        if (this.recordsInWindow >= MAX_RECORDS_PER_SECOND) return;
+        this.recordsInWindow++;
 
         const entry: TrafficEntry = {
             direction,
             event,
             data: args.length > 1 ? args : args[0],
-            time: Date.now(),
+            time: now,
         };
         for (const listener of [...this.trafficListeners]) listener(entry);
     }
