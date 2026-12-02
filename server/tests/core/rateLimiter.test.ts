@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createRateLimiter } from '../../src/core/rateLimiter.js';
 
-function takeAll(limiter: { tryTake(): boolean }, attempts: number): number {
+function takeAll(limiter: { consumeToken(): boolean }, attempts: number): number {
     let taken = 0;
     for (let i = 0; i < attempts; i++) {
-        if (limiter.tryTake()) taken++;
+        if (limiter.consumeToken()) taken++;
     }
     return taken;
 }
