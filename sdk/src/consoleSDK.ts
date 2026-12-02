@@ -2,6 +2,7 @@ import { io } from 'socket.io-client';
 import eventsCodes from 'common';
 import type { GameManifest } from 'common/gameManifest';
 import { SocketChannel } from './channel.js';
+import { PanicControlError } from './errors.js';
 import type { ConsoleSDKOptions, PlayerListInfo } from './Types/consoleTypes.js';
 import type {
     CatalogueState,
@@ -25,6 +26,12 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
     private readonly debug: boolean;
     private currentGame: GameManifest | null = null;
     private currentCatalogue: CatalogueState | null = null;
+
+    private nextPingId = 0;
+    private readonly pendingPings = new Map<
+        number,
+        { playerId: string; startedAt: number; resolve: (ms: number) => void }
+    >();
 
     public roomCode: string | null = null;
 
@@ -58,6 +65,22 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
         this.channel.on(ClientEvents.GAME_STOPPED, () => {
             this.currentGame = null;
         });
+        this.channel.on(
+            ClientEvents.LATENCY_PONG,
+            (data: { playerId?: unknown; pingId?: unknown }) => {
+                if (typeof data?.pingId !== 'number') {
+                    return;
+                }
+
+                const pending = this.pendingPings.get(data.pingId);
+                if (!pending || pending.playerId !== data.playerId) {
+                    return;
+                }
+
+                this.pendingPings.delete(data.pingId);
+                pending.resolve(performance.now() - pending.startedAt);
+            },
+        );
     }
 
     /** The game currently running in the room, `null` in the lobby. */
@@ -99,6 +122,47 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
      */
     onTraffic(callback: (entry: TrafficEntry) => void): () => void {
         return this.channel.onTraffic(callback);
+    }
+
+    /**
+     * Measures the round trip time in milliseconds between this screen and one player's phone
+     * (screen, server, phone, server, screen). The phone answers automatically. The delay
+     * between a press and the screen is about half of it.
+     * Rejects with a `PanicControlError`: `TIMEOUT` when nothing comes back within `timeoutMs`,
+     * or the server error code (`NOT_IN_ROOM`, `NOT_CONSOLE`, `INVALID_PAYLOAD`,
+     * `PLAYER_NOT_FOUND`, `PLAYER_DISCONNECTED`), or `BAD_RESPONSE` for a malformed answer.
+     */
+    async measureLatency(playerId: string, timeoutMs = 2000): Promise<number> {
+        const pingId = this.nextPingId++;
+        const startedAt = performance.now();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const pong = new Promise<number>((resolve, reject) => {
+            this.pendingPings.set(pingId, { playerId, startedAt, resolve });
+            timer = setTimeout(() => {
+                reject(new PanicControlError('TIMEOUT', `No answer from player ${playerId}`));
+            }, timeoutMs);
+        });
+        pong.catch(() => {});
+
+        try {
+            await this.channel.request(ServerEvents.PING_PLAYER, { playerId, pingId }, timeoutMs);
+
+            return await pong;
+        } finally {
+            clearTimeout(timer);
+            this.pendingPings.delete(pingId);
+        }
+    }
+
+    /**
+     * Measures the round trip time in milliseconds between this screen and the server.
+     * Rejects with a `PanicControlError` `TIMEOUT` when the server does not answer in time.
+     */
+    async measureServerLatency(timeoutMs = 2000): Promise<number> {
+        const startedAt = performance.now();
+        await this.channel.request(ServerEvents.PING_SERVER, {}, timeoutMs);
+
+        return performance.now() - startedAt;
     }
 
     /** Closes the connection to the server. */

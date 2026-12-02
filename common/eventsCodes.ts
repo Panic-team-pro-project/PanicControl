@@ -23,6 +23,10 @@ const ClientEvents = {
     PLAYER_ACTION: 'player_action',
     GAME_MESSAGE: 'game_message',
     PLAYER_STATE: 'player_state',
+
+    // latency (developer mode)
+    LATENCY_PING: 'latency_ping',
+    LATENCY_PONG: 'latency_pong',
 } as const;
 
 const ServerEvents = {
@@ -37,6 +41,11 @@ const ServerEvents = {
     SEND_PRIVATE_MESSAGE: 'send_private_message',
     SET_PLAYER_ROLE: 'set_player_role',
     SET_PLAYER_STATUS: 'set_player_status',
+
+    // latency (developer mode)
+    PING_SERVER: 'ping_server',
+    PING_PLAYER: 'ping_player',
+    ANSWER_PING: 'answer_ping',
 } as const;
 
 const ErrorCodes = {

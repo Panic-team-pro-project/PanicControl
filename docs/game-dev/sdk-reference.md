@@ -130,7 +130,21 @@ Used by the platform console page, not by games.
 - `onCatalogueSelection(cb: (selectedGame: GameManifest | null) => void)`: selection moved.
 - `onReconnectedToRoom(cb: (roomCode: string) => void)`: the room was recovered; receives its code.
 - `onRoomClosed(cb: (message: string) => void)`: the room was closed.
+- `measureLatency(playerId: string, timeoutMs = 2000): Promise<number>`: round trip in ms
+  (console, server, phone, server, console) to one player. The phone answers automatically.
+- `measureServerLatency(timeoutMs = 2000): Promise<number>`: round trip in ms to the server only.
 - `disconnect(): void`: closes the connection.
+
+Details of the latency methods:
+
+- The result is a round trip time. The delay between a press and the screen is about half of it.
+- They reject with `PanicControlError` `TIMEOUT` when nothing comes back within `timeoutMs`, and
+  `measureLatency` also with the server error code (`NOT_IN_ROOM`, `NOT_CONSOLE`,
+  `INVALID_PAYLOAD`, `PLAYER_NOT_FOUND`, `PLAYER_DISCONNECTED`) or `BAD_RESPONSE`. A player of
+  another room is `PLAYER_NOT_FOUND`.
+- No game needs to be running.
+- The server accepts 20 pings per second and per connection, shared by all latency events. Extra
+  pings are dropped and end as a `TIMEOUT`.
 
 ## ControllerSDK
 
@@ -202,7 +216,7 @@ Both reject with a plain `Error` carrying the server message (`Room not found`,
 
 Both SDKs have `onTraffic(cb: (entry: TrafficEntry) => void): () => void`. It calls `cb` with
 every message the SDK sends and receives, and with connection changes. Developer mode's message
-log uses it. Games should use the typed methods above; `onTraffic` is for debugging tools.
+log uses it. Games should use the typed methods above; `onTraffic` is for debugging tools. Latency events (ping and pong) are not reported by `onTraffic`.
 
 - `direction`: `'out'` for sent, `'in'` for received, `'system'` for `connect`, `disconnect`,
   `connect_error` and request timeouts.
@@ -292,5 +306,4 @@ Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerC
 - Controller components rendered by the platform, vibration, sensors (with iOS permission and touch
   fallback).
 - Reading the player's accessibility options from the SDK.
-- Developer mode: latency.
 - Pause, turns, scores, achievements and end screen helpers.
