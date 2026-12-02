@@ -32,6 +32,8 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
         number,
         { playerId: string; startedAt: number; resolve: (ms: number) => void }
     >();
+    private readonly cancels = new Set<(error: PanicControlError) => void>();
+    private disconnected = false;
 
     public roomCode: string | null = null;
 
@@ -130,9 +132,11 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
      * between a press and the screen is about half of it.
      * Rejects with a `PanicControlError`: `TIMEOUT` when nothing comes back within `timeoutMs`,
      * or the server error code (`NOT_IN_ROOM`, `NOT_CONSOLE`, `INVALID_PAYLOAD`,
-     * `PLAYER_NOT_FOUND`, `PLAYER_DISCONNECTED`), or `BAD_RESPONSE` for a malformed answer.
+     * `PLAYER_NOT_FOUND`, `PLAYER_DISCONNECTED`), `BAD_RESPONSE` for a malformed answer, or
+     * `DISCONNECTED` when `disconnect()` was called (before or during the measure).
      */
     async measureLatency(playerId: string, timeoutMs = 2000): Promise<number> {
+        this.assertConnected();
         const pingId = this.nextPingId++;
         const startedAt = performance.now();
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -145,9 +149,11 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
         pong.catch(() => {});
 
         try {
-            await this.channel.request(ServerEvents.PING_PLAYER, { playerId, pingId }, timeoutMs);
-
-            return await pong;
+            return await this.cancellable(
+                this.channel
+                    .request(ServerEvents.PING_PLAYER, { playerId, pingId }, timeoutMs)
+                    .then(() => pong),
+            );
         } finally {
             clearTimeout(timer);
             this.pendingPings.delete(pingId);
@@ -156,18 +162,45 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
 
     /**
      * Measures the round trip time in milliseconds between this screen and the server.
-     * Rejects with a `PanicControlError` `TIMEOUT` when the server does not answer in time.
+     * Rejects with a `PanicControlError`: `TIMEOUT` when the server does not answer in time, or
+     * `DISCONNECTED` when `disconnect()` was called (before or during the measure).
      */
     async measureServerLatency(timeoutMs = 2000): Promise<number> {
+        this.assertConnected();
         const startedAt = performance.now();
-        await this.channel.request(ServerEvents.PING_SERVER, {}, timeoutMs);
+        await this.cancellable(this.channel.request(ServerEvents.PING_SERVER, {}, timeoutMs));
 
         return performance.now() - startedAt;
     }
 
-    /** Closes the connection to the server. */
+    /**
+     * Closes the connection to the server. Latency measures still waiting for an answer reject
+     * at once with a `PanicControlError` `DISCONNECTED`, and so do the ones started afterwards.
+     */
     disconnect(): void {
+        this.disconnected = true;
+        const error = new PanicControlError('DISCONNECTED', 'The SDK was disconnected');
+        for (const cancel of [...this.cancels]) {
+            cancel(error);
+        }
+        this.cancels.clear();
         this.channel.disconnect();
+    }
+
+    private assertConnected(): void {
+        if (this.disconnected) {
+            throw new PanicControlError('DISCONNECTED', 'The SDK was disconnected');
+        }
+    }
+
+    private cancellable<T>(work: Promise<T>): Promise<T> {
+        let cancel: (error: PanicControlError) => void = () => {};
+        const cancelled = new Promise<never>((_, reject) => {
+            cancel = reject;
+        });
+        this.cancels.add(cancel);
+
+        return Promise.race([work, cancelled]).finally(() => this.cancels.delete(cancel));
     }
 
     /**

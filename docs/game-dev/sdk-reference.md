@@ -142,6 +142,8 @@ Details of the latency methods:
   `measureLatency` also with the server error code (`NOT_IN_ROOM`, `NOT_CONSOLE`,
   `INVALID_PAYLOAD`, `PLAYER_NOT_FOUND`, `PLAYER_DISCONNECTED`) or `BAD_RESPONSE`. A player of
   another room is `PLAYER_NOT_FOUND`.
+- When `disconnect()` is called, pending measures reject at once with `DISCONNECTED`, and so do
+  measures started afterwards.
 - No game needs to be running.
 - The server accepts 20 pings per second and per connection, shared by all latency events. Extra
   pings are dropped and end as a `TIMEOUT`.
@@ -265,7 +267,7 @@ Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerC
 
 ## Error codes
 
-`SdkErrorCode = ErrorCode | 'TIMEOUT' | 'BAD_RESPONSE'`.
+`SdkErrorCode = ErrorCode | 'TIMEOUT' | 'BAD_RESPONSE' | 'DISCONNECTED'`.
 
 | Code                   | Meaning                                | Typical cause                                 | Methods                                            |
 | ---------------------- | -------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
@@ -282,6 +284,7 @@ Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerC
 | `PLAYER_DISCONNECTED`  | The player is in the 30 s grace period | Phone lost its connection                     | `sendToPlayer`                                     |
 | `TIMEOUT`              | No answer within 5000 ms               | Network or server problem                     | any method waiting for an answer                   |
 | `BAD_RESPONSE`         | Malformed answer from the server       | Version mismatch                              | any method waiting for an answer                   |
+| `DISCONNECTED`         | The SDK was disconnected               | `disconnect()` called before the answer       | `measureLatency`, `measureServerLatency`           |
 
 ## Limits
 

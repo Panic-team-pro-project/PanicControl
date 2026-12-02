@@ -296,7 +296,6 @@ with `Room has been closed due to inactivity.`
 - `navigate_catalogue`, `send_action` and `broadcast_message` drop invalid input silently.
 - Player-typed text inside generic message `data` is not filtered by the server.
 - CORS is open (`*`).
-- `ConsoleSDK.disconnect()` does not cancel pending latency measures: they end with `TIMEOUT`.
 
 ## Not yet available
 

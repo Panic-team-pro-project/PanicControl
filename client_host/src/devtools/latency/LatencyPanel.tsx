@@ -27,7 +27,7 @@ export default function LatencyPanel() {
             <div className="devtools-latency-scroll">
                 <table className="devtools-latency-table">
                     <caption>
-                        Latence mesurée (objectif : moins de 100 ms entre l'appui et l'zécran)
+                        Latence mesurée (objectif : moins de 100 ms entre l'appui et l'écran)
                     </caption>
                     <thead>
                         <tr>

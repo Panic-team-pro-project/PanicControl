@@ -110,7 +110,6 @@ How to read it:
 
 ### Limitations
 
-- `ConsoleSDK.disconnect()` does not cancel pending measures: they end with `TIMEOUT`.
 - Values are measured at the SDK level. They do not include the browser's rendering time.
 
 ## Adding a tab

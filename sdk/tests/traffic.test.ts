@@ -358,4 +358,57 @@ describe('measureLatency', () => {
 
         expect(vi.getTimerCount()).toBe(0);
     });
+
+    describe('after disconnect()', () => {
+        it('rejects a pending measure at once and leaves no timer', async () => {
+            const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+            const { outcome, settled } = pending(sdk.measureLatency('p1', 1000));
+
+            await vi.advanceTimersByTimeAsync(10);
+            sdk.disconnect();
+            await settled;
+
+            expect(outcome).toEqual({ code: 'DISCONNECTED' });
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it('ignores an answer arriving afterwards', async () => {
+            const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+            const { outcome, settled } = pending(sdk.measureLatency('p1', 1000));
+
+            await vi.advanceTimersByTimeAsync(10);
+            sdk.disconnect();
+            await settled;
+            lastSocket().receive('latency_pong', { playerId: 'p1', pingId: 0 });
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(outcome).toEqual({ code: 'DISCONNECTED' });
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it('rejects a new measureLatency without emitting', async () => {
+            const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+            const emitted = vi.spyOn(lastSocket(), 'timeout');
+            sdk.disconnect();
+
+            await expect(sdk.measureLatency('p1')).rejects.toMatchObject({
+                code: 'DISCONNECTED',
+            });
+            expect(emitted).not.toHaveBeenCalled();
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it('rejects a pending and a new measureServerLatency', async () => {
+            const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+            lastSocket().timeout = () => ({ emitWithAck: () => new Promise(() => {}) });
+            const inFlight = sdk.measureServerLatency(1000);
+            const rejection = expect(inFlight).rejects.toMatchObject({ code: 'DISCONNECTED' });
+
+            sdk.disconnect();
+            await rejection;
+            await expect(sdk.measureServerLatency()).rejects.toMatchObject({
+                code: 'DISCONNECTED',
+            });
+        });
+    });
 });
