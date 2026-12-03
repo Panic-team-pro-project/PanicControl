@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    PHASE_LABELS,
     newController,
     nextBotName,
     normalizeRoomCode,
@@ -45,16 +44,5 @@ describe('normalizeRoomCode', () => {
 
     it('stays empty when nothing was typed', () => {
         expect(normalizeRoomCode('   ')).toBe('');
-    });
-});
-
-describe('PHASE_LABELS', () => {
-    it('has a French label for every phase', () => {
-        expect(Object.keys(PHASE_LABELS).sort()).toEqual([
-            'failed',
-            'joined',
-            'joining',
-            'offline',
-        ]);
     });
 });

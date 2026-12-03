@@ -4,7 +4,15 @@ import type { ErrorCode } from 'common';
 import { PanicControlError } from './errors.js';
 import type { TrafficDirection, TrafficEntry } from './Types/sharedTypes.js';
 
-const { ClientEvents, ErrorCodes } = eventsCodes;
+const { ClientEvents, ErrorCodes, ServerEvents } = eventsCodes;
+
+const LATENCY_EVENTS = new Set<string>([
+    ServerEvents.PING_SERVER,
+    ServerEvents.PING_PLAYER,
+    ServerEvents.ANSWER_PING,
+    ClientEvents.LATENCY_PING,
+    ClientEvents.LATENCY_PONG,
+]);
 
 const REQUEST_TIMEOUT_MS = 5000;
 
@@ -52,23 +60,33 @@ export class SocketChannel {
     }
 
     // Emits an event and waits for an acknowledgement.
-    async request(event: string, payload: unknown = {}): Promise<void> {
+    async request(
+        event: string,
+        payload: unknown = {},
+        timeoutMs: number = REQUEST_TIMEOUT_MS,
+    ): Promise<void> {
         let response: unknown;
 
         this.record('out', event, [payload]);
         try {
-            response = await this.socket.timeout(REQUEST_TIMEOUT_MS).emitWithAck(event, payload);
+            response = await this.socket.timeout(timeoutMs).emitWithAck(event, payload);
         } catch {
-            this.record('system', `${event} (timeout)`, []);
+            if (!LATENCY_EVENTS.has(event)) {
+                this.record('system', `${event} (timeout)`, []);
+            }
             throw new PanicControlError('TIMEOUT', `No answer from the server for "${event}"`);
         }
 
-        this.record('in', `${event} (ack)`, [response]);
+        if (!LATENCY_EVENTS.has(event)) {
+            this.record('in', `${event} (ack)`, [response]);
+        }
         if (!isRecord(response)) {
             throw new PanicControlError('BAD_RESPONSE', `Malformed answer for "${event}"`);
         }
 
-        if (response.ok === true) return;
+        if (response.ok === true) {
+            return;
+        }
 
         const error = response.error;
         if (response.ok === false && isRecord(error) && isErrorCode(error.code)) {
@@ -146,14 +164,19 @@ export class SocketChannel {
 
     // At most MAX_RECORDS_PER_SECOND entries a second: beyond that, entries are dropped
     private record(direction: TrafficDirection, event: string, args: unknown[]): void {
-        if (this.trafficListeners.size === 0) return;
+        if (this.trafficListeners.size === 0 || LATENCY_EVENTS.has(event)) {
+            return;
+        }
 
         const now = Date.now();
         if (now - this.recordWindowStart >= RECORD_WINDOW_MS) {
             this.recordWindowStart = now;
             this.recordsInWindow = 0;
         }
-        if (this.recordsInWindow >= MAX_RECORDS_PER_SECOND) return;
+        if (this.recordsInWindow >= MAX_RECORDS_PER_SECOND) {
+            return;
+        }
+
         this.recordsInWindow++;
 
         const entry: TrafficEntry = {

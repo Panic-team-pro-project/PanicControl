@@ -1,10 +1,17 @@
 import { createContext, useContext, useEffect } from 'react';
-import type { TrafficEntry } from 'sdk';
+import type { ConsoleSDK } from 'sdk';
+import type { LatencyState } from './latency/useLatencyMonitor';
 import type { MessageLog } from './log/useMessageLog';
 import type { VirtualControllers } from './simulator/useVirtualControllers';
 
-export interface TrafficSource {
-    onTraffic: (callback: (entry: TrafficEntry) => void) => () => void;
+export type ConsoleDevSource = Pick<
+    ConsoleSDK,
+    'onTraffic' | 'onUpdatePlayers' | 'measureLatency' | 'measureServerLatency'
+>;
+
+export interface LatencyView {
+    players: { playerId: string; name: string }[];
+    stats: LatencyState;
 }
 
 export interface DevTools {
@@ -16,11 +23,12 @@ export interface DevTools {
     consoleRoom: string | null;
     setConsoleRoom: (roomCode: string | null) => void;
     simulator: VirtualControllers;
+    latency: LatencyView;
     /**
      * Logs the messages of the console page's SDK while developer mode is on.
      * Returns the function to call when the page drops this SDK.
      */
-    registerConsole: (sdk: TrafficSource) => () => void;
+    registerConsole: (sdk: ConsoleDevSource) => () => void;
 }
 
 export const DevToolsContext = createContext<DevTools | null>(null);

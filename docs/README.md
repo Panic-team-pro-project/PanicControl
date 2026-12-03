@@ -11,6 +11,8 @@ For someone taking over the project.
 - [Real-time protocol](technical/realtime-protocol.md): events, error codes, sequences, reconnection,
   host change, limits.
 - [Server](technical/server.md): modules, startup, configuration, validation, tests, limitations.
+- [Developer mode](technical/developer-mode.md): virtual controllers, message log, latency
+  measurement.
 - [SDK architecture](technical/sdk-architecture.md): channel, exchange modes, state, typing, lifecycle.
 
 ## Game developer guide

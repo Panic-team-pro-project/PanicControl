@@ -27,20 +27,9 @@ describe('loadCatalogue', () => {
         ]) {
             expect(warnings.some((w) => w.includes(`"${folder}"`))).toBe(true);
         }
-    });
-
-    it('skips a package whose entry file is missing and names it', async () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-        const catalogue = await loadCatalogue(fixtures);
-
-        expect(catalogue.get('missing-entry')).toBeUndefined();
+        // The missing entry file is named, so the game developer knows what to fix
         expect(
-            warn.mock.calls.some(
-                (call) =>
-                    String(call[0]).includes('"missing-entry"') &&
-                    String(call[0]).includes('controller.html'),
-            ),
+            warnings.some((w) => w.includes('"missing-entry"') && w.includes('controller.html')),
         ).toBe(true);
     });
 

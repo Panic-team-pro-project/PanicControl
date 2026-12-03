@@ -4,9 +4,10 @@ import { useLocation } from 'react-router-dom';
 import '../css/devtools_style.css';
 import DevOverlay from './overlay/DevOverlay';
 import { DevToolsContext, MessageLogContext } from './devToolsContext';
-import type { DevTools, TrafficSource } from './devToolsContext';
+import type { ConsoleDevSource, DevTools, LatencyView } from './devToolsContext';
 import { isDevShortcut, readDevMode, storeDevMode, tabStorage } from './devMode';
 import { useMessageLog } from './log/useMessageLog';
+import { useLatencyMonitor } from './latency/useLatencyMonitor';
 import { useVirtualControllers } from './simulator/useVirtualControllers';
 
 export default function DevToolsProvider({ children }: { children: ReactNode }) {
@@ -15,7 +16,8 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
     const [open, setOpen] = useState(false);
     const [consoleRoom, setConsoleRoom] = useState<string | null>(null);
     const [seenSearch, setSeenSearch] = useState(search);
-    const [consoleSdk, setConsoleSdk] = useState<TrafficSource | null>(null);
+    const [consoleSdk, setConsoleSdk] = useState<ConsoleDevSource | null>(null);
+    const [connectedPlayers, setConnectedPlayers] = useState<LatencyView['players']>([]);
     const { record, ...log } = useMessageLog();
     const simulator = useVirtualControllers(record);
 
@@ -41,7 +43,7 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
         [removeAll],
     );
 
-    const registerConsole = useCallback((sdk: TrafficSource) => {
+    const registerConsole = useCallback((sdk: ConsoleDevSource) => {
         setConsoleSdk(sdk);
         return () => setConsoleSdk((current) => (current === sdk ? null : current));
     }, []);
@@ -51,6 +53,28 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
         if (!enabled || !consoleSdk) return;
         return consoleSdk.onTraffic((entry) => record('console', 'Console', entry));
     }, [enabled, consoleSdk, record]);
+
+    useEffect(() => {
+        if (!enabled || !consoleSdk) return;
+        const stop = consoleSdk.onUpdatePlayers((players) =>
+            setConnectedPlayers(
+                players
+                    .filter((p) => p.isConnected)
+                    .map(({ playerId, name }) => ({ playerId, name })),
+            ),
+        );
+        return () => {
+            stop();
+            setConnectedPlayers([]);
+        };
+    }, [enabled, consoleSdk]);
+
+    const playerIds = useMemo(() => connectedPlayers.map((p) => p.playerId), [connectedPlayers]);
+    const stats = useLatencyMonitor(enabled ? consoleSdk : null, playerIds, open);
+    const latency = useMemo<LatencyView>(
+        () => ({ players: connectedPlayers, stats }),
+        [connectedPlayers, stats],
+    );
 
     const { entries, pause, setPaused, clear } = log;
     const logView = useMemo(
@@ -78,9 +102,10 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
             consoleRoom,
             setConsoleRoom,
             simulator,
+            latency,
             registerConsole,
         }),
-        [enabled, setEnabled, open, consoleRoom, simulator, registerConsole],
+        [enabled, setEnabled, open, consoleRoom, simulator, latency, registerConsole],
     );
 
     return (
