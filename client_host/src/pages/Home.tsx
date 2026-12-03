@@ -16,7 +16,7 @@ export default function Home() {
     );
 
     useEffect(() => {
-        const sdk = new ConsoleSDK(SERVER_URL);
+        const sdk = new ConsoleSDK({ serverUrl: SERVER_URL, debug: false });
         sdkRef.current = sdk;
 
         sdk.onConnect(() => setConnected(true));

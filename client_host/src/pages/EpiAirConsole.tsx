@@ -21,7 +21,7 @@ export default function EpiAirConsole() {
     const [roomCode, setRoomCode] = useState('');
     const [players, setPlayers] = useState<PlayerListInfo[]>([]);
     const [error, setError] = useState('');
-    const [activity, setActivity] = useState(false);
+    const [activity] = useState(false);
     const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
 
     const sdkRef = useRef<ConsoleSDK | null>(null);
@@ -59,7 +59,7 @@ export default function EpiAirConsole() {
     }
 
     useEffect(() => {
-        const sdk = new ConsoleSDK(SERVER_URL);
+        const sdk = new ConsoleSDK({ serverUrl: SERVER_URL, debug: false });
         sdkRef.current = sdk;
 
         sdk.onConnect(async () => {
@@ -91,13 +91,13 @@ export default function EpiAirConsole() {
             setPlayers(Array.isArray(updatedPlayers) ? updatedPlayers : []);
         });
 
-        sdk.onGameInfo(() => {
-            setActivity(false);
+        // sdk.onGameInfo(() => {
+        //     setActivity(false);
 
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => setActivity(true));
-            });
-        });
+        //     requestAnimationFrame(() => {
+        //         requestAnimationFrame(() => setActivity(true));
+        //     });
+        // });
 
         sdk.onRoomClosed((message) => {
             setError(message);

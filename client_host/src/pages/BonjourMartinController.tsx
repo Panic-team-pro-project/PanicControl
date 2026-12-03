@@ -31,14 +31,14 @@ export default function Controller() {
     const [feedback, setFeedback] = useState('En attente de connexion...');
     const [joining, setJoining] = useState(false);
 
-    const gameInfo = {
-        name: 'EpiAirConsole',
-        description: 'Appuie sur le bouton pour dire bonjour.',
-    };
+    // const gameInfo = {
+    //     name: 'EpiAirConsole',
+    //     description: 'Appuie sur le bouton pour dire bonjour.',
+    // };
 
-    function handleAction() {
-        sdkRef.current?.sendAction(playerName, 'Le joueur a appuyé sur ACTION !');
-    }
+    // function handleAction() {
+    //     sdkRef.current?.sendAction(playerName, 'Le joueur a appuyé sur ACTION !');
+    // }
 
     const hostStarted = false;
 
@@ -165,7 +165,7 @@ export default function Controller() {
                         <div className="dpad">
                             <button
                                 className="remote-button direction up"
-                                onClick={() => handleCommand('up')}
+                                // onClick={() => handleCommand('up')}
                                 disabled={!connected}
                                 aria-label="Move up"
                             >
@@ -174,7 +174,7 @@ export default function Controller() {
 
                             <button
                                 className="remote-button direction left"
-                                onClick={() => handleCommand('left')}
+                                // onClick={() => handleCommand('left')}
                                 disabled={!connected}
                                 aria-label="Move left"
                             >
@@ -183,7 +183,7 @@ export default function Controller() {
 
                             <button
                                 className="remote-button confirm"
-                                onClick={() => handleCommand('confirm')}
+                                // onClick={() => handleCommand('confirm')}
                                 disabled={!connected}
                                 aria-label="Confirm selection"
                             >
@@ -192,7 +192,7 @@ export default function Controller() {
 
                             <button
                                 className="remote-button direction right"
-                                onClick={() => handleCommand('right')}
+                                // onClick={() => handleCommand('right')}
                                 disabled={!connected}
                                 aria-label="Move right"
                             >
@@ -201,7 +201,7 @@ export default function Controller() {
 
                             <button
                                 className="remote-button direction down"
-                                onClick={() => handleCommand('down')}
+                                // onClick={() => handleCommand('down')}
                                 disabled={!connected}
                                 aria-label="Move down"
                             >
