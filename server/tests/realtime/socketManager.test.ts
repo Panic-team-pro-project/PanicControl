@@ -490,6 +490,7 @@ describe('catalogue', () => {
     it('the host moves the selection, the console and every controller follow', async () => {
         const { consoleSdk, controllers } = await lobby(2);
         const [host, other] = controllers as [ControllerSDK, ControllerSDK];
+        await vi.waitFor(() => expect(other.selectedGame?.id).toBe('duo'));
         const onConsole = collect<[GameManifest | null]>((cb) =>
             consoleSdk.onCatalogueSelection(cb),
         );
