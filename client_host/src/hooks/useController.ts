@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ControllerSDK } from 'sdk';
-import { SERVER_URL } from '../config';
+import { SDK_DEBUG, SERVER_URL } from '../config';
 
 export function useController() {
     const sdkRef = useRef<ControllerSDK | null>(null);
@@ -20,7 +20,7 @@ export function useController() {
     const [joining, setJoining] = useState(false);
 
     useEffect(() => {
-        const sdk = new ControllerSDK(SERVER_URL);
+        const sdk = new ControllerSDK({ serverUrl: SERVER_URL, debug: SDK_DEBUG });
         sdkRef.current = sdk;
 
         sdk.onConnect(() => {
