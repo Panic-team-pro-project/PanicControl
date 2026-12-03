@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import '../css/controller_test_style.css';
+import '../css/controllerMobileRestrictions.css';
 import { ControllerSDK } from 'sdk';
 import { SDK_DEBUG, SERVER_URL } from '../config';
 import ControllerControls from '../controller/ControllerControls';
 import { PLAYER_ALREADY_CONNECTED } from '../controller/controllerUi';
+import '../css/controller_remote.css';
+
+import { useTouchProtection } from '../hooks/useTouchProtection';
+
+import { JoinRoomForm } from '../components/controller/JoinRoomForm';
+import { RoomBanner } from '../components/controller/RoomBanner';
+import { WaitingScreen } from '../components/controller/WaitingScreen';
+import { ControllerHeader } from '../components/controller/ControllerHeader';
 
 export default function Controller() {
+    useTouchProtection();
     const sdkRef = useRef<ControllerSDK | null>(null);
 
     const [connected, setConnected] = useState(false);
@@ -20,6 +30,17 @@ export default function Controller() {
     const [error, setError] = useState('');
     const [feedback, setFeedback] = useState('En attente de connexion...');
     const [joining, setJoining] = useState(false);
+
+    // const gameInfo = {
+    //     name: 'EpiAirConsole',
+    //     description: 'Appuie sur le bouton pour dire bonjour.',
+    // };
+
+    // function handleAction() {
+    //     sdkRef.current?.sendAction(playerName, 'Le joueur a appuyé sur ACTION !');
+    // }
+
+    const hostStarted = false;
 
     useEffect(() => {
         const sdk = new ControllerSDK({ serverUrl: SERVER_URL, debug: SDK_DEBUG });
@@ -101,78 +122,30 @@ export default function Controller() {
             setError((err instanceof Error && err.message) || 'Impossible de rejoindre le salon.');
         }
     }
-
     return (
-        <main className="app">
-            <header>
-                <div className="brand">
-                    <div className="logo">🎮</div>
-                    <div>
-                        <h1>PanicControl</h1>
-                        <p className="subtitle">Mobile Controller</p>
-                    </div>
-                </div>
-
-                <div className="status">
-                    <span className={`dot ${connected ? 'online' : ''}`} />
-                    <span>{connected ? 'Connecté' : 'Déconnecté'}</span>
-                </div>
-            </header>
+        <main className="controller-page">
+            <ControllerHeader connected={connected} />
 
             {!joinedSdk ? (
-                <section className="card">
-                    <p className="eyebrow">Bienvenue joueur</p>
-                    <h2>Rejoins la partie</h2>
-
-                    <p className="description">
-                        Entre le code affiché sur l'écran de la console pour connecter ta manette.
-                    </p>
-
-                    <form onSubmit={handleJoin}>
-                        <label htmlFor="room-code">Code du salon</label>
-                        <input
-                            id="room-code"
-                            type="text"
-                            placeholder="ABCD"
-                            maxLength={8}
-                            autoComplete="off"
-                            autoCapitalize="characters"
-                            spellCheck={false}
-                            required
-                            value={roomCode}
-                            onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                        />
-
-                        <label htmlFor="player-name">Ton pseudo</label>
-                        <input
-                            id="player-name"
-                            type="text"
-                            placeholder="Ex. Luigi"
-                            maxLength={15}
-                            autoComplete="nickname"
-                            required
-                            value={playerName}
-                            onChange={(e) => setPlayerName(e.target.value)}
-                        />
-
-                        <button className="primary-button" type="submit" disabled={joining}>
-                            {joining ? 'Connexion...' : 'Rejoindre la partie →'}
-                        </button>
-
-                        <div className="error" role="alert">
-                            {error}
-                        </div>
-                    </form>
-                </section>
+                <JoinRoomForm
+                    roomCode={roomCode}
+                    playerName={playerName}
+                    error={error}
+                    joining={joining}
+                    connected={connected}
+                    onRoomCodeChange={setRoomCode}
+                    onPlayerNameChange={setPlayerName}
+                    onSubmit={handleJoin}
+                />
+            ) : !hostStarted ? (
+                <WaitingScreen
+                    roomCode={roomCode}
+                    displayName={displayName}
+                    connected={connected}
+                />
             ) : (
-                <section>
-                    <div className="room-banner">
-                        <div>
-                            <div className="room-label">Salon connecté</div>
-                            <div>{roomCode}</div>
-                        </div>
-                        <div>{displayName}</div>
-                    </div>
+                <section className="remote-screen">
+                    <RoomBanner roomCode={roomCode} displayName={displayName} />
 
                     <div className="controller-panel">
                         <ControllerControls sdk={joinedSdk} />
@@ -180,11 +153,79 @@ export default function Controller() {
                         <p aria-live="polite">
                             {!connected ? 'Connexion perdue. Reconnexion...' : feedback}
                         </p>
+
+                        {error && (
+                            <div className="error" role="alert">
+                                {error}
+                            </div>
+                        )}
                     </div>
+
+                    <div className="remote-controller">
+                        <div className="dpad">
+                            <button
+                                className="remote-button direction up"
+                                // onClick={() => handleCommand('up')}
+                                disabled={!connected}
+                                aria-label="Move up"
+                            >
+                                ▲
+                            </button>
+
+                            <button
+                                className="remote-button direction left"
+                                // onClick={() => handleCommand('left')}
+                                disabled={!connected}
+                                aria-label="Move left"
+                            >
+                                ◀
+                            </button>
+
+                            <button
+                                className="remote-button confirm"
+                                // onClick={() => handleCommand('confirm')}
+                                disabled={!connected}
+                                aria-label="Confirm selection"
+                            >
+                                OK
+                            </button>
+
+                            <button
+                                className="remote-button direction right"
+                                // onClick={() => handleCommand('right')}
+                                disabled={!connected}
+                                aria-label="Move right"
+                            >
+                                ▶
+                            </button>
+
+                            <button
+                                className="remote-button direction down"
+                                // onClick={() => handleCommand('down')}
+                                disabled={!connected}
+                                aria-label="Move down"
+                            >
+                                ▼
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="remote-feedback" aria-live="polite">
+                        <span className={`remote-status ${connected ? 'online' : ''}`} />
+                        {connected
+                            ? feedback || 'Controller connected'
+                            : 'Connection lost. Reconnecting...'}
+                    </div>
+
+                    {error && (
+                        <div className="error" role="alert">
+                            {error}
+                        </div>
+                    )}
+
+                    <footer className="remote-footer">CONNECTED AS {displayName}</footer>
                 </section>
             )}
-
-            <footer>PanicControl</footer>
         </main>
     );
 }
