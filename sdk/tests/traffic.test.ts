@@ -263,3 +263,134 @@ describe('onTraffic limit', () => {
         expect(emit).toHaveBeenCalledTimes(MAX_RECORDS_PER_SECOND + 30);
     });
 });
+
+describe('latency events', () => {
+    it('are not reported by onTraffic, unlike other events', async () => {
+        const consoleSdk = new ConsoleSDK({ serverUrl: 'http://test' });
+        const consoleWatch = watch(consoleSdk);
+
+        lastSocket().receive('latency_pong', { playerId: 'p1', pingId: 0 });
+        lastSocket().receive('game_stopped');
+        const timedOut = consoleSdk.measureLatency('p1', 50).catch(() => {});
+        await vi.advanceTimersByTimeAsync(50);
+        await timedOut;
+        await consoleSdk.measureServerLatency();
+
+        expect(consoleWatch.seen().map((entry) => entry.event)).toEqual(['game_stopped']);
+
+        const controller = new ControllerSDK({ serverUrl: 'http://test' });
+        const controllerWatch = watch(controller);
+
+        lastSocket().receive('latency_ping', { pingId: 3 });
+        lastSocket().receive('game_stopped');
+
+        expect(controllerWatch.seen().map((entry) => entry.event)).toEqual(['game_stopped']);
+    });
+});
+
+describe('measureLatency', () => {
+    function pending(promise: Promise<number>) {
+        const outcome: { value?: number; code?: string | undefined } = {};
+        const settled = promise.then(
+            (value) => void (outcome.value = value),
+            (error: { code?: string }) => void (outcome.code = error.code),
+        );
+        return { outcome, settled };
+    }
+
+    it('ignores an answer with another playerId', async () => {
+        const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+        const { outcome, settled } = pending(sdk.measureLatency('p1', 100));
+
+        await vi.advanceTimersByTimeAsync(10);
+        lastSocket().receive('latency_pong', { playerId: 'p2', pingId: 0 });
+        await vi.advanceTimersByTimeAsync(10);
+        expect(outcome).toEqual({});
+
+        await vi.advanceTimersByTimeAsync(100);
+        await settled;
+        expect(outcome).toEqual({ code: 'TIMEOUT' });
+    });
+
+    it('leaves no timer after a timeout and ignores an answer coming afterwards', async () => {
+        const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+        const { outcome, settled } = pending(sdk.measureLatency('p1', 50));
+
+        await vi.advanceTimersByTimeAsync(50);
+        await settled;
+        expect(vi.getTimerCount()).toBe(0);
+        expect(() =>
+            lastSocket().receive('latency_pong', { playerId: 'p1', pingId: 0 }),
+        ).not.toThrow();
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(outcome).toEqual({ code: 'TIMEOUT' });
+    });
+
+    it('leaves no timer after a success', async () => {
+        const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+        const { outcome, settled } = pending(sdk.measureLatency('p1'));
+
+        await vi.advanceTimersByTimeAsync(0);
+        lastSocket().receive('latency_pong', { playerId: 'p1', pingId: 0 });
+        await settled;
+
+        expect(outcome.value).toBeTypeOf('number');
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('leaves no timer after an error answer', async () => {
+        const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+        lastSocket().ack = { ok: false, error: { code: 'PLAYER_NOT_FOUND', message: 'No' } };
+
+        const { outcome, settled } = pending(sdk.measureLatency('p1'));
+        await settled;
+
+        expect(outcome).toEqual({ code: 'PLAYER_NOT_FOUND' });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    describe('after disconnect()', () => {
+        it('rejects a pending measure at once, leaves no timer and ignores a late answer', async () => {
+            const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+            const { outcome, settled } = pending(sdk.measureLatency('p1', 1000));
+
+            await vi.advanceTimersByTimeAsync(10);
+            sdk.disconnect();
+            await settled;
+            expect(outcome).toEqual({ code: 'DISCONNECTED' });
+            expect(vi.getTimerCount()).toBe(0);
+
+            lastSocket().receive('latency_pong', { playerId: 'p1', pingId: 0 });
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(outcome).toEqual({ code: 'DISCONNECTED' });
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it('rejects a new measureLatency without emitting', async () => {
+            const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+            const emitted = vi.spyOn(lastSocket(), 'timeout');
+            sdk.disconnect();
+
+            await expect(sdk.measureLatency('p1')).rejects.toMatchObject({
+                code: 'DISCONNECTED',
+            });
+            expect(emitted).not.toHaveBeenCalled();
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it('rejects a pending and a new measureServerLatency', async () => {
+            const sdk = new ConsoleSDK({ serverUrl: 'http://test' });
+            lastSocket().timeout = () => ({ emitWithAck: () => new Promise(() => {}) });
+            const inFlight = sdk.measureServerLatency(1000);
+            const rejection = expect(inFlight).rejects.toMatchObject({ code: 'DISCONNECTED' });
+
+            sdk.disconnect();
+            await rejection;
+            await expect(sdk.measureServerLatency()).rejects.toMatchObject({
+                code: 'DISCONNECTED',
+            });
+        });
+    });
+});

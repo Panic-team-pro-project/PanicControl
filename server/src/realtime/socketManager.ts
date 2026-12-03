@@ -13,6 +13,9 @@ import {
     checkMessageType,
     isPlainObject,
 } from '../core/messagePayload.js';
+import { LATENCY_PINGS_PER_SECOND, createRateLimiter } from '../core/rateLimiter.js';
+
+type RateLimiter = ReturnType<typeof createRateLimiter>;
 
 const { ClientEvents, ServerEvents, ErrorCodes } = eventsCodes;
 
@@ -55,6 +58,7 @@ export class SocketManager {
             this.handleSendPrivateMessage(socket);
             this.handleSetPlayerLabel(socket, ServerEvents.SET_PLAYER_ROLE, 'role');
             this.handleSetPlayerLabel(socket, ServerEvents.SET_PLAYER_STATUS, 'status');
+            this.handleLatency(socket);
         });
     }
 
@@ -90,7 +94,7 @@ export class SocketManager {
             if (!room.isConnected) {
                 room.roomSocketId = socket.id;
                 room.isConnected = true;
-                // Otherwise the timer of this disconnection could close the room during the next one
+
                 room.resetDisconnectTimer();
 
                 socket.join(roomCode);
@@ -119,7 +123,6 @@ export class SocketManager {
         });
     }
 
-    // The player list carries roles and statuses: only the console receives it
     private emitPlayers(room: Room): void {
         this.io.to(room.roomSocketId).emit(ClientEvents.UPDATE_PLAYERS, room.getPlayersInfos());
     }
@@ -131,7 +134,6 @@ export class SocketManager {
         });
     }
 
-    // What a player needs to know about the current phase when joining or reconnecting
     private emitPlayerView(socket: Socket, room: Room, player: Player): void {
         if (room.phase === 'playing' && room.game) {
             socket.emit(ClientEvents.GAME_STARTED, room.game);
@@ -149,23 +151,31 @@ export class SocketManager {
             : (this.catalogue.get(room.selectedGameId) ?? null);
     }
 
-    // Who is talking, from server state only. Undefined when the socket is not in a room.
     private identify(socket: Socket): Sender | undefined {
         const roomCode: unknown = socket.data.roomCode;
-        if (typeof roomCode !== 'string') return undefined;
+        if (typeof roomCode !== 'string') {
+            return undefined;
+        }
 
         const room = this.roomManager.getRoom(roomCode);
-        if (!room) return undefined;
+        if (!room) {
+            return undefined;
+        }
 
         const isConsole = room.roomSocketId === socket.id;
         const player = room.players.find((p) => p.socketId === socket.id);
-        if (!isConsole && !player) return undefined;
+        if (!isConsole && !player) {
+            return undefined;
+        }
 
         return { room, roomCode, isConsole, player };
     }
 
     private reply(ack: unknown, code?: ErrorCode, message?: string): void {
-        if (typeof ack !== 'function') return;
+        if (typeof ack !== 'function') {
+            return;
+        }
+
         (ack as Ack)(
             code ? { ok: false, error: { code, message: message ?? code } } : { ok: true },
         );
@@ -204,6 +214,7 @@ export class SocketManager {
             if (!sender) {
                 return this.reply(ack, ErrorCodes.NOT_IN_ROOM, 'You are not in a room');
             }
+
             const { room, roomCode } = sender;
             if (!sender.player?.isHost) {
                 return this.reply(ack, ErrorCodes.NOT_HOST, 'Only the host can start a game');
@@ -215,6 +226,7 @@ export class SocketManager {
                     'A game is already running',
                 );
             }
+
             const manifest = room.selectedGameId
                 ? this.catalogue.get(room.selectedGameId)
                 : undefined;
@@ -250,6 +262,7 @@ export class SocketManager {
             if (!sender) {
                 return this.reply(ack, ErrorCodes.NOT_IN_ROOM, 'You are not in a room');
             }
+
             const { room, roomCode } = sender;
             if (!sender.player?.isHost) {
                 return this.reply(ack, ErrorCodes.NOT_HOST, 'Only the host can stop the game');
@@ -274,6 +287,7 @@ export class SocketManager {
                 this.ignore(ServerEvents.SEND_ACTION, 'not allowed');
                 return;
             }
+
             const message = this.readMessage(payload);
             if (!message || !sender.room.isConnected) {
                 this.ignore(ServerEvents.SEND_ACTION, 'invalid payload or console offline');
@@ -376,7 +390,84 @@ export class SocketManager {
         });
     }
 
-    // Validated type and data of a game message, or undefined when the payload is invalid
+    private handleLatency(socket: Socket): void {
+        const data = socket.data as { latencyLimiter?: RateLimiter };
+        const allowed = (): boolean => {
+            data.latencyLimiter ??= createRateLimiter(LATENCY_PINGS_PER_SECOND);
+
+            return data.latencyLimiter.consumeToken();
+        };
+        const readPingId = (payload: unknown): number | undefined => {
+            const pingId = isPlainObject(payload) ? payload.pingId : undefined;
+
+            return typeof pingId === 'number' && Number.isSafeInteger(pingId) && pingId >= 0
+                ? pingId
+                : undefined;
+        };
+
+        socket.on(ServerEvents.PING_SERVER, (_payload: unknown, ack?: unknown) => {
+            if (!allowed()) {
+                return;
+            }
+
+            this.reply(ack);
+        });
+
+        socket.on(ServerEvents.PING_PLAYER, (payload: unknown, ack?: unknown) => {
+            if (!allowed()) {
+                return;
+            }
+
+            const sender = this.identify(socket);
+            if (!sender) {
+                return this.reply(ack, ErrorCodes.NOT_IN_ROOM, 'You are not in a room');
+            }
+
+            if (!sender.isConsole) {
+                return this.reply(ack, ErrorCodes.NOT_CONSOLE, 'Only the console can do this');
+            }
+
+            const pingId = readPingId(payload);
+            const playerId = isPlainObject(payload) ? payload.playerId : undefined;
+            if (pingId === undefined || typeof playerId !== 'string') {
+                return this.reply(ack, ErrorCodes.INVALID_PAYLOAD, 'Invalid ping payload');
+            }
+
+            const player = sender.room.findPlayer(playerId);
+            if (!player) {
+                return this.reply(ack, ErrorCodes.PLAYER_NOT_FOUND, 'Player not found');
+            }
+
+            if (!player.isConnected) {
+                return this.reply(ack, ErrorCodes.PLAYER_DISCONNECTED, 'Player is disconnected');
+            }
+
+            this.io.to(player.socketId).emit(ClientEvents.LATENCY_PING, { pingId });
+            this.reply(ack);
+        });
+
+        socket.on(ServerEvents.ANSWER_PING, (payload: unknown) => {
+            if (!allowed()) {
+                return;
+            }
+
+            const sender = this.identify(socket);
+            if (!sender || sender.isConsole || !sender.player?.isConnected) {
+                return;
+            }
+
+            const pingId = readPingId(payload);
+            if (pingId === undefined) {
+                return;
+            }
+
+            this.io.to(sender.room.roomSocketId).emit(ClientEvents.LATENCY_PONG, {
+                playerId: sender.player.playerId,
+                pingId,
+            });
+        });
+    }
+
     private readMessage(payload: unknown): { type: string; data: unknown } | undefined {
         if (!isPlainObject(payload)) return undefined;
         const type = checkMessageType(payload.type);
@@ -464,6 +555,7 @@ export class SocketManager {
                 console.log(
                     `🔑 Tentative de connexion du joueur ${playerName} (${socket.id}) au salon ${roomCode} newPlayerId: ${newPlayerId}`,
                 );
+
                 let player: Player | undefined;
                 if (this.isReconnection(newPlayerId, room.players)) {
                     player = this.reconnectPlayer(socket, newPlayerId, playerName, room.players);

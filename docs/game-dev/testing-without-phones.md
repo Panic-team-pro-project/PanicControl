@@ -144,3 +144,29 @@ then `↓ game_message` on every box.
 
 Your game can read the same messages from its own SDK with `onTraffic`: see the
 [SDK reference](sdk-reference.md#debugging).
+
+## Latency
+
+The overlay's **Latence** tab measures how long messages take between the screen and each phone, to
+check the goal of **less than 100 ms** between a press and the screen on a local network. It works
+with real phones. Virtual controllers are measured too, but they are in the same browser, so their
+numbers say nothing about a real network.
+
+Open the overlay and choose the **Latence** tab. Measures start when the overlay is open and a
+console page is on screen, and repeat every second. The header badge ("Latence 24 ms · OK") shows
+the slowest player, so you can read it from any tab. The table has one row for the server and one
+per connected player:
+
+- **Aller-retour**: the last round trip, screen to phone and back, or "perdu" if it was lost;
+- **Appui → écran (estimé)**: half of the average round trip. A one-way delay can't be measured
+  without synchronised clocks, so this is an estimate, and the real delay is a little higher because
+  it leaves out drawing and your game loop;
+- **Moyenne**, **Max**: over the last 10 measures;
+- **Pertes (10 dernières)**: measures that got no answer within 2 seconds;
+- **Statut**: **OK** under 100 ms, **Lent** from 100 ms, or when the last measure was lost.
+
+The "Serveur" row is the round trip between the screen and the server. If it is high, look at the
+screen's network. If only one player is high, look at that phone's Wi-Fi.
+
+To measure from your own code, use `measureLatency` in the [SDK reference](sdk-reference.md). How it
+works is in [Developer mode](../technical/developer-mode.md).

@@ -70,6 +70,11 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
             this.currentRole = null;
             this.currentStatus = null;
         });
+        this.channel.on(ClientEvents.LATENCY_PING, (data: { pingId?: unknown }) => {
+            if (typeof data?.pingId === 'number') {
+                this.channel.emit(ServerEvents.ANSWER_PING, { pingId: data.pingId });
+            }
+        });
         this.channel.on(ClientEvents.PLAYER_STATE, (state: PlayerState) => {
             this.currentRole = state.role;
             this.currentStatus = state.status;

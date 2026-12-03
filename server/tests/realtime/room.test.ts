@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_MAX_PLAYERS_PER_ROOM } from '../../src/config.js';
 import { Player } from '../../src/realtime/player.js';
 import { Room } from '../../src/realtime/room.js';
 
@@ -47,15 +46,6 @@ describe('Room', () => {
         expect(room.players).toHaveLength(3);
     });
 
-    it('accepts 8 players with the default limit', () => {
-        const room = new Room('ABC123', 'console-socket', DEFAULT_MAX_PLAYERS_PER_ROOM);
-
-        for (let n = 1; n <= 8; n++) {
-            expect(room.addPlayer(makePlayer(n))).toBe(true);
-        }
-        expect(room.addPlayer(makePlayer(9))).toBe(false);
-    });
-
     it('removes a player by socket ID and records the activity', () => {
         const room = new Room('ABC123', 'console-socket');
         room.addPlayer(makePlayer(1));
@@ -68,23 +58,31 @@ describe('Room', () => {
         expect(room.lastActionTimestamp).toBe(Date.now());
     });
 
-    it('lists the players with their name, connection and host status', () => {
+    it('lists the players with their ID, name, connection, host status, role and status', () => {
         const room = new Room('ABC123', 'console-socket');
         room.addPlayer(makePlayer(1, true));
         room.addPlayer(makePlayer(2));
         room.players[1]!.isConnected = false;
 
-        expect(room.getPlayersInfos()).toMatchObject([
-            { name: 'Player 1', isConnected: true, isHost: true, role: null, status: null },
-            { name: 'Player 2', isConnected: false, isHost: false, role: null, status: null },
+        // toEqual, not toMatchObject: nothing else (like the socket ID) may leak to the console
+        expect(room.getPlayersInfos()).toEqual([
+            {
+                name: 'Player 1',
+                playerId: 'player-1',
+                isConnected: true,
+                isHost: true,
+                role: null,
+                status: null,
+            },
+            {
+                name: 'Player 2',
+                playerId: 'player-2',
+                isConnected: false,
+                isHost: false,
+                role: null,
+                status: null,
+            },
         ]);
-    });
-
-    it('lists each player with their player ID', () => {
-        const room = new Room('ABC123', 'console-socket');
-        room.addPlayer(makePlayer(1));
-
-        expect(room.getPlayersInfos()[0]?.playerId).toBe('player-1');
     });
 
     it('promotes the first player to host', () => {

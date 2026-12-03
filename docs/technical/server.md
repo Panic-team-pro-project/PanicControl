@@ -104,4 +104,4 @@ Socket end-to-end tests use the real SDK against a real server:
 - Accounts with hashed passwords.
 - Structured logs.
 - Load tests with simulated players (bots).
-- Rate limiting.
+- Rate limiting other than the latency events.

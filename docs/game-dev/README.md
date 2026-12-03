@@ -69,5 +69,4 @@ back.
 - Controller layouts rendered from the declared components.
 - Vibration, and sensors with the iOS permission prompt and a touch fallback.
 - Accessibility options readable by games.
-- Developer mode: latency display.
 - Game lifecycle beyond start and stop: pause, turns, scores, achievements, end screen.

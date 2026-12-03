@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Web app: "Latence" tab in the console developer mode, with a live latency table and a summary badge in the overlay header.
+- SDK: `ConsoleSDK.measureLatency` and `measureServerLatency` measure the round trip time to a player or to the server (ping relayed by the server, controllers answer automatically, rate-limited); pending measures reject with the new `DISCONNECTED` error code when `disconnect()` is called.
 - Server: room creation with a 6-character code, joining with a player name, player list updates.
 - Server: reconnection within 30 seconds after a player loses the connection.
 - Server: automatic closing of rooms inactive for 15 minutes.

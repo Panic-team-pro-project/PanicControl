@@ -56,6 +56,9 @@ Two additional error codes produced by the SDK itself: `TIMEOUT` (no answer in 5
 | `send_private_message` | console              | playing | `{ playerId, type, data? }`           | ack                              | that player only: `game_message` (`isPrivate: true`)     |
 | `set_player_role`      | console              | playing | `{ playerId, role }`                  | ack                              | that player: `player_state`; console: `update_players`   |
 | `set_player_status`    | console              | playing | `{ playerId, status }`                | ack                              | that player: `player_state`; console: `update_players`   |
+| `ping_server`          | any socket           | any     | ignored                               | ack                              | none                                                     |
+| `ping_player`          | console              | any     | `{ playerId, pingId }`                | ack                              | that player: `latency_ping`                              |
+| `answer_ping`          | connected player     | any     | `{ pingId }`                          | none (invalid is ignored)        | console only: `latency_pong`                             |
 
 Details:
 
@@ -86,6 +89,15 @@ Details:
   `NO_GAME_RUNNING`, `INVALID_PAYLOAD`, `PLAYER_NOT_FOUND`. The value is `null` or a trimmed string of 1 to 50 characters.
   It is stored even if the player is in the grace period, and sent with `player_state` only if
   connected.
+- **`ping_server`** is acknowledged with `{ ok: true }` at once. It needs no room.
+- **`ping_player`** is for the [developer mode](developer-mode.md). `pingId` is a safe integer
+  greater than or equal to 0. It checks, in order: `NOT_IN_ROOM`, `NOT_CONSOLE`, `INVALID_PAYLOAD`,
+  `PLAYER_NOT_FOUND` (also for a player of another room), `PLAYER_DISCONNECTED`. No game needs to run.
+  On success the server sends `latency_ping { pingId }` to the player's current socket.
+- **`answer_ping`** is silently ignored unless the sender is a connected player in a room and
+  `pingId` is valid. The server then sends `latency_pong` to the room's console only.
+- The three latency events share a rate limit of 20 per second per socket. Extra events are dropped
+  without answer, relay or log. Nothing is logged for latency messages.
 
 ## Server to client (`ClientEvents`)
 
@@ -108,6 +120,8 @@ Details:
 | `player_action`        | console                                         | `{ playerId, type, data }`                                       | A player sent `send_action`                           |
 | `game_message`         | players                                         | `{ type, data, isPrivate }`                                      | `broadcast_message` or `send_private_message`         |
 | `player_state`         | one player                                      | `{ role, status }`                                               | Role or status set, or a player joins during a game   |
+| `latency_ping`         | one player                                      | `{ pingId }`                                                     | The console sent `ping_player` for that player        |
+| `latency_pong`         | console                                         | `{ playerId, pingId }`                                           | A player sent `answer_ping`; `playerId` set by server |
 
 ## Sequences
 
@@ -194,6 +208,22 @@ sequenceDiagram
     S-->>C: update_players
 ```
 
+### Latency measurement
+
+```mermaid
+sequenceDiagram
+    participant C as Console
+    participant S as Server
+    participant P as Controller
+    C->>S: ping_player { playerId, pingId } (ack)
+    Note over S: console, valid payload, player found and connected
+    S-->>P: latency_ping { pingId }
+    S-->>C: ack { ok: true }
+    P->>S: answer_ping { pingId }
+    S-->>C: latency_pong { playerId, pingId }
+    Note over C: round trip = time between the send and the pong
+```
+
 ## Disconnection and grace periods
 
 | Who     | On disconnect                                                                    | After 30 s                                                                                        |
@@ -222,7 +252,15 @@ with `Room has been closed due to inactivity.`
   statuses) use acknowledgements with a 5-second client timeout.
 - Socket.IO provides the transport (WebSocket with HTTP long-polling fallback) and automatic
   reconnection of the socket. The application-level seat recovery described above is on top of it.
-- The latency is not measured yet.
+- The latency is measured by the console in developer mode, with a ping that goes console, server,
+  controller, server, console: `ping_player` then `latency_ping`, `answer_ping` and `latency_pong`.
+  The controller SDK answers automatically. The SDK reports the round trip time
+  (`ConsoleSDK.measureLatency`, with `performance.now()`); the press to screen delay is estimated as
+  half of it (see [Developer mode](developer-mode.md)). `ConsoleSDK.measureServerLatency` measures the
+  console to server round trip with `ping_server`.
+- The server sets `playerId` in `latency_pong` from its own state, so a controller cannot answer for
+  another player. The ping events are limited to 20 per second per socket (token bucket); extra ones
+  are dropped silently and show up as lost measures.
 
 ## Validation limits
 
@@ -261,8 +299,7 @@ with `Room has been closed due to inactivity.`
 
 ## Not yet available
 
-- Latency measurement (ping) for the developer mode.
 - Controller layout broadcast (the console choosing which components a controller shows).
 - Vibration commands to controllers.
 - Secret reconnection token (planned in [ADR 0001](../adr/0001-game-packages-and-launch.md)).
-- Rate limiting of events.
+- Rate limiting of events other than the latency ping events.

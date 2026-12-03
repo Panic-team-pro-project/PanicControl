@@ -107,6 +107,10 @@ error in the game.
 Off by default. With `debug: true` the SDK logs connection and disconnection as `[PanicControl] ...`.
 The web app turns it on with `VITE_SDK_DEBUG=true`.
 
+`ConsoleSDK.measureLatency` and `measureServerLatency` measure round trips with a ping/pong relayed
+by the server; the `ControllerSDK` answers by itself. Latency events are left out of `onTraffic`.
+See [developer mode](developer-mode.md) for the flow and how the console shows the numbers.
+
 ## Game lifecycle
 
 ```mermaid
@@ -147,7 +151,6 @@ abstraction is the first step. The decision, the launch flow and the alternative
 
 - A shared `Channel` interface and a `PostMessageChannel`.
 - Game pages loaded in iframes, and the watchdog.
-- Latency measurement and the developer mode.
 - Controller layout, vibration and other sensor helpers.
 - Automatic state reset on disconnect.
 - SDK tests beyond placeholders.

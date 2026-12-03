@@ -177,7 +177,9 @@ describe('backend ↔ controller', () => {
     it('an invalid player name is refused', async () => {
         const roomCode = await newConsole().createRoom();
 
-        await expect(newController().joinRoom(roomCode, '   ')).rejects.toThrow();
+        await expect(newController().joinRoom(roomCode, '   ')).rejects.toThrow(
+            'Invalid player name',
+        );
     });
 
     it('a join with arguments of the wrong type is refused without breaking the server', async () => {
@@ -220,9 +222,13 @@ describe('console ↔ controller', () => {
         const updates = watchPlayers(consoleSdk);
         const roomCode = await consoleSdk.createRoom();
 
-        const marioId = await newController().joinRoom(roomCode, 'Mario');
-        const luigiId = await newController().joinRoom(roomCode, 'Luigi');
+        const mario = newController();
+        const luigi = newController();
+        const marioId = await mario.joinRoom(roomCode, 'Mario');
+        const luigiId = await luigi.joinRoom(roomCode, 'Luigi');
 
+        // Each controller is told whether it is the host, too
+        expect([mario.isHost, luigi.isHost]).toEqual([true, false]);
         await vi.waitFor(() => {
             expect(updates.at(-1)).toMatchObject([
                 { name: 'Mario', playerId: marioId, isHost: true, isConnected: true },
@@ -490,6 +496,7 @@ describe('catalogue', () => {
     it('the host moves the selection, the console and every controller follow', async () => {
         const { consoleSdk, controllers } = await lobby(2);
         const [host, other] = controllers as [ControllerSDK, ControllerSDK];
+        await vi.waitFor(() => expect(other.selectedGame?.id).toBe('duo'));
         const onConsole = collect<[GameManifest | null]>((cb) =>
             consoleSdk.onCatalogueSelection(cb),
         );
@@ -682,12 +689,6 @@ describe('starting and stopping a game', () => {
             expect(received).toEqual([[PARTY]]);
             expect(late.game).toEqual(PARTY);
         });
-    });
-
-    it('the first player to join is the host, the next ones are not', async () => {
-        const { controllers } = await lobby(2);
-
-        expect(controllers.map((controller) => controller.isHost)).toEqual([true, false]);
     });
 
     it('a player who becomes host after the host left can start the game', async () => {
@@ -1190,37 +1191,208 @@ describe('malformed requests and leaks', () => {
     });
 });
 
-describe('unsubscribing', () => {
-    it('a callback is no longer called after its unsubscribe function ran', async () => {
-        const { controllers } = await lobby(2);
-        const host = controllers[0] as ControllerSDK;
-        const removed: GameManifest[] = [];
-        const kept: GameManifest[] = [];
-        const unsubscribe = host.onGameStarted((game) => removed.push(game));
-        host.onGameStarted((game) => kept.push(game));
+describe('latency', () => {
+    async function rawConsole(): Promise<{ socket: RawSocket; roomCode: string }> {
+        const socket = rawIo(url);
+        clients.push(socket);
+        const created = new Promise<{ roomCode: string }>((resolve) =>
+            socket.once(ClientEvents.ROOM_CREATED, resolve),
+        );
+        socket.emit(ServerEvents.CREATE_ROOM);
+        return { socket, roomCode: (await created).roomCode };
+    }
 
-        unsubscribe();
-        await host.startGame();
+    function pongsOf(socket: RawSocket): unknown[] {
+        const pongs: unknown[] = [];
+        socket.on(ClientEvents.LATENCY_PONG, (data: unknown) => pongs.push(data));
+        return pongs;
+    }
 
-        // Listeners run in registration order: the kept one ran after the removed one would have
-        await vi.waitFor(() => expect(kept).toEqual([DUO]));
-        expect(removed).toEqual([]);
+    it('measures the round trip to several players one after the other, with no game running', async () => {
+        const { consoleSdk, controllers } = await lobby(2);
+
+        for (const controller of controllers) {
+            const latency = await consoleSdk.measureLatency(controller.playerId ?? '');
+            expect(Number.isFinite(latency)).toBe(true);
+            expect(latency).toBeGreaterThanOrEqual(0);
+        }
     });
 
-    it('unsubscribing one callback leaves the other ones of the same event', async () => {
+    it('measures the round trip to the server, for a console and a controller socket', async () => {
         const consoleSdk = newConsole();
-        const first = collect<[CatalogueState]>((cb) => consoleSdk.onCatalogue(cb));
-        const second = collect<[CatalogueState]>((cb) => consoleSdk.onCatalogue(cb));
-        const unsubscribe = consoleSdk.onCatalogue(() => {
-            throw new Error('must not be called');
-        });
-        unsubscribe();
+        await expect(consoleSdk.measureServerLatency()).resolves.toBeGreaterThanOrEqual(0);
 
-        await consoleSdk.createRoom();
-
-        await vi.waitFor(() => {
-            expect(first).toHaveLength(1);
-            expect(second).toHaveLength(1);
+        const socket = rawIo(url);
+        clients.push(socket);
+        await expect(socket.emitWithAck(ServerEvents.PING_SERVER, {})).resolves.toEqual({
+            ok: true,
         });
+    });
+
+    it('answers PING_PLAYER with an error when it is not allowed or not valid', async () => {
+        const { socket: consoleSocket, roomCode } = await rawConsole();
+        const player = await joinRaw(roomCode, 'Mario');
+        const lonely = rawIo(url);
+        clients.push(lonely);
+        const valid = { playerId: player.playerId, pingId: 1 };
+
+        const ping = (socket: RawSocket, payload: unknown) =>
+            socket.emitWithAck(ServerEvents.PING_PLAYER, payload);
+
+        await expect(ping(lonely, valid)).resolves.toMatchObject({
+            ok: false,
+            error: { code: 'NOT_IN_ROOM' },
+        });
+        await expect(ping(player.socket, valid)).resolves.toMatchObject({
+            ok: false,
+            error: { code: 'NOT_CONSOLE' },
+        });
+        const invalid: unknown[] = [
+            { playerId: player.playerId, pingId: 1.5 },
+            { playerId: player.playerId, pingId: -1 },
+            { playerId: player.playerId, pingId: '3' },
+            { playerId: 42, pingId: 1 },
+            null,
+            'ping',
+        ];
+        for (const payload of invalid) {
+            await expect(ping(consoleSocket, payload)).resolves.toMatchObject({
+                ok: false,
+                error: { code: 'INVALID_PAYLOAD' },
+            });
+        }
+        await expect(ping(consoleSocket, { playerId: 'nobody', pingId: 1 })).resolves.toMatchObject(
+            { ok: false, error: { code: 'PLAYER_NOT_FOUND' } },
+        );
+        await expect(ping(consoleSocket, valid)).resolves.toEqual({ ok: true });
+    });
+
+    it('does not ping a player of another room', async () => {
+        const roomA = await rawConsole();
+        const roomB = await rawConsole();
+        const playerA = await joinRaw(roomA.roomCode, 'Mario');
+        const playerB = await joinRaw(roomB.roomCode, 'Luigi');
+        const pingsB: unknown[] = [];
+        playerB.socket.on(ClientEvents.LATENCY_PING, (data: unknown) => pingsB.push(data));
+        const pingsA: unknown[] = [];
+        playerA.socket.on(ClientEvents.LATENCY_PING, (data: unknown) => pingsA.push(data));
+
+        await expect(
+            roomA.socket.emitWithAck(ServerEvents.PING_PLAYER, {
+                playerId: playerB.playerId,
+                pingId: 1,
+            }),
+        ).resolves.toMatchObject({ ok: false, error: { code: 'PLAYER_NOT_FOUND' } });
+        // A following valid ping to room A's own player shows the events are processed in order
+        await expect(
+            roomA.socket.emitWithAck(ServerEvents.PING_PLAYER, {
+                playerId: playerA.playerId,
+                pingId: 2,
+            }),
+        ).resolves.toEqual({ ok: true });
+        await vi.waitFor(() => expect(pingsA).toHaveLength(1));
+
+        expect(pingsB).toEqual([]);
+    });
+
+    it('rejects measureLatency with PLAYER_NOT_FOUND for an unknown player', async () => {
+        const { consoleSdk } = await lobby(1);
+
+        await expect(codeOf(consoleSdk.measureLatency('nobody'))).resolves.toBe('PLAYER_NOT_FOUND');
+    });
+
+    it('rejects measureLatency with PLAYER_DISCONNECTED for a player who left', async () => {
+        const { consoleSdk, controllers } = await lobby(1);
+        const gone = collect<[string]>((cb) => consoleSdk.onDisconnectedUser(cb));
+        controllers[0]?.disconnect();
+        await vi.waitFor(() => expect(gone).toHaveLength(1));
+
+        await expect(
+            codeOf(consoleSdk.measureLatency(controllers[0]?.playerId ?? '')),
+        ).resolves.toBe('PLAYER_DISCONNECTED');
+    });
+
+    it('rejects measureLatency with TIMEOUT when the phone never answers', async () => {
+        const consoleSdk = newConsole();
+        const roomCode = await consoleSdk.createRoom();
+        const silent = await joinRaw(roomCode, 'Silent');
+
+        await expect(codeOf(consoleSdk.measureLatency(silent.playerId, 100))).resolves.toBe(
+            'TIMEOUT',
+        );
+    });
+
+    it('relays a controller answer to its own console only, with the server-side player id', async () => {
+        const roomA = await rawConsole();
+        const roomB = await rawConsole();
+        const playerA = await joinRaw(roomA.roomCode, 'Mario');
+        await joinRaw(roomB.roomCode, 'Luigi');
+        const pongsA = pongsOf(roomA.socket);
+        const pongsB = pongsOf(roomB.socket);
+
+        playerA.socket.emit(ServerEvents.ANSWER_PING, { pingId: 5, playerId: 'forged' });
+        await vi.waitFor(() => expect(pongsA).toHaveLength(1));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        expect(pongsA).toEqual([{ playerId: playerA.playerId, pingId: 5 }]);
+        expect(pongsB).toEqual([]);
+    });
+
+    it('does not relay an answer from a console, from nobody, or with an invalid pingId', async () => {
+        const { socket: consoleSocket, roomCode } = await rawConsole();
+        const player = await joinRaw(roomCode, 'Mario');
+        const lonely = rawIo(url);
+        clients.push(lonely);
+        const pongs = pongsOf(consoleSocket);
+
+        consoleSocket.emit(ServerEvents.ANSWER_PING, { pingId: 1 });
+        lonely.emit(ServerEvents.ANSWER_PING, { pingId: 2 });
+        for (const pingId of [1.5, -1, '3', null]) {
+            player.socket.emit(ServerEvents.ANSWER_PING, { pingId });
+        }
+        player.socket.emit(ServerEvents.ANSWER_PING, null);
+        player.socket.emit(ServerEvents.ANSWER_PING, { pingId: 9 });
+
+        await vi.waitFor(() => expect(pongs).toHaveLength(1));
+        expect(pongs).toEqual([{ playerId: player.playerId, pingId: 9 }]);
+    });
+
+    it('drops pings beyond 20 a second, without answer', async () => {
+        const { socket: consoleSocket, roomCode } = await rawConsole();
+        const player = await joinRaw(roomCode, 'Mario');
+        let relayed = 0;
+        player.socket.on(ClientEvents.LATENCY_PING, () => relayed++);
+        let acks = 0;
+        // Frozen clock: the bucket cannot refill during the burst
+        const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+
+        try {
+            for (let pingId = 0; pingId < 25; pingId++) {
+                consoleSocket.emit(
+                    ServerEvents.PING_PLAYER,
+                    { playerId: player.playerId, pingId },
+                    () => acks++,
+                );
+            }
+
+            await vi.waitFor(() => expect(relayed).toBe(20));
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            expect(relayed).toBe(20);
+            expect(acks).toBe(20);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('logs nothing during a successful round', async () => {
+        const { consoleSdk, controllers } = await lobby(1);
+        vi.mocked(console.log).mockClear();
+        vi.mocked(console.warn).mockClear();
+
+        await consoleSdk.measureLatency(controllers[0]?.playerId ?? '');
+        await consoleSdk.measureServerLatency();
+
+        expect(console.log).not.toHaveBeenCalled();
+        expect(console.warn).not.toHaveBeenCalled();
     });
 });

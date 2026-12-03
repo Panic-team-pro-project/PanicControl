@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import ControllerSimulator from '../simulator/ControllerSimulator';
 import MessageLog from '../log/MessageLog';
+import { LatencyBadge } from '../latency/LatencyBadge';
+import LatencyPanel from '../latency/LatencyPanel';
 import InPage from './InPage';
 import InWindow from './InWindow';
 import { usePopOutWindow } from './usePopOutWindow';
@@ -19,6 +21,7 @@ import type { Point, Size } from './overlayPosition';
 const TABS = [
     { id: 'simulator', label: 'Manettes virtuelles' },
     { id: 'log', label: 'Journal' },
+    { id: 'latency', label: 'Latence' },
 ] as const;
 
 const SIMULATOR_TITLE = 'Manettes virtuelles — Mode développeur';
@@ -188,6 +191,7 @@ export default function DevOverlay() {
                         ⠿
                     </button>
                     <h2 id="devtools-title">🛠 Mode développeur</h2>
+                    <LatencyBadge />
                     <button
                         type="button"
                         className="devtools-close"
@@ -243,6 +247,14 @@ export default function DevOverlay() {
                         >
                             {(openButton) => <MessageLog windowButton={openButton} />}
                         </InPage>
+                    </section>
+                    <section
+                        id="devtools-panel-latency"
+                        role="tabpanel"
+                        aria-labelledby="devtools-tab-latency"
+                        hidden={tab !== 'latency'}
+                    >
+                        <LatencyPanel />
                     </section>
 
                     <p className="devtools-hint">Ctrl+Shift+D désactive le mode développeur.</p>
