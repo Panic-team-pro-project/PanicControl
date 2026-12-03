@@ -1,4 +1,3 @@
-
 interface JoinRoomFormProps {
     roomCode: string;
     playerName: string;
