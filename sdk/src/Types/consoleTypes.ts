@@ -1,3 +1,5 @@
+import type { TransportOptions } from './sharedTypes.js';
+
 export interface PlayerListInfo {
     name: string;
     playerId: string;
@@ -9,9 +11,8 @@ export interface PlayerListInfo {
     status: string | null;
 }
 
-export interface ConsoleSDKOptions {
-    /** URL of the PanicControl server. */
-    serverUrl: string;
+/** Options of `ConsoleSDK`: a transport (`serverUrl` or `channel`) and `debug`. */
+export type ConsoleSDKOptions = TransportOptions & {
     /** Logs connection events to the browser console. Off by default. */
     debug?: boolean;
-}
+};

@@ -1,5 +1,6 @@
 export { ConsoleSDK } from './consoleSDK.js';
 export { ControllerSDK } from './controllerSDK.js';
+export type { Channel } from './channel.js';
 export { PanicControlError } from './errors.js';
 export type { SdkErrorCode } from './errors.js';
 export type { ErrorCode } from 'common';
@@ -20,4 +21,5 @@ export type {
     PlayerState,
     TrafficDirection,
     TrafficEntry,
+    TransportOptions,
 } from './Types/sharedTypes.js';

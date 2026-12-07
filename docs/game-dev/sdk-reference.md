@@ -16,8 +16,12 @@ import { ConsoleSDK, ControllerSDK, PanicControlError } from 'sdk';
 
 Options:
 
-- `ConsoleSDKOptions { serverUrl: string; debug?: boolean }`
-- `ControllerSDKOptions { serverUrl: string; playerId?: string; debug?: boolean }`
+- `ConsoleSDKOptions { serverUrl | channel; debug?: boolean }`
+- `ControllerSDKOptions { serverUrl | channel; playerId?: string; debug?: boolean }`
+
+Pass exactly one of `serverUrl` (the SDK opens a Socket.IO connection to the server) or `channel`
+(a ready-made `Channel`, to plug another transport). `disconnect()` also closes a provided
+channel. The type `TransportOptions` describes this choice.
 
 With `debug: true` the SDK logs connection and disconnection as `[PanicControl] ...`. It is off by
 default.
@@ -213,6 +217,25 @@ Used by the platform controller page, not by games.
 Both reject with a plain `Error` carrying the server message (`Room not found`,
 `Invalid player name`, `Room is full`,
 `This player is already connected.`) or a timeout message after 5 s.
+
+## Channel
+
+A `Channel` is the transport between an SDK and the platform. `ConsoleSDK` and `ControllerSDK` use
+a Socket.IO one when given a `serverUrl`; pass your own with the `channel` option to swap it.
+
+- `readonly id: string | undefined`: connection id, `undefined` while not connected.
+- `emit(event: string, ...args: unknown[]): void`: sends an event, no answer awaited.
+- `on(event: string, handler): () => void`: listens to an event; returns the unsubscribe function.
+- `request(event: string, payload?: unknown, timeoutMs?: number): Promise<void>`: resolves on an
+  `ok` answer, rejects with a `PanicControlError` otherwise (including `TIMEOUT`, `BAD_RESPONSE`).
+- `waitFor<T>(successEvent: string, send: () => void, timeoutMessage: string): Promise<T>`: calls
+  `send`, resolves with the data of `successEvent`, rejects with a plain `Error` carrying the server's error message, or `timeoutMessage` on a timeout.
+- `onTraffic(listener: (entry: TrafficEntry) => void): () => void`: reports sent and received
+  messages and connection changes.
+- `disconnect(): void`: closes the connection.
+
+Connection contract: a channel fires `'connect'` (no argument) and `'disconnect'` (the reason, a
+string) through the listeners registered with `on()`.
 
 ## Debugging
 

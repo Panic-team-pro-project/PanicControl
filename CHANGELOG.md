@@ -53,6 +53,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - SDK: `onTraffic` on `ConsoleSDK` and `ControllerSDK` reports every message sent and received and
   the connection changes (`TrafficEntry`), for debugging tools.
 - Docs: technical documentation (architecture, data model, real-time protocol, server, SDK architecture) and a game developer guide (SDK reference, manifest, tutorial preview) in `docs/`.
+- SDK: `ConsoleSDK` and `ControllerSDK` accept a `channel` option instead of `serverUrl` to plug another transport; the `Channel` interface (and `TransportOptions`) is exported.
 
 ### Changed
 

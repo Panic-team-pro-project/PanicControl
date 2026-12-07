@@ -2,6 +2,7 @@ import { io } from 'socket.io-client';
 import eventsCodes from 'common';
 import type { Direction, GameManifest } from 'common/gameManifest';
 import { SocketChannel } from './channel.js';
+import type { Channel } from './channel.js';
 import type { ControllerSDKOptions } from './Types/controllerTypes.js';
 import type {
     DataArgs,
@@ -22,7 +23,7 @@ const { ClientEvents, ServerEvents } = eventsCodes;
  * @typeParam M Messages the screen sends, same shape.
  */
 export class ControllerSDK<A extends object = MessageMap, M extends object = MessageMap> {
-    private readonly channel: SocketChannel;
+    private readonly channel: Channel;
     private readonly debug: boolean;
     private host = false;
     private currentGame: GameManifest | null = null;
@@ -37,7 +38,13 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
 
     constructor(options: ControllerSDKOptions) {
         this.debug = options.debug ?? false;
-        this.channel = new SocketChannel(io(options.serverUrl));
+        if (options.serverUrl === undefined && options.channel === undefined) {
+            throw new Error('ControllerSDK needs either serverUrl or channel');
+        }
+        this.channel =
+            options.serverUrl !== undefined
+                ? new SocketChannel(io(options.serverUrl))
+                : options.channel;
         if (options.playerId) {
             this.playerId = options.playerId;
         }

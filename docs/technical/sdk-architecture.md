@@ -18,8 +18,8 @@ It exposes two classes:
 
 Both are generic: `ConsoleSDK<A, M>` and `ControllerSDK<A, M>`, where `A` is the map of actions
 (controller to screen) and `M` the map of messages (screen to controllers). The default is
-`MessageMap = Record<string, unknown>`. Constructors take `{ serverUrl, debug? }`, and the controller
-also takes `playerId?` to rejoin with a known id.
+`MessageMap = Record<string, unknown>`. Constructors take `{ serverUrl | channel, debug? }` (exactly one of
+`serverUrl` and `channel`), and the controller also takes `playerId?` to rejoin with a known id.
 
 The SDK is built with tsdown into ESM, CJS and type declarations. Rebuild it
 (`cd sdk && npm run build`) before the web app sees a change.
@@ -28,6 +28,13 @@ The SDK is built with tsdown into ESM, CJS and type declarations. Rebuild it
 
 ```mermaid
 classDiagram
+    class Channel {
+        <<interface>>
+        emit(event, payload)
+        on(event, handler) unsubscribe
+        request(event, payload) Promise
+        waitFor(successEvent) Promise
+    }
     class SocketChannel {
         emit(event, payload)
         on(event, handler) unsubscribe
@@ -48,19 +55,22 @@ classDiagram
         roomCode
         playerId
     }
-    ConsoleSDK --> SocketChannel
-    ControllerSDK --> SocketChannel
+    Channel <|.. SocketChannel
+    ConsoleSDK --> Channel
+    ControllerSDK --> Channel
     class SocketIoClient
     SocketChannel --> SocketIoClient : wraps
 ```
 
-`SocketChannel` (`sdk/src/channel.ts`) is internal and not exported. It wraps the socket.io-client
-socket. It is called a channel, not a transport, because "transport" already means WebSocket or
-polling in Socket.IO.
+`Channel` (`sdk/src/channel.ts`) is the transport interface, exported from the SDK. Passing a
+`channel` option to a constructor plugs another transport; `disconnect()` also closes it.
+`SocketChannel` is its Socket.IO implementation, internal and not exported: it wraps the
+socket.io-client socket and is used when `serverUrl` is given. It is called a channel, not a
+transport, because "transport" already means WebSocket or polling in Socket.IO.
 
-The reason for this layer is isolation: when games run in iframes, a `PostMessageChannel` can replace
-the socket behind a shared `Channel` interface without changing the public API
-([ADR 0001](../adr/0001-game-packages-and-launch.md)). That interface does not exist yet.
+The reason for this layer is isolation: when games run in iframes, a `PostMessageChannel` can
+replace the socket behind `Channel` without changing the public API
+([ADR 0001](../adr/0001-game-packages-and-launch.md)).
 
 ## Three exchange modes
 

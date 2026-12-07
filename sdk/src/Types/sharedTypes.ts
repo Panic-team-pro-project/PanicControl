@@ -1,4 +1,5 @@
 import type { GameManifest } from 'common/gameManifest';
+import type { Channel } from '../channel.js';
 
 /** Loosest messages map: any event name, any data. Used when a game does not declare its own. */
 export type MessageMap = Record<string, unknown>;
@@ -51,3 +52,20 @@ export interface TrafficEntry {
     /** `Date.now()` when the message went through the SDK. */
     time: number;
 }
+
+/**
+ * How the SDK reaches the platform: a server URL (the SDK opens a Socket.IO connection) or a
+ * ready-made `Channel`. Exactly one of the two. `disconnect()` on the SDK also closes a provided
+ * channel.
+ */
+export type TransportOptions =
+    | {
+          /** URL of the PanicControl server. */
+          serverUrl: string;
+          channel?: never;
+      }
+    | {
+          /** Transport to use instead of opening a socket. */
+          channel: Channel;
+          serverUrl?: never;
+      };
