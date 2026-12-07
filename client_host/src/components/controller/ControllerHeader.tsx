@@ -9,7 +9,7 @@ export function ControllerHeader({ connected }: ControllerHeaderProps) {
                 <div className="logo">🎮</div>
 
                 <div>
-                    <h1>EpiAirConsole</h1>
+                    <h1>PanicControl</h1>
                     <p className="subtitle">Mobile Controller</p>
                 </div>
             </div>

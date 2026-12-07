@@ -1,0 +1,341 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { GameManifest, PlayerListInfo } from 'sdk';
+import { createGameBridge } from '../src/lib/gameBridge';
+import type { BridgeConsole } from '../src/lib/gameBridge';
+
+const game = { id: 'demo', name: 'Demo' } as unknown as GameManifest;
+const players: PlayerListInfo[] = [
+    { name: 'Ada', playerId: 'p1', isConnected: true, isHost: true, role: null, status: null },
+];
+
+function envelope(kind: string, event: string, extra: Record<string, unknown> = {}) {
+    return { source: 'panic-control', version: 1, kind, event, ...extra };
+}
+
+function setup() {
+    const target = { postMessage: vi.fn() };
+    const unsubs = [vi.fn(), vi.fn(), vi.fn()];
+    const callbacks: {
+        action?: (playerId: string, type: string, data: unknown) => void;
+        update?: (players: PlayerListInfo[]) => void;
+        disconnected?: (playerId: string) => void;
+    } = {};
+    const sdk = {
+        broadcast: vi.fn(),
+        sendToPlayer: vi.fn().mockResolvedValue(undefined),
+        setPlayerRole: vi.fn().mockResolvedValue(undefined),
+        setPlayerStatus: vi.fn().mockResolvedValue(undefined),
+        measureServerLatency: vi.fn().mockResolvedValue(5),
+        measureLatency: vi.fn().mockResolvedValue(5),
+        onAnyAction: vi.fn((cb) => {
+            callbacks.action = cb;
+            return unsubs[0];
+        }),
+        onUpdatePlayers: vi.fn((cb) => {
+            callbacks.update = cb;
+            return unsubs[1];
+        }),
+        onDisconnectedUser: vi.fn((cb) => {
+            callbacks.disconnected = cb;
+            return unsubs[2];
+        }),
+    };
+    const getPlayers = vi.fn(() => players);
+    let currentTarget: typeof target | null = target;
+    const bridge = createGameBridge({
+        sdk: sdk as unknown as BridgeConsole,
+        getTarget: () => currentTarget,
+        getGame: () => game,
+        getPlayers,
+    });
+    const send = (data: unknown, source: unknown = target) =>
+        bridge.handleMessage({ source, data });
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    return {
+        target,
+        sdk,
+        unsubs,
+        callbacks,
+        bridge,
+        getPlayers,
+        send,
+        flush,
+        setTarget: (t: typeof target | null) => {
+            currentTarget = t;
+        },
+    };
+}
+
+describe('game bridge', () => {
+    it('ignores messages from another source, invalid envelopes and a missing target', () => {
+        const t = setup();
+        t.send(envelope('emit', 'broadcast_message', { payload: { type: 'x' } }), {});
+        t.send({ ...envelope('emit', 'broadcast_message'), source: 'other' });
+        t.send({ ...envelope('emit', 'broadcast_message'), version: 2 });
+        t.send('garbage');
+        t.send(envelope('event', 'broadcast_message'));
+        t.send(envelope('response', 'broadcast_message', { id: '1' }));
+        t.setTarget(null);
+        t.send(envelope('emit', 'bridge:ready'));
+        expect(t.target.postMessage).not.toHaveBeenCalled();
+        expect(t.sdk.broadcast).not.toHaveBeenCalled();
+    });
+
+    it('answers every bridge:ready with a snapshot of the current players', () => {
+        const t = setup();
+        t.send(envelope('emit', 'bridge:ready'));
+        t.send(envelope('emit', 'bridge:ready'));
+        expect(t.getPlayers).toHaveBeenCalledTimes(2);
+        expect(t.target.postMessage).toHaveBeenCalledTimes(2);
+        expect(t.target.postMessage).toHaveBeenLastCalledWith(
+            envelope('event', 'bridge:snapshot', { payload: { game, players } }),
+            '*',
+        );
+    });
+
+    it('refuses emits outside the allowlist with NOT_ALLOWED', async () => {
+        const t = setup();
+        for (const event of ['start_game', 'create_room', 'stop_game']) {
+            t.send(envelope('emit', event));
+        }
+        expect(t.target.postMessage).toHaveBeenCalledTimes(3);
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('event', 'error', {
+                payload: { code: 'NOT_ALLOWED', message: expect.any(String) },
+            }),
+            '*',
+        );
+        expect(t.sdk.broadcast).not.toHaveBeenCalled();
+    });
+
+    it('refuses requests outside the allowlist with the same id', () => {
+        const t = setup();
+        t.send(envelope('request', 'start_game', { id: '7', payload: {} }));
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'start_game', {
+                id: '7',
+                error: { code: 'NOT_ALLOWED', message: expect.any(String) },
+            }),
+            '*',
+        );
+    });
+
+    it('relays broadcast_message to the sdk', () => {
+        const t = setup();
+        t.send(envelope('emit', 'broadcast_message', { payload: { type: 'hi', data: { a: 1 } } }));
+        expect(t.sdk.broadcast).toHaveBeenCalledWith('hi', { a: 1 });
+        expect(t.target.postMessage).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invalid broadcast_message payload with INVALID_PAYLOAD', () => {
+        const t = setup();
+        t.send(envelope('emit', 'broadcast_message', { payload: { data: 1 } }));
+        expect(t.sdk.broadcast).not.toHaveBeenCalled();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('event', 'error', {
+                payload: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
+            }),
+            '*',
+        );
+    });
+
+    it('rejects an invalid request payload with a response error', () => {
+        const t = setup();
+        t.send(envelope('request', 'send_private_message', { id: '2', payload: { type: 'x' } }));
+        expect(t.sdk.sendToPlayer).not.toHaveBeenCalled();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'send_private_message', {
+                id: '2',
+                error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
+            }),
+            '*',
+        );
+    });
+
+    it('relays send_private_message and acknowledges it', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'send_private_message', {
+                id: '3',
+                payload: { playerId: 'p1', type: 'secret', data: 42 },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.sendToPlayer).toHaveBeenCalledWith('p1', 'secret', 42);
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'send_private_message', { id: '3' }),
+            '*',
+        );
+    });
+
+    it('forwards the error code of a failed request', async () => {
+        const t = setup();
+        t.sdk.sendToPlayer.mockRejectedValueOnce(
+            Object.assign(new Error('Unknown player'), { code: 'PLAYER_NOT_FOUND' }),
+        );
+        t.send(
+            envelope('request', 'send_private_message', {
+                id: '4',
+                payload: { playerId: 'zz', type: 'x' },
+            }),
+        );
+        await t.flush();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'send_private_message', {
+                id: '4',
+                error: { code: 'PLAYER_NOT_FOUND', message: 'Unknown player' },
+            }),
+            '*',
+        );
+    });
+
+    it('relays set_player_role and set_player_status', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'set_player_role', {
+                id: '5',
+                payload: { playerId: 'p1', role: 'wolf' },
+            }),
+        );
+        t.send(
+            envelope('request', 'set_player_status', {
+                id: '6',
+                payload: { playerId: 'p1', status: null },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.setPlayerRole).toHaveBeenCalledWith('p1', 'wolf');
+        expect(t.sdk.setPlayerStatus).toHaveBeenCalledWith('p1', null);
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'set_player_role', { id: '5' }),
+            '*',
+        );
+    });
+
+    it('answers ping_server after measuring', async () => {
+        const t = setup();
+        t.send(envelope('request', 'ping_server', { id: '8', payload: {} }));
+        await t.flush();
+        expect(t.sdk.measureServerLatency).toHaveBeenCalled();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'ping_server', { id: '8' }),
+            '*',
+        );
+    });
+
+    it('answers ping_player with a latency_pong and a response', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'ping_player', { id: '9', payload: { playerId: 'p1', pingId: 3 } }),
+        );
+        await t.flush();
+        expect(t.sdk.measureLatency).toHaveBeenCalledWith('p1');
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('event', 'latency_pong', { payload: { playerId: 'p1', pingId: 3 } }),
+            '*',
+        );
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'ping_player', { id: '9' }),
+            '*',
+        );
+    });
+
+    it('answers a failed ping_player with a response error and no latency_pong', async () => {
+        const t = setup();
+        t.sdk.measureLatency.mockRejectedValueOnce(
+            Object.assign(new Error('Player gone'), { code: 'PLAYER_DISCONNECTED' }),
+        );
+        t.send(
+            envelope('request', 'ping_player', {
+                id: '10',
+                payload: { playerId: 'p1', pingId: 4 },
+            }),
+        );
+        await t.flush();
+        expect(t.target.postMessage).toHaveBeenCalledTimes(1);
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'ping_player', {
+                id: '10',
+                error: { code: 'PLAYER_DISCONNECTED', message: 'Player gone' },
+            }),
+            '*',
+        );
+    });
+
+    it('rejects a ping_player without a numeric pingId', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'ping_player', {
+                id: '11',
+                payload: { playerId: 'p1', pingId: 'x' },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.measureLatency).not.toHaveBeenCalled();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'ping_player', {
+                id: '11',
+                error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
+            }),
+            '*',
+        );
+    });
+
+    it('reports a failed allowlisted emit as an error event, not a response', async () => {
+        const t = setup();
+        t.sdk.broadcast.mockImplementationOnce(() => {
+            throw Object.assign(new Error('No game'), { code: 'NO_GAME_RUNNING' });
+        });
+        t.send(envelope('emit', 'broadcast_message', { payload: { type: 'x' } }));
+        await t.flush();
+        expect(t.target.postMessage).toHaveBeenCalledTimes(1);
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('event', 'error', {
+                payload: { code: 'NO_GAME_RUNNING', message: 'No game' },
+            }),
+            '*',
+        );
+    });
+
+    it('forwards server events to the game', () => {
+        const t = setup();
+        t.callbacks.action?.('p1', 'button', { pressed: true });
+        t.callbacks.action?.('p1', 'tap', undefined);
+        t.callbacks.update?.(players);
+        t.callbacks.disconnected?.('p1');
+        const calls = t.target.postMessage.mock.calls.map((c) => c[0]);
+        expect(calls).toEqual([
+            envelope('event', 'player_action', {
+                payload: { playerId: 'p1', type: 'button', data: { pressed: true } },
+            }),
+            envelope('event', 'player_action', { payload: { playerId: 'p1', type: 'tap' } }),
+            envelope('event', 'update_players', { payload: players }),
+            envelope('event', 'disconnected_user', { payload: { playerId: 'p1' } }),
+        ]);
+        expect(t.target.postMessage.mock.calls.every((c) => c[1] === '*')).toBe(true);
+    });
+
+    it('stops everything after dispose', async () => {
+        const t = setup();
+        let release: () => void = () => undefined;
+        t.sdk.sendToPlayer.mockReturnValueOnce(new Promise<void>((r) => (release = r)));
+        t.send(
+            envelope('request', 'send_private_message', {
+                id: '10',
+                payload: { playerId: 'p1', type: 'x' },
+            }),
+        );
+
+        t.bridge.dispose();
+        t.bridge.dispose();
+        t.unsubs.forEach((u) => expect(u).toHaveBeenCalledTimes(1));
+
+        release();
+        await t.flush();
+        t.send(envelope('emit', 'bridge:ready'));
+        t.callbacks.action?.('p1', 'x', 1);
+        t.callbacks.update?.(players);
+        t.callbacks.disconnected?.('p1');
+        expect(t.target.postMessage).not.toHaveBeenCalled();
+    });
+});

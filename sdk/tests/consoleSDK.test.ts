@@ -290,6 +290,44 @@ describe('ConsoleSDK state and listeners', () => {
         expect(moves).toEqual([['p2', { x: 1 }]]);
     });
 
+    describe('onAnyAction', () => {
+        it('receives actions of every type with player, type and data', () => {
+            const sdk = create();
+            const actions: unknown[] = [];
+            sdk.onAnyAction((playerId, type, data) => actions.push([playerId, type, data]));
+
+            socket.receive('player_action', { playerId: 'p1', type: 'jump', data: 1 });
+            socket.receive('player_action', { playerId: 'p2', type: 'move', data: { x: 1 } });
+
+            expect(actions).toEqual([
+                ['p1', 'jump', 1],
+                ['p2', 'move', { x: 1 }],
+            ]);
+        });
+
+        it('passes undefined data when the action has none', () => {
+            const sdk = create();
+            const actions: unknown[] = [];
+            sdk.onAnyAction((playerId, type, data) => actions.push([playerId, type, data]));
+
+            socket.receive('player_action', { playerId: 'p1', type: 'jump' });
+
+            expect(actions).toEqual([['p1', 'jump', undefined]]);
+        });
+
+        it('stops calling after unsubscribe', () => {
+            const sdk = create();
+            const calls: string[] = [];
+            const unsubscribe = sdk.onAnyAction((playerId) => calls.push(playerId));
+
+            socket.receive('player_action', { playerId: 'p1', type: 'jump' });
+            unsubscribe();
+            socket.receive('player_action', { playerId: 'p2', type: 'jump' });
+
+            expect(calls).toEqual(['p1']);
+        });
+    });
+
     it('every onXxx returns a function removing exactly its listener', () => {
         const sdk = create();
         const calls: string[] = [];

@@ -88,25 +88,28 @@ yours, so a callback always reads the new state. State is not reset on disconnec
 
 ### For games
 
-| Member                                                                       | Description                                                                                                             |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `get game(): GameInfo \| null`                                               | Running game (manifest plus `screenUrl`), `null` in the lobby.                                                          |
-| `roomCode: string \| null`                                                   | The room code.                                                                                                          |
-| `onConnect(cb: () => void)`                                                  | Socket connected.                                                                                                       |
-| `onDisconnect(cb: (reason: string) => void)`                                 | Socket disconnected.                                                                                                    |
-| `onGameStarted(cb: (game: GameInfo) => void)`                                | A game started.                                                                                                         |
-| `onGameStopped(cb: () => void)`                                              | The game stopped (back to the catalogue).                                                                               |
-| `onUpdatePlayers(cb: (players: PlayerListInfo[]) => void)`                   | Player list changed (join, leave, status, host).                                                                        |
-| `onDisconnectedUser(cb: (playerId: string) => void)`                         | A player lost their connection.                                                                                         |
-| `onAction<K>(type: K, cb: (playerId: string, data: A[K]) => void)`           | An action of exactly that type arrived. `playerId` is set by the server.                                                |
-| `broadcast<K>(type: K, ...data: DataArgs<M[K]>): void`                       | Send to every controller of the room (not the console). Fire-and-forget.                                                |
-| `sendToPlayer<K>(playerId, type: K, ...data: DataArgs<M[K]>): Promise<void>` | Private message to one player, acknowledged by the server.                                                              |
-| `setPlayerRole(playerId: string, role: string \| null): Promise<void>`       | Private role, seen only by that player and the console.                                                                 |
-| `setPlayerStatus(playerId: string, status: string \| null): Promise<void>`   | Status shared with the screen (`onUpdatePlayers`) and that player (`onPlayerStateChanged`); other phones do not get it. |
+| Member                                                                                 | Description                                                                                                             |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `get game(): GameInfo \| null`                                                         | Running game (manifest plus `screenUrl`), `null` in the lobby.                                                          |
+| `roomCode: string \| null`                                                             | The room code.                                                                                                          |
+| `onConnect(cb: () => void)`                                                            | Socket connected.                                                                                                       |
+| `onDisconnect(cb: (reason: string) => void)`                                           | Socket disconnected.                                                                                                    |
+| `onGameStarted(cb: (game: GameInfo) => void)`                                          | A game started.                                                                                                         |
+| `onGameStopped(cb: () => void)`                                                        | The game stopped (back to the catalogue).                                                                               |
+| `onUpdatePlayers(cb: (players: PlayerListInfo[]) => void)`                             | Player list changed (join, leave, status, host).                                                                        |
+| `onDisconnectedUser(cb: (playerId: string) => void)`                                   | A player lost their connection.                                                                                         |
+| `onAction<K>(type: K, cb: (playerId: string, data: A[K]) => void)`                     | An action of exactly that type arrived. `playerId` is set by the server.                                                |
+| `onAnyAction(cb: (playerId: string, type: string, data: unknown) => void): () => void` | Every player action, whatever its type. The platform uses it to relay actions to the game iframe.                       |
+| `broadcast<K>(type: K, ...data: DataArgs<M[K]>): void`                                 | Send to every controller of the room (not the console). Fire-and-forget.                                                |
+| `sendToPlayer<K>(playerId, type: K, ...data: DataArgs<M[K]>): Promise<void>`           | Private message to one player, acknowledged by the server.                                                              |
+| `setPlayerRole(playerId: string, role: string \| null): Promise<void>`                 | Private role, seen only by that player and the console.                                                                 |
+| `setPlayerStatus(playerId: string, status: string \| null): Promise<void>`             | Status shared with the screen (`onUpdatePlayers`) and that player (`onPlayerStateChanged`); other phones do not get it. |
 
 Details:
 
 - `onAction` fires only for that exact `type`. Register one listener per action type.
+- `onAnyAction` fires for every action of every type, with the `type` as second argument. Games
+  usually prefer `onAction`; Coucou Panique uses `onAnyAction` to count every press.
 - `broadcast` is ignored by the server outside a running game or when the message is invalid. It
   never throws.
 - `sendToPlayer` arrives on the controller with `isPrivate: true`. It rejects with
@@ -369,8 +372,6 @@ relative.
 
 ## Not yet available
 
-- The platform side of the bridge and the iframe display in the web app (game pages cannot run end
-  to end yet, see ADR 0002).
 - Controller components rendered by the platform, vibration, sensors (with iOS permission and touch
   fallback).
 - Reading the player's accessibility options from the SDK.

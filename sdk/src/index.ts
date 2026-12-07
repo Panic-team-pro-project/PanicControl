@@ -1,3 +1,4 @@
+import eventsCodes from 'common';
 import { io } from 'socket.io-client';
 import { SocketChannel } from './socketChannel.js';
 import type { SocketFactory } from './channelFactory.js';
@@ -20,6 +21,19 @@ export type {
     GameInfo,
     GameManifest,
 } from 'common/gameManifest';
+
+// Bridge protocol, for the platform page that hosts a game iframe
+export {
+    BRIDGE_SOURCE,
+    BRIDGE_VERSION,
+    BridgeEvents,
+    BridgeErrorCodes,
+    parseBridgeMessage,
+    isGameAllowedEvent,
+} from 'common/bridge';
+export type { BridgeMessage, BridgeSnapshot, BridgePlayer } from 'common/bridge';
+const { ClientEvents, ServerEvents } = eventsCodes;
+export { ClientEvents, ServerEvents };
 export type { PlayerListInfo } from './Types/consoleTypes.js';
 export type { ConsoleSDKOptions, ControllerSDKOptions };
 export type {

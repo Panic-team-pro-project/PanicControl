@@ -1,10 +1,9 @@
 import { Routes, Route, Link } from 'react-router-dom';
 import Home from './pages/Home';
-import BonjourMartin from './pages/BonjourMartin';
-import BonjourMartinController from './pages/BonjourMartinController';
+import Console from './pages/Console';
+import Controller from './pages/Controller';
 import DevToolsProvider from './devtools/DevToolsProvider';
 import BasicController from './pages/BasicController';
-import EpiAirConsole from './pages/EpiAirConsole';
 
 export default function App() {
     return (
@@ -21,13 +20,9 @@ export default function App() {
             <main className="container">
                 <Routes>
                     <Route path="/" element={<Home />} />
-                    <Route path="/bonjour-martin" element={<BonjourMartin />} />
-                    <Route
-                        path="/bonjour-martin-controller"
-                        element={<BonjourMartinController />}
-                    />
+                    <Route path="/console" element={<Console />} />
+                    <Route path="/controller" element={<Controller />} />
                     <Route path="/basic" element={<BasicController />} />
-                    <Route path="/airconsole" element={<EpiAirConsole />} />
                     <Route
                         path="*"
                         element={

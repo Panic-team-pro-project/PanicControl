@@ -10,8 +10,13 @@ the pieces fit together. For setup and scripts, see the [README](../../README.md
 flowchart LR
     subgraph Console["Console (shared screen)"]
         CP["Console page (React)"]
+        BR["Game bridge<br/>(allowlist, relay)"]
+        FR["Game iframe<br/>sandbox=allow-scripts"]
         CSDK["ConsoleSDK"]
-        CP --> CSDK
+        CP --> BR
+        CP --> FR
+        FR <-- "postMessage" --> BR
+        BR --> CSDK
     end
     subgraph Phone["Controller (phone, one per player)"]
         PP["Controller page (React)"]
@@ -19,7 +24,7 @@ flowchart LR
         PP --> PSDK
     end
     SRV["Real-time server<br/>(Express + Socket.IO)<br/>rooms, players, validation"]
-    COM["common<br/>event names, manifest type"]
+    COM["common<br/>event names, manifest type, bridge protocol"]
     GAMES["games folder per game<br/>manifest.json + pages"]
 
     CSDK <-- "Socket.IO" --> SRV
@@ -27,9 +32,9 @@ flowchart LR
     SRV -. "uses" .-> COM
     CSDK -. "uses" .-> COM
     PSDK -. "uses" .-> COM
+    BR -. "uses" .-> COM
     SRV -- "reads manifests at startup" --> GAMES
-    CP -. "future: game iframe" .-> GAMES
-    PP -. "future: game iframe" .-> GAMES
+    SRV -- "serves /games/id/... and /sdk/panic-control-sdk.js" --> FR
 ```
 
 - **Console page and controller pages** are routes of the same React app (`client_host/`). They never
@@ -40,8 +45,9 @@ flowchart LR
 - **`common/`** holds the socket event names (`eventsCodes.ts`) and the manifest type and lists
   (`gameManifest.ts`), shared by the server and the SDK.
 - **`games/`** holds game packages. The server reads their manifests at startup to build the
-  catalogue and serves the files of valid games at `/games/<id>/...`. The web app does not display
-  the game page yet (see [Not yet available](#not-yet-available)).
+  catalogue and serves the files of valid games at `/games/<id>/...`. The console page displays the
+  running game's screen page in a sandboxed iframe (see
+  [Game iframe and bridge](#game-iframe-and-bridge)).
 
 ## Data flows
 
@@ -68,6 +74,48 @@ flowchart TD
   forwards it to that player's socket only.
 
 Event details, payloads and sequence diagrams are in [Real-time protocol](realtime-protocol.md).
+
+## Game iframe and bridge
+
+When the host starts a game, the console page (`client_host/src/pages/Console.tsx`) renders
+`GameFrame` (`client_host/src/components/GameFrame.tsx`): a full-screen
+`<iframe sandbox="allow-scripts">` titled with the game name, loading `GameInfo.screenUrl`
+(`/games/<id>/screen.html`, served by the server). There is no `allow-same-origin`, so the page has
+an opaque origin: no access to the platform's cookies, `localStorage` or DOM. Focus moves into the
+iframe when it loads. On `game_stopped` the iframe is removed, focus returns to the "Catalogue des
+jeux" heading, and an `aria-live` region announces the start ("Partie lancée : X") and the stop
+("Partie terminée, retour au catalogue").
+
+The bridge (`client_host/src/lib/gameBridge.ts`) is pure logic. It only handles messages whose
+`event.source` is the iframe's window and that pass `parseBridgeMessage` (`common/bridge.ts`). It
+relays the allowlisted game events (`GAME_ALLOWED_EVENTS`: `broadcast_message`,
+`send_private_message`, `set_player_role`, `set_player_status`, `ping_server`, `ping_player`) to the
+platform's `ConsoleSDK`, and forwards server events back to the game (`player_action`,
+`update_players`, `disconnected_user`, `latency_pong`). Anything else is refused with `NOT_ALLOWED`:
+a game cannot create or close a room, change the host, or start, stop or select a game. Messages to
+the iframe use `targetOrigin: '*'` because its origin is opaque. The server stays authoritative and
+validates every payload. See [ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md).
+
+```mermaid
+sequenceDiagram
+    participant G as Game iframe
+    participant B as Console bridge
+    participant S as Server
+    participant P as Controller
+
+    Note over B,G: game_started: console renders the iframe
+    G->>B: bridge:ready
+    B->>G: bridge:snapshot {game, players}
+    P->>S: send_action
+    S->>B: player_action (via ConsoleSDK)
+    B->>G: player_action
+    G->>B: broadcast_message
+    B->>S: broadcast_message (via ConsoleSDK)
+    G->>B: create_room (not allowlisted)
+    B-->>G: NOT_ALLOWED
+    S->>B: game_stopped
+    Note over B,G: iframe removed, focus back to the catalogue heading
+```
 
 ## Stack
 
@@ -143,7 +191,7 @@ flow, channel abstraction, alternatives). Team rules: [commit rules](../COMMIT_R
 
 ## Not yet available
 
-- Displaying and running game screen pages (`entry.screen`) in sandboxed iframes on the console.
+- Controller components rendered by the platform (the controller page does not render game-specific components yet).
 - Accounts, profiles and persistence: the server keeps everything in memory.
 - Coverage reporting in CI, and deployment jobs.
 - Several server instances: room state lives in one process.

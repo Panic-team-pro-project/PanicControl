@@ -45,7 +45,7 @@ export default function Home() {
 
             await fullscreenPromise;
 
-            navigate('/airconsole');
+            navigate('/console');
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Unable to create the room.');
 
@@ -68,7 +68,7 @@ export default function Home() {
         try {
             // The console page handles the actual SDK reconnection.
             await fullscreenPromise;
-            navigate('/airconsole');
+            navigate('/console');
         } finally {
             setLoading(false);
         }
@@ -83,8 +83,10 @@ export default function Home() {
         <main className="host-page">
             <nav className="host-nav">
                 <Link to="/" className="host-logo">
-                    <span className="logo-icon">E</span>
-                    EPI<span>AIR</span>CONSOLE
+                    <span className="logo-icon" aria-hidden="true">
+                        P
+                    </span>
+                    PANIC<span>CONTROL</span>
                 </Link>
 
                 <div className="host-status">
@@ -163,7 +165,7 @@ export default function Home() {
             </section>
 
             <footer className="host-footer">
-                EPIAIRCONSOLE <span>•</span> MULTIPLAYER GAMING
+                PANICCONTROL <span>•</span> MULTIPLAYER GAMING
             </footer>
         </main>
     );

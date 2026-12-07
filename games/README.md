@@ -15,5 +15,8 @@ games/color-rush/
 - The server reads every package at startup. Restart it to reload the catalogue.
 - A package with a missing or invalid manifest is skipped, with one warning in the server logs.
 
+Sample game: `coucou-panique`, each player action is a "coucou" on the screen (see the
+[tutorial](../docs/game-dev/tutorial.md)).
+
 Full reference: [docs/game-dev/manifest.md](../docs/game-dev/manifest.md). To build a game, follow
 the [tutorial](../docs/game-dev/tutorial.md).

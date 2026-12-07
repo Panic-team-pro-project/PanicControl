@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Catalogue, loadCatalogue } from '../../src/games/catalogue.js';
 
+const realGames = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../games');
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/games');
 
 afterEach(() => {
@@ -41,6 +42,21 @@ describe('loadCatalogue', () => {
 
         expect(catalogue.list()).toEqual([]);
         expect(warn).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('repository games', () => {
+    it('loads the coucou-panique sample game without warning about it', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const catalogue = await loadCatalogue(realGames);
+
+        const game = catalogue.get('coucou-panique');
+        expect(game?.name).toBe('Coucou Panique');
+        expect(game?.screenUrl).toBe('/games/coucou-panique/screen.html');
+        expect(warn.mock.calls.some((call) => String(call[0]).includes('coucou-panique'))).toBe(
+            false,
+        );
     });
 });
 

@@ -38,7 +38,7 @@ some of them automatically; the rest rely on review.
 | ------------------------------- | ------------------ | --------------------------- |
 | Variables, functions, methods   | `camelCase`        | `generateRoomCode`          |
 | Classes, types, interfaces      | `PascalCase`       | `RoomManager`, `PlayerInfo` |
-| React components and their file | `PascalCase`       | `BonjourMartin.tsx`         |
+| React components and their file | `PascalCase`       | `GameFrame.tsx`             |
 | Other TypeScript files          | `camelCase`        | `roomManager.ts`            |
 | Constants                       | `UPPER_SNAKE_CASE` | `ROOM_INACTIVITY_THRESHOLD` |
 | Socket event values             | `snake_case`       | `'player_joined'`           |

@@ -26,7 +26,7 @@ export default function Controller() {
     } = useController();
 
     const gameInfo = {
-        name: 'EpiAirConsole',
+        name: 'PanicControl',
         description: 'Appuie sur le bouton pour dire bonjour.',
     };
 

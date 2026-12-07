@@ -8,7 +8,7 @@ the room.
 
 Developer mode works the same with the Vite dev server and in the production build.
 
-- Add `?debug` to the address, for example `http://localhost:5173/bonjour-martin?debug`. Developer
+- Add `?debug` to the address, for example `http://localhost:5173/console?debug`. Developer
   mode stays on in that browser tab, even when you change page or reload.
 - Or press **Ctrl+Shift+D** (**Cmd+Shift+D** on a Mac) on any page. The same shortcut turns it off.
 

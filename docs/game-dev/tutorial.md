@@ -1,19 +1,136 @@
-# Tutorial: build a small multiplayer game (preview)
+# Tutorial: build a small multiplayer game
 
-We build **Quick Vote**: the screen asks a question, phones vote, one random player is secretly the
-**spy** and sees a different question, then the screen shows the results.
+We start from **Coucou Panique**, the sample game in `games/coucou-panique/`: each player action is
+a "coucou" shown on the screen, with a counter per player. Then we sketch a bigger game, **Quick
+Vote**.
 
-> **Preview.** A game is one screen page (`entry.screen`). The server validates and serves it, but
-> the web app does **not display it yet**: the platform shows a waiting panel instead. What works
-> today: manifest validation, the catalogue, launching a game from the host's phone, and the SDK
-> messaging API (covered end to end by `server/tests/realtime/socketManager.test.ts`). In the code
-> below, `sdk` is "the instance provided to your page by the platform". A game never creates a room
-> or opens its own connection. The phone controller is rendered by the platform, not by the game
-> ([ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md)).
+> **Status.** The console displays your screen page in a sandboxed iframe and the platform gives it
+> the SDK messaging API through a bridge. The phone controller is rendered by the platform, not by
+> the game ([ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md)). **Controller: coming in
+> a later step** (platform controller components). For now, any existing controller that sends
+> actions triggers coucous. A game never creates a room or opens its own connection.
 
 Read the [SDK reference](sdk-reference.md) for any member used here.
 
-## 1. Create the package
+## 1. Folder layout
+
+```text
+games/coucou-panique/
+├── manifest.json
+├── screen.html
+├── screen.js
+└── screen.css
+```
+
+The folder name must be the game `id`. The server reads `games/` at startup.
+
+## 2. The manifest
+
+```json
+{
+  "id": "coucou-panique",
+  "name": "Coucou Panique",
+  "version": "0.1.0",
+  "description": "Chaque joueur appuie pour dire coucou : l'écran salue qui a appuyé. Le jeu d'exemple de PanicControl.",
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "durationMinutes": 5,
+  "controllerComponents": ["button"],
+  "accessibilityFeatures": ["noFlashing", "noVibration"],
+  "entry": { "screen": "screen.html" }
+}
+```
+
+`entry.screen` is the one page the console displays. Every field and rule is in
+[manifest.md](manifest.md). The game shows up in the catalogue with no change to the server or the
+web app.
+
+## 3. The screen page
+
+```html
+<!-- screen.html (excerpt) -->
+<link rel="stylesheet" href="screen.css" />
+<script type="module" src="screen.js"></script>
+```
+
+The server sends a strict Content-Security-Policy on game files (`script-src 'self'`): **no inline
+`<script>` and no inline style**. Put your code in `screen.js` and your styles in `screen.css`, both
+in the package. The page uses only the SDK bundle, served at `/sdk/panic-control-sdk.js`.
+
+## 4. The script, step by step
+
+```js
+import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
+
+const sdk = new ConsoleSDK();
+```
+
+`new ConsoleSDK()` takes no option inside the iframe: it talks to the console page through the
+bridge.
+
+```js
+sdk.onConnect(() => {
+  statusEl.textContent = 'Prêt : appuyez sur un bouton de votre manette pour dire coucou !';
+});
+
+sdk.onUpdatePlayers((list) => {
+  players = new Map(list.map((player) => [player.playerId, player]));
+  render();
+});
+```
+
+`onUpdatePlayers` gives the player list (names are already filtered by the server).
+
+```js
+sdk.onAnyAction((playerId) => {
+  const name = players.get(playerId)?.name ?? 'un joueur';
+  counters.set(playerId, (counters.get(playerId) ?? 0) + 1);
+  showWave(`Coucou de ${name} !`);
+  render();
+});
+```
+
+`onAnyAction` fires for every player action, whatever its type. Most games prefer
+`onAction('type', cb)` for one action type; Coucou Panique counts them all.
+
+```js
+name.textContent = `🎮 ${player.name}`;
+```
+
+Show player names with `textContent`, never as HTML. The file also announces each coucou in an
+`aria-live` region (throttled to one per second) and disables animation with
+`prefers-reduced-motion`.
+
+## 5. Run it
+
+1. Start the dev stack: `docker compose -f compose.dev.yaml up --build --watch`. Games are read at
+   startup, so **restart the server** after adding or changing a manifest. A warning in the logs
+   names the problem if the manifest or the entry file is invalid.
+2. Open the console on http://localhost:5173 and click "Créer le salon" (this opens `/console`).
+3. Join from a phone: scan the QR code, or open `/controller?roomCode=<code>`.
+4. On the host's phone, select Coucou Panique in the catalogue and start it. The console shows the
+   game in the iframe.
+5. Press buttons on the controller: each action is a coucou on the screen.
+
+## 6. Sandbox limits
+
+The iframe is `sandbox="allow-scripts"` without `allow-same-origin`, so your page has an opaque
+origin:
+
+- No `localStorage`, no cookies, no access to the platform's DOM.
+- Only the allowlisted events pass through the bridge: `broadcast_message`,
+  `send_private_message`, `set_player_role`, `set_player_status`, `ping_server`, `ping_player`.
+- Anything else (create or close a room, change the host, start, stop or select a game) is refused
+  with `NOT_ALLOWED`.
+- The server validates every payload anyway.
+
+## Going further: Quick Vote
+
+The rest sketches a game with roles and private messages: the screen asks a question, phones vote,
+one random player is secretly the **spy** and sees a different question, then the screen shows the
+results. In the code below, `sdk` is `new ConsoleSDK()` as in Coucou Panique.
+
+### Package
 
 ```text
 games/quick-vote/
@@ -41,7 +158,7 @@ games/quick-vote/
 
 See [manifest.md](manifest.md) for every rule.
 
-## 2. Share the types
+### Share the types
 
 A small file shared by the screen code and the platform's controller:
 
@@ -58,14 +175,13 @@ export type Messages = {
 
 `vote` is an action (phone to screen). The three others are messages (screen to phones).
 
-## 3. The screen
+### The screen
 
 ```ts
-import { ConsoleSDK, PanicControlError } from 'sdk';
+import { ConsoleSDK, PanicControlError } from '/sdk/panic-control-sdk.js';
 import type { Actions, Messages } from './types';
 
-// Provided to your page by the platform.
-declare const sdk: ConsoleSDK<Actions, Messages>;
+const sdk = new ConsoleSDK<Actions, Messages>();
 
 const choices = ['Pizza', 'Burger', 'Salad'];
 const question = { text: 'Best meal?', choices };
@@ -116,14 +232,14 @@ Points to note:
 - The spy role is private: the other phones never see it. Do not print it on the shared screen.
 - Draw the question and the results with the library you like, in large readable text.
 
-## 4. The controller
+### The controller
 
 You do not write a phone page. The platform renders the controller with its own components, which
 you declare in the manifest (`"controllerComponents": ["choice"]`). Quick Vote needs a multiple
 choice component that sends the `vote` action, and it shows the messages the screen sends (the normal
 question, or the secret one for the spy). Because the platform renders it, accessibility (44 by 44 px
 touch targets, screen reader announcements, text scaling) is handled once for every game. The way a
-game describes its controller comes later (see below).
+game describes its controller comes in a later step.
 
 Page side, load the SDK and your script from your package. The server's CSP forbids inline scripts:
 
@@ -134,36 +250,16 @@ Page side, load the SDK and your script from your package. The server's CSP forb
 ```
 
 ```ts
-// main.js: the code of step 3, starting with the SDK import
+// main.js: the screen code above, starting with the SDK import
 import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
 const sdk = new ConsoleSDK();
 ```
 
-## 5. Test it today
-
-1. Put the folder in `games/` and restart the server. A warning in the logs names the problem if the
-   manifest or the entry file is invalid.
-2. Open the console, join with three phones, and check that Quick Vote appears in the catalogue
-   with its player range, duration and accessibility features.
-3. From the host's phone, select it and start it. With fewer than 3 players you get
-   `NOT_ENOUGH_PLAYERS`.
-4. Your page is served at `/games/quick-vote/screen.html` but not shown yet. To exercise the code
-   above, see how `server/tests/realtime/socketManager.test.ts` drives a console and controllers
-   with the real SDK.
-
-## What changes when game pages are displayed
-
-- The platform will load `entry.screen` in an isolated frame and hand the page its SDK instance. The
-  `declare const` line will be replaced by `new ConsoleSDK()`.
-- Controllers will be rendered from `controllerComponents`.
-- Games will be able to read accessibility options and use vibration and sensors with a touch
-  fallback.
-- The code of step 3 should not need changes.
-
 ## Not yet available
 
-- Displaying and running your page in the platform.
+- Controller components rendered by the platform (you declare them in the manifest; the platform
+  does not draw game-specific controllers yet).
 - Scores, turns, pause, achievements and an end screen provided by the platform.
 
-Until your pages run in the platform, virtual controllers and the message log already let you drive
-a game and see its messages: see [Testing without phones](testing-without-phones.md).
+Virtual controllers and the message log already let you drive a game and see its messages: see
+[Testing without phones](testing-without-phones.md).

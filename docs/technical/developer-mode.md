@@ -24,7 +24,7 @@ All the code is in `client_host/src/devtools/`.
   `DevToolsContext` (`useDevTools()`). It renders the launcher button and `DevOverlay` only when the
   mode is on.
 - **Console registration.** The console page calls `registerConsole(sdk)` with its `ConsoleSDK` and
-  calls the returned function when it drops it (see `pages/BonjourMartin.tsx`). The provider uses
+  calls the returned function when it drops it (see `pages/Console.tsx`). The provider uses
   that SDK to feed the log (`onTraffic`), to follow the connected players (`onUpdatePlayers`) and to
   measure latency. The context only asks for the four methods it needs (`ConsoleDevSource`). The
   console page also calls `useConsoleRoom(roomCode)` so the simulator can fill in the room code.

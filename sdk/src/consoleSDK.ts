@@ -316,6 +316,19 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
         );
     }
 
+    /**
+     * Called with every action any player sends, whatever its type (the platform uses it to relay
+     * actions to a game iframe; games usually prefer `onAction`). The player identity comes from
+     * the server. Returns the unsubscribe function.
+     */
+    onAnyAction(callback: (playerId: string, type: string, data: unknown) => void): () => void {
+        return this.channel.on(
+            ClientEvents.PLAYER_ACTION,
+            (action: { playerId: string; type: string; data?: unknown }) =>
+                callback(action.playerId, action.type, action.data),
+        );
+    }
+
     /** Sends a message to every controller. Only accepted while a game is running. */
     broadcast<K extends EventKey<M>>(type: K, ...data: DataArgs<M[K]>): void {
         this.channel.emit(ServerEvents.BROADCAST_MESSAGE, messagePayload(type, data));

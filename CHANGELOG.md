@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Console: the running game is shown in a sandboxed iframe (`sandbox="allow-scripts"`, opaque origin) with a postMessage bridge that relays allowlisted events to the platform and refuses everything else with `NOT_ALLOWED`; focus moves into the game and `aria-live` announcements tell when it starts and stops.
+- SDK: `ConsoleSDK.onAnyAction` (every player action, whatever its type), and bridge protocol re-exports (`parseBridgeMessage`, `isGameAllowedEvent`, `BridgeEvents`, ...) for the platform page.
+- Games: sample game Coucou Panique (`games/coucou-panique/`), documented in the tutorial.
 - Web app: "Latence" tab in the console developer mode, with a live latency table and a summary badge in the overlay header.
 - SDK: `ConsoleSDK.measureLatency` and `measureServerLatency` measure the round trip time to a player or to the server (ping relayed by the server, controllers answer automatically, rate-limited); pending measures reject with the new `DISCONNECTED` error code when `disconnect()` is called.
 - Server: room creation with a 6-character code, joining with a player name, player list updates.
@@ -67,6 +70,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Web: the console page is now `/console` (catalogue received from the server, game shown in a
+  sandboxed iframe) and the phone controller page is `/controller`.
+- Console: the "loading soon" placeholder is replaced by the game iframe when a game is running.
 - **BREAKING** SDK: constructors take an options object (`new ConsoleSDK({ serverUrl, debug })`,
   `new ControllerSDK({ serverUrl, playerId, debug })`); no console logs unless `debug` is true.
 - SDK: every `onXxx` method returns an unsubscribe function.
@@ -82,10 +88,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- Web: the Bonjour Martin demo pages and the `/airconsole` hard-coded catalogue (routes
+  `/bonjour-martin`, `/bonjour-martin-controller` and `/airconsole`).
 - **BREAKING** Protocol/SDK: placeholder `game_info` event and `ConsoleSDK.onGameInfo`.
 
 ### Fixed
 
+- Controller: the host sees the game controls again (browse the catalogue, start and stop a game);
+  the page was stuck on the waiting screen. Removed the non-working decorative D-pad and the
+  duplicated status message.
 - `join_room` and `reconnect_to_room` refuse arguments of the wrong type with `Invalid payload`
   instead of crashing the handler.
 - A console that disconnects, comes back and disconnects again gets the full 30 seconds the second
