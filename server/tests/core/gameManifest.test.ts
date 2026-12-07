@@ -10,7 +10,7 @@ const valid = {
     durationMinutes: 10,
     controllerComponents: ['button', 'dpad'],
     accessibilityFeatures: ['colorBlind'],
-    entry: { screen: 'screen.html', controller: 'controller.html' },
+    entry: { screen: 'screen.html' },
 };
 
 function reject(override: Record<string, unknown>, maxRoomPlayers = 8): void {
@@ -92,10 +92,24 @@ describe('validateGameManifest', () => {
         for (const entry of ['screen.html', null, ['a.html'], 3]) {
             reject({ entry });
         }
-        reject({ entry: { controller: 'controller.html' } });
-        reject({ entry: { screen: 'screen.html' } });
-        reject({ entry: { screen: 3, controller: 'controller.html' } });
-        reject({ entry: { screen: 'screen.html', controller: {} } });
+        reject({ entry: {} });
+        reject({ entry: { screen: 3 } });
+    });
+
+    it('accepts a manifest whose entry only has a screen', () => {
+        expect(validateGameManifest({ ...valid, entry: { screen: 'screen.html' } })).toEqual({
+            ok: true,
+            manifest: valid,
+        });
+    });
+
+    it('rejects an unknown key in entry', () => {
+        const result = validateGameManifest({
+            ...valid,
+            entry: { screen: 'screen.html', url: 'x' },
+        });
+
+        expect(result).toEqual({ ok: false, reason: 'entry has an unknown key "url"' });
     });
 
     it('rejects entry paths that are not relative .html files inside the game folder', () => {
@@ -117,33 +131,20 @@ describe('validateGameManifest', () => {
             `${'a'.repeat(200)}.html`,
         ];
         for (const path of bad) {
-            reject({ entry: { screen: path, controller: 'controller.html' } });
-            reject({ entry: { screen: 'screen.html', controller: path } });
+            reject({ entry: { screen: path } });
         }
     });
 
     it('accepts nested entry paths and normalises a leading ./', () => {
         const result = validateGameManifest({
             ...valid,
-            entry: { screen: './screen.html', controller: 'dist/controller.html' },
+            entry: { screen: './dist/screen.html' },
         });
 
         expect(result).toEqual({
             ok: true,
-            manifest: {
-                ...valid,
-                entry: { screen: 'screen.html', controller: 'dist/controller.html' },
-            },
+            manifest: { ...valid, entry: { screen: 'dist/screen.html' } },
         });
-    });
-
-    it('drops extra keys in entry', () => {
-        const result = validateGameManifest({
-            ...valid,
-            entry: { screen: 'screen.html', controller: 'controller.html', url: 'x' },
-        });
-
-        expect(result).toEqual({ ok: true, manifest: valid });
     });
 
     it('rejects a too long or non-string description', () => {

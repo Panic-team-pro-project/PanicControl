@@ -1,22 +1,40 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { GameManifest } from 'common/gameManifest';
+import type { GameInfo } from 'common/gameManifest';
 import { validateGameManifest } from '../core/gameManifest.js';
 
 export class Catalogue {
-    private readonly games: GameManifest[];
+    private readonly games: GameInfo[];
 
-    constructor(games: GameManifest[]) {
+    constructor(
+        games: GameInfo[],
+        private readonly directories: ReadonlyMap<string, string> = new Map(),
+    ) {
         this.games = [...games].sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    list(): GameManifest[] {
+    list(): GameInfo[] {
         return [...this.games];
     }
 
-    get(id: string): GameManifest | undefined {
+    get(id: string): GameInfo | undefined {
         return this.games.find((game) => game.id === id);
     }
+
+    /** Real (symlink-resolved) directory of a catalogue game. */
+    directory(id: string): string | undefined {
+        return this.get(id) ? this.directories.get(id) : undefined;
+    }
+}
+
+interface LoadedGame {
+    info: GameInfo;
+    directory: string;
+}
+
+function buildScreenUrl(id: string, screen: string): string {
+    const segments = screen.split('/').map(encodeURIComponent).join('/');
+    return `/games/${encodeURIComponent(id)}/${segments}`;
 }
 
 async function isFile(filePath: string): Promise<boolean> {
@@ -27,7 +45,7 @@ async function isFile(filePath: string): Promise<boolean> {
     }
 }
 
-async function readManifest(dir: string, folder: string): Promise<GameManifest | undefined> {
+async function readManifest(dir: string, folder: string): Promise<LoadedGame | undefined> {
     let raw: string;
     try {
         raw = await readFile(path.join(dir, folder, 'manifest.json'), 'utf-8');
@@ -55,13 +73,24 @@ async function readManifest(dir: string, folder: string): Promise<GameManifest |
         );
         return undefined;
     }
-    for (const file of [result.manifest.entry.screen, result.manifest.entry.controller]) {
-        if (!(await isFile(path.join(dir, folder, file)))) {
-            console.warn(`⚠️ Game "${folder}" skipped: entry file "${file}" not found`);
-            return undefined;
-        }
+    const { manifest } = result;
+    if (!(await isFile(path.join(dir, folder, manifest.entry.screen)))) {
+        console.warn(
+            `⚠️ Game "${folder}" skipped: entry file "${manifest.entry.screen}" not found`,
+        );
+        return undefined;
     }
-    return result.manifest;
+    let directory: string;
+    try {
+        directory = await realpath(path.join(dir, folder));
+    } catch {
+        console.warn(`⚠️ Game "${folder}" skipped: folder cannot be resolved`);
+        return undefined;
+    }
+    return {
+        info: { ...manifest, screenUrl: buildScreenUrl(manifest.id, manifest.entry.screen) },
+        directory,
+    };
 }
 
 export async function loadCatalogue(dir: string): Promise<Catalogue> {
@@ -73,16 +102,18 @@ export async function loadCatalogue(dir: string): Promise<Catalogue> {
         return new Catalogue([]);
     }
 
-    const games: GameManifest[] = [];
+    const games: GameInfo[] = [];
+    const directories = new Map<string, string>();
     for (const entry of entries) {
         if (!entry.isDirectory()) {
             continue;
         }
 
-        const manifest = await readManifest(dir, entry.name);
-        if (manifest) {
-            games.push(manifest);
+        const loaded = await readManifest(dir, entry.name);
+        if (loaded) {
+            games.push(loaded.info);
+            directories.set(loaded.info.id, loaded.directory);
         }
     }
-    return new Catalogue(games);
+    return new Catalogue(games, directories);
 }

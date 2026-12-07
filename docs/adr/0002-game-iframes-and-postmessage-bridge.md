@@ -8,10 +8,10 @@
 The spec requires that a game package can be added without touching the platform code, and that a
 game cannot harm the platform: it must not read other players' data, break the interface or open
 its own channel to the server. The server stays authoritative and cannot trust game code.
-[ADR 0001](0001-game-packages-and-launch.md) declared the pages of a package (`entry.screen`,
-`entry.controller`) and announced this step: load the game's screen page in an iframe and bridge
-the SDK through `postMessage`. The team then decided that the phone controller is not a game page:
-the platform renders it (see below), so only the screen page needs isolation.
+[ADR 0001](0001-game-packages-and-launch.md) declared the page of a package (`entry.screen`) and
+announced this step: load the game's screen page in an iframe and bridge the SDK through
+`postMessage`. The phone controller is not a game page: the platform renders it (see below), so
+only the screen page needs isolation.
 
 ## Decision
 
@@ -30,8 +30,7 @@ the platform renders it (see below), so only the screen page needs isolation.
 
 - There is no iframe on the phone. The platform renders the controller with its own components
   (button, d-pad, joystick, text, multiple choice, drawing, ...). The game enables or disables them
-  through a controller description (later, step 5), and `entry.controller` becomes optional in the
-  manifest (step 3).
+  through a controller description (later, step 5). A game package ships only a screen page.
 - Why: accessibility is handled in one place (44 px touch targets, screen readers, text scaling, a
   touch alternative to every sensor input) instead of once per game. Vibration and motion sensors
   work without iframe restrictions (permission policy, `allow` attributes), and the iOS motion
@@ -121,7 +120,10 @@ as the accessibility rules require.
   envelope, apply the allowlist, then let the server validate the payload.
 - Accessibility needs care: the iframe needs a descriptive `title`, and on the console the
   keyboard focus must move into the game and be able to come back.
-- Not built yet: the platform-side bridge in the web app, serving `/games/<id>/...` and
-  `/sdk/panic-control-sdk.js` from the server, the controller description and platform components (step 5), optional `entry.controller` (step 3),
-  and the heartbeat that stops a
-  frozen game. Until then, game screen pages cannot run end to end.
+- The server serves the files of validated games at `/games/<id>/...` and the bundle at
+  `/sdk/panic-control-sdk.js`, with CORS, `nosniff` and a strict CSP (no inline scripts, no
+  external network: everything ships in the package). The catalogue carries a server-built
+  `screenUrl` for each game.
+- Not built yet: the platform-side bridge and iframe display in the web app, the controller
+  description and platform components (step 5), and the heartbeat that stops a frozen game. Until
+  then, game screen pages cannot run end to end.

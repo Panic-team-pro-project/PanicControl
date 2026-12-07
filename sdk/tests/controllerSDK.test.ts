@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControllerSDK, PanicControlError } from '../src/index.js';
-import type { GameManifest } from '../src/index.js';
+import { SocketChannel } from '../src/socketChannel.js';
+import type { GameInfo } from '../src/index.js';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -74,7 +75,7 @@ const { FakeSocket, sockets } = vi.hoisted(() => {
 
 vi.mock('socket.io-client', () => ({ io: () => new FakeSocket() }));
 
-const GAME: GameManifest = {
+const GAME: GameInfo = {
     id: 'duo',
     name: 'Duo',
     version: '1.0.0',
@@ -83,7 +84,8 @@ const GAME: GameManifest = {
     durationMinutes: 5,
     controllerComponents: ['button'],
     accessibilityFeatures: [],
-    entry: { screen: 'screen.html', controller: 'controller.html' },
+    entry: { screen: 'screen.html' },
+    screenUrl: '/games/duo/screen.html',
 };
 
 let socket: InstanceType<typeof FakeSocket>;
@@ -222,7 +224,7 @@ describe('ControllerSDK state', () => {
 
     it('follows the selected game and the running game', () => {
         const sdk = create();
-        const seen: (GameManifest | null)[] = [];
+        const seen: (GameInfo | null)[] = [];
         sdk.onCatalogueSelection(() => seen.push(sdk.selectedGame));
         sdk.onGameStarted(() => seen.push(sdk.game));
         sdk.onGameStopped(() => seen.push(sdk.game));
@@ -395,5 +397,46 @@ describe('typed actions and messages', () => {
         loose.sendAction('anything', { whatever: true });
 
         expect(sockets.at(-1)?.sent).toHaveLength(2);
+    });
+});
+
+describe('ControllerSDK game URLs', () => {
+    const ABSOLUTE = 'http://host:3000/games/duo/screen.html';
+
+    it('resolves the screen URL against serverUrl everywhere a game is exposed', () => {
+        const sdk = new ControllerSDK({ serverUrl: 'http://host:3000' });
+        const fake = sockets.at(-1) as InstanceType<typeof FakeSocket>;
+        const started: GameInfo[] = [];
+        const selected: (GameInfo | null)[] = [];
+        sdk.onGameStarted((game) => started.push(game));
+        sdk.onCatalogueSelection((game) => selected.push(game));
+
+        fake.receive('catalogue_selection', { selectedGame: GAME });
+        expect(sdk.selectedGame?.screenUrl).toBe(ABSOLUTE);
+        fake.receive('game_started', GAME);
+
+        expect(started.map((g) => g.screenUrl)).toEqual([ABSOLUTE]);
+        expect(sdk.game?.screenUrl).toBe(ABSOLUTE);
+        expect(selected.map((g) => g?.screenUrl)).toEqual([ABSOLUTE]);
+        fake.receive('catalogue_selection', { selectedGame: null });
+        expect(sdk.selectedGame).toBeNull();
+        expect(GAME.screenUrl).toBe('/games/duo/screen.html');
+    });
+
+    it('keeps the screen URL relative with a custom channel', () => {
+        const fake = new FakeSocket();
+        const sdk = new ControllerSDK({ channel: new SocketChannel(fake as never) });
+        const started: GameInfo[] = [];
+        const selected: (GameInfo | null)[] = [];
+        sdk.onGameStarted((game) => started.push(game));
+        sdk.onCatalogueSelection((game) => selected.push(game));
+
+        fake.receive('catalogue_selection', { selectedGame: GAME });
+        fake.receive('game_started', GAME);
+
+        expect(started).toEqual([GAME]);
+        expect(selected).toEqual([GAME]);
+        expect(sdk.game).toEqual(GAME);
+        expect(sdk.selectedGame).toEqual(GAME);
     });
 });

@@ -186,8 +186,15 @@ sequenceDiagram
     S-->>C: game stopped (back to lobby)
 ```
 
-Today the game pages declared by a manifest (`entry.screen`, `entry.controller`) are validated but not
-loaded: the console and the controllers show a waiting panel while a game is "running".
+The server serves the game page declared by a manifest (`entry.screen`) at `/games/<id>/...`, but the
+web app does not display it yet: the console and the controllers show a waiting panel while a game is
+"running".
+
+The catalogue, the catalogue selection and `game_started` carry a `GameInfo` (the manifest plus a
+`screenUrl`). The server sends `screenUrl` relative to itself (`/games/<id>/<entry.screen>`).
+`ConsoleSDK` and `ControllerSDK` resolve it with `new URL(screenUrl, serverUrl)` before calling
+`onCatalogue`, `onCatalogueSelection` and `onGameStarted`. Without `serverUrl` (custom `channel`
+option, or inside the game iframe) it stays relative.
 
 ## Isolation plan
 
@@ -203,16 +210,16 @@ What exists now:
   origin, so the server of the bundle and of the game files must send `Access-Control-Allow-Origin`.
 
 What is left: the platform side of the bridge in the web app (load the iframe, answer
-`bridge:ready`, relay and enforce the allowlist), serving `/games/<id>/...` and
-`/sdk/panic-control-sdk.js` from the server, and a heartbeat (watchdog) that returns the room to the
-lobby if a game freezes, without losing the room. The decision, the alternatives and the launch flow
+`bridge:ready`, relay and enforce the allowlist), the platform controller components, and a heartbeat
+(watchdog) that returns the room to the lobby if a game freezes, without losing the room. The server
+already serves `/games/<id>/...` and `/sdk/panic-control-sdk.js`. The decision, the alternatives and the launch flow
 are in [ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md) and
 [ADR 0001](../adr/0001-game-packages-and-launch.md). For game authors, see the
 [game developer guide](../game-dev/README.md).
 
 ## Not yet available
 
-- The platform side of the postMessage bridge, and game screen pages loaded in iframes.
+- The platform side of the postMessage bridge, and game screen pages displayed in iframes.
 - The watchdog (heartbeat).
 - The controller description (platform-rendered controller components enabled by the game, step 5),
   vibration and other sensor helpers.

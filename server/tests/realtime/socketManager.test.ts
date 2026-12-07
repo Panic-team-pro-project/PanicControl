@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import eventsCodes from 'common';
-import type { GameManifest } from 'common/gameManifest';
+import type { GameInfo, GameManifest } from 'common/gameManifest';
 import { ConsoleSDK, ControllerSDK, PanicControlError } from '../../../sdk/src/index.js';
 import type {
     CatalogueState,
@@ -32,7 +32,7 @@ const CONSOLE_GRACE_TIME = 30_000;
 
 const { ClientEvents, ServerEvents } = eventsCodes;
 
-function manifest(id: string, name: string, minPlayers: number, maxPlayers: number): GameManifest {
+function manifest(id: string, name: string, minPlayers: number, maxPlayers: number): GameInfo {
     return {
         id,
         name,
@@ -42,7 +42,8 @@ function manifest(id: string, name: string, minPlayers: number, maxPlayers: numb
         durationMinutes: 5,
         controllerComponents: ['button'],
         accessibilityFeatures: [],
-        entry: { screen: 'screen.html', controller: 'controller.html' },
+        entry: { screen: 'screen.html' },
+        screenUrl: `/games/${id}/screen.html`,
     };
 }
 
@@ -587,13 +588,29 @@ describe('starting and stopping a game', () => {
         await host.startGame();
 
         await vi.waitFor(() => {
-            expect(onConsole).toEqual([[DUO]]);
-            expect(onHost).toEqual([[DUO]]);
-            expect(onOther).toEqual([[DUO]]);
-            expect(consoleSdk.game).toEqual(DUO);
-            expect(host.game).toEqual(DUO);
-            expect(other.game).toEqual(DUO);
+            const duo = { ...DUO, screenUrl: `${url}${DUO.screenUrl}` };
+            expect(onConsole).toEqual([[duo]]);
+            expect(onHost).toEqual([[duo]]);
+            expect(onOther).toEqual([[duo]]);
+            expect(consoleSdk.game).toEqual(duo);
+            expect(host.game).toEqual(duo);
+            expect(other.game).toEqual(duo);
         });
+    });
+
+    it('the started game and the catalogue carry the URL of the screen page', async () => {
+        const { consoleSdk, controllers } = await lobby(2);
+        const [host] = controllers as [ControllerSDK, ControllerSDK];
+        const started = collect<[GameInfo]>((cb) => consoleSdk.onGameStarted(cb));
+        await vi.waitFor(() => expect(consoleSdk.catalogue?.games).toHaveLength(3));
+
+        await host.startGame();
+
+        await vi.waitFor(() => expect(started).toHaveLength(1));
+        expect(started[0]?.[0].screenUrl).toBe(`${url}/games/duo/screen.html`);
+        for (const game of consoleSdk.catalogue?.games ?? []) {
+            expect(game.screenUrl).toBe(`${url}/games/${game.id}/screen.html`);
+        }
     });
 
     it('a player who is not the host cannot start the game', async () => {
@@ -686,8 +703,9 @@ describe('starting and stopping a game', () => {
         await late.joinRoom(roomCode, 'Luigi');
 
         await vi.waitFor(() => {
-            expect(received).toEqual([[PARTY]]);
-            expect(late.game).toEqual(PARTY);
+            const party = { ...PARTY, screenUrl: `${url}${PARTY.screenUrl}` };
+            expect(received).toEqual([[party]]);
+            expect(late.game).toEqual(party);
         });
     });
 
@@ -975,7 +993,7 @@ describe('roles and statuses', () => {
         await back.reconnectToRoom(roomCode, 'Player2', other.playerId as string);
 
         await vi.waitFor(() => {
-            expect(back.game).toEqual(DUO);
+            expect(back.game).toEqual({ ...DUO, screenUrl: `${url}${DUO.screenUrl}` });
             expect(back.role).toBe('wolf');
             expect(back.status).toBe('alive');
         });

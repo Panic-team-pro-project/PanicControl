@@ -1,9 +1,10 @@
 import eventsCodes from 'common';
-import type { GameManifest } from 'common/gameManifest';
+import type { GameInfo } from 'common/gameManifest';
 import { selectChannel } from './channelFactory.js';
 import type { Channel } from './channel.js';
 import type { SocketFactory } from './channelFactory.js';
 import { PanicControlError } from './errors.js';
+import { resolveCatalogueUrls, resolveGameUrl, resolveOptionalGameUrl } from './gameUrls.js';
 import type { ConsoleSDKOptions, PlayerListInfo } from './Types/consoleTypes.js';
 import type {
     CatalogueState,
@@ -25,7 +26,8 @@ const { ClientEvents, ServerEvents } = eventsCodes;
 export class ConsoleSDKCore<A extends object = MessageMap, M extends object = MessageMap> {
     private readonly channel: Channel;
     private readonly debug: boolean;
-    private currentGame: GameManifest | null = null;
+    private readonly serverUrl: string | undefined;
+    private currentGame: GameInfo | null = null;
     private currentCatalogue: CatalogueState | null = null;
 
     private nextPingId = 0;
@@ -40,6 +42,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
 
     constructor(options: ConsoleSDKOptions = {}, socketFactory: SocketFactory | null = null) {
         this.debug = options.debug ?? false;
+        this.serverUrl = options.channel === undefined ? options.serverUrl : undefined;
         this.channel = selectChannel(options, socketFactory);
 
         this.channel.on('connect', () => {
@@ -49,11 +52,11 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
             this.warn(`console disconnected: ${reason}`);
         });
         this.channel.on(ClientEvents.CATALOGUE, (state: CatalogueState) => {
-            this.currentCatalogue = state;
+            this.currentCatalogue = resolveCatalogueUrls(state, this.serverUrl);
         });
         this.channel.on(
             ClientEvents.CATALOGUE_SELECTION,
-            (data: { selectedGame: GameManifest | null }) => {
+            (data: { selectedGame: GameInfo | null }) => {
                 if (this.currentCatalogue) {
                     this.currentCatalogue = {
                         ...this.currentCatalogue,
@@ -62,8 +65,8 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
                 }
             },
         );
-        this.channel.on(ClientEvents.GAME_STARTED, (game: GameManifest) => {
-            this.currentGame = game;
+        this.channel.on(ClientEvents.GAME_STARTED, (game: GameInfo) => {
+            this.currentGame = resolveGameUrl(game, this.serverUrl);
         });
         this.channel.on(ClientEvents.GAME_STOPPED, () => {
             this.currentGame = null;
@@ -87,7 +90,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
     }
 
     /** The game currently running in the room, `null` in the lobby. */
-    get game(): GameManifest | null {
+    get game(): GameInfo | null {
         return this.currentGame;
     }
 
@@ -269,20 +272,25 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
 
     /** Called with the games list, when the room is created and when it is taken back. */
     onCatalogue(callback: (state: CatalogueState) => void): () => void {
-        return this.channel.on(ClientEvents.CATALOGUE, (state: CatalogueState) => callback(state));
+        return this.channel.on(ClientEvents.CATALOGUE, (state: CatalogueState) =>
+            callback(resolveCatalogueUrls(state, this.serverUrl)),
+        );
     }
 
     /** Called when the host moves the selection in the catalogue. */
-    onCatalogueSelection(callback: (selectedGame: GameManifest | null) => void): () => void {
+    onCatalogueSelection(callback: (selectedGame: GameInfo | null) => void): () => void {
         return this.channel.on(
             ClientEvents.CATALOGUE_SELECTION,
-            (data: { selectedGame: GameManifest | null }) => callback(data.selectedGame),
+            (data: { selectedGame: GameInfo | null }) =>
+                callback(resolveOptionalGameUrl(data.selectedGame, this.serverUrl)),
         );
     }
 
     /** Called when the host starts the selected game. */
-    onGameStarted(callback: (game: GameManifest) => void): () => void {
-        return this.channel.on(ClientEvents.GAME_STARTED, (game: GameManifest) => callback(game));
+    onGameStarted(callback: (game: GameInfo) => void): () => void {
+        return this.channel.on(ClientEvents.GAME_STARTED, (game: GameInfo) =>
+            callback(resolveGameUrl(game, this.serverUrl)),
+        );
     }
 
     /** Called when the host stops the game and the room goes back to the lobby. */

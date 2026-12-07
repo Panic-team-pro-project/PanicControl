@@ -28,8 +28,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and messages between the server, the console and the controllers, through the real SDK.
 - Development stack with Compose Watch (`compose.dev.yaml`), checked on every pull request.
 - Games: game packages in `games/<id>/manifest.json`, discovered and validated by the server at
-  startup (`GAMES_DIR`); manifests declare `entry.screen` / `entry.controller` (relative `.html`
-  paths checked at startup; not loaded yet); format documented in `games/README.md` and ADR 0001.
+  startup (`GAMES_DIR`); manifests declare `entry.screen` (one screen page, a relative `.html` path
+  checked at startup; the phone controller is rendered by the platform); the server serves the
+  files of validated games at `/games/<id>/...` with CORS, `nosniff` and a strict CSP; format
+  documented in `games/README.md` and ADR 0001.
+- Server: `/sdk/panic-control-sdk.js` route serving the standalone game bundle (`SDK_BUNDLE_PATH`,
+  built into the Docker image).
+- Protocol/SDK: the catalogue, the catalogue selection and `game_started` carry a `GameInfo` (the
+  manifest plus a server-built `screenUrl`), exported by the SDK.
 - Console/Controller: the host's phone drives the game catalogue shown on the screen with a d-pad
   and starts or stops a game; the server checks host rights and the game's player count.
 - SDK: typed messaging with generics (`ControllerSDK.sendAction` / `ConsoleSDK.onAction`,
@@ -64,6 +70,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **BREAKING** SDK: constructors take an options object (`new ConsoleSDK({ serverUrl, debug })`,
   `new ControllerSDK({ serverUrl, playerId, debug })`); no console logs unless `debug` is true.
 - SDK: every `onXxx` method returns an unsubscribe function.
+- SDK: `onCatalogue`, `onCatalogueSelection` and `onGameStarted` receive a `GameInfo` whose
+  `screenUrl` is resolved against `serverUrl`.
 - SDK: `ConsoleSDKOptions` is optional (`new ConsoleSDK()` in a game screen page).
 - **BREAKING** Protocol: `player_joined` now carries `isHost`; `update_players` is sent to the
   console only and includes `role` and `status`.

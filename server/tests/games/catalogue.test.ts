@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -29,7 +30,7 @@ describe('loadCatalogue', () => {
         }
         // The missing entry file is named, so the game developer knows what to fix
         expect(
-            warnings.some((w) => w.includes('"missing-entry"') && w.includes('controller.html')),
+            warnings.some((w) => w.includes('"missing-entry"') && w.includes('screen.html')),
         ).toBe(true);
     });
 
@@ -50,6 +51,28 @@ describe('Catalogue', () => {
 
         expect(catalogue.get('alpha-game')?.name).toBe('Zeta Name');
         expect(catalogue.get('unknown')).toBeUndefined();
+    });
+
+    it('adds the URL of the screen page to each game', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const catalogue = await loadCatalogue(fixtures);
+
+        expect(catalogue.get('alpha-game')?.screenUrl).toBe('/games/alpha-game/screen.html');
+        expect(catalogue.list().map((game) => game.screenUrl)).toEqual([
+            '/games/zeta-game/screen.html',
+            '/games/alpha-game/screen.html',
+        ]);
+    });
+
+    it('gives the real directory of a game, and none for unknown or invalid games', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const catalogue = await loadCatalogue(fixtures);
+
+        const directory = catalogue.directory('alpha-game');
+        expect(directory).toBe(await realpath(path.join(fixtures, 'alpha-game')));
+        expect(path.isAbsolute(directory as string)).toBe(true);
+        expect(catalogue.directory('unknown')).toBeUndefined();
+        expect(catalogue.directory('missing-entry')).toBeUndefined();
     });
 
     it('does not let callers change its list', () => {

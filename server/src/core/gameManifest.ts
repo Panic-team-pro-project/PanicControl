@@ -59,22 +59,21 @@ function readEntryPath(value: unknown): string | undefined {
 
 function readEntry(value: unknown): GameEntry | { error: string } {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-        return { error: 'entry must be an object with screen and controller' };
+        return { error: 'entry must be an object with screen' };
     }
     const raw = value as Record<string, unknown>;
+    for (const key of Object.keys(raw)) {
+        if (key !== 'screen') {
+            return { error: `entry has an unknown key "${key}"` };
+        }
+    }
     const screen = readEntryPath(raw.screen);
     if (screen === undefined) {
         return {
             error: 'entry.screen must be a relative path to an .html file inside the game folder',
         };
     }
-    const controller = readEntryPath(raw.controller);
-    if (controller === undefined) {
-        return {
-            error: 'entry.controller must be a relative path to an .html file inside the game folder',
-        };
-    }
-    return { screen, controller };
+    return { screen };
 }
 
 function validateBaseInfos(

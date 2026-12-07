@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsoleSDK, PanicControlError } from '../src/index.js';
-import type { GameManifest, PlayerListInfo } from '../src/index.js';
+import { SocketChannel } from '../src/socketChannel.js';
+import type { GameInfo, PlayerListInfo } from '../src/index.js';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -74,7 +75,7 @@ const { FakeSocket, sockets } = vi.hoisted(() => {
 
 vi.mock('socket.io-client', () => ({ io: () => new FakeSocket() }));
 
-const GAME: GameManifest = {
+const GAME: GameInfo = {
     id: 'duo',
     name: 'Duo',
     version: '1.0.0',
@@ -83,7 +84,8 @@ const GAME: GameManifest = {
     durationMinutes: 5,
     controllerComponents: ['button'],
     accessibilityFeatures: [],
-    entry: { screen: 'screen.html', controller: 'controller.html' },
+    entry: { screen: 'screen.html' },
+    screenUrl: '/games/duo/screen.html',
 };
 
 let socket: InstanceType<typeof FakeSocket>;
@@ -247,7 +249,7 @@ describe('ConsoleSDK state and listeners', () => {
 
     it('knows the running game', () => {
         const sdk = create();
-        const seen: (GameManifest | null)[] = [];
+        const seen: (GameInfo | null)[] = [];
         sdk.onGameStarted(() => seen.push(sdk.game));
         sdk.onGameStopped(() => seen.push(sdk.game));
 
@@ -347,5 +349,59 @@ describe('ConsoleSDK logs', () => {
 
         expect(log).toHaveBeenCalledOnce();
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('transport close'));
+    });
+});
+
+describe('ConsoleSDK game URLs', () => {
+    const ABSOLUTE = 'http://host:3000/games/duo/screen.html';
+
+    function withServerUrl(): ConsoleSDK {
+        const sdk = new ConsoleSDK({ serverUrl: 'http://host:3000' });
+        socket = sockets.at(-1) as InstanceType<typeof FakeSocket>;
+        return sdk;
+    }
+
+    it('resolves the screen URL against serverUrl everywhere a game is exposed', () => {
+        const sdk = withServerUrl();
+        const started: GameInfo[] = [];
+        const selected: (GameInfo | null)[] = [];
+        const catalogues: string[][] = [];
+        sdk.onGameStarted((game) => started.push(game));
+        sdk.onCatalogueSelection((game) => selected.push(game));
+        sdk.onCatalogue((state) => catalogues.push(state.games.map((g) => g.screenUrl)));
+
+        socket.receive('catalogue', { games: [GAME], selectedGameId: 'duo' });
+        socket.receive('catalogue_selection', { selectedGame: GAME });
+        socket.receive('catalogue_selection', { selectedGame: null });
+        socket.receive('game_started', GAME);
+
+        expect(started.map((g) => g.screenUrl)).toEqual([ABSOLUTE]);
+        expect(sdk.game?.screenUrl).toBe(ABSOLUTE);
+        expect(selected).toEqual([{ ...GAME, screenUrl: ABSOLUTE }, null]);
+        expect(catalogues).toEqual([[ABSOLUTE]]);
+        expect(sdk.catalogue?.games[0]?.screenUrl).toBe(ABSOLUTE);
+        // The received object is not mutated
+        expect(GAME.screenUrl).toBe('/games/duo/screen.html');
+    });
+
+    it('keeps the screen URL relative with a custom channel', () => {
+        const fake = new FakeSocket();
+        const sdk = new ConsoleSDK({ channel: new SocketChannel(fake as never) });
+        const started: GameInfo[] = [];
+        const selected: (GameInfo | null)[] = [];
+        const catalogues: string[][] = [];
+        sdk.onGameStarted((game) => started.push(game));
+        sdk.onCatalogueSelection((game) => selected.push(game));
+        sdk.onCatalogue((state) => catalogues.push(state.games.map((g) => g.screenUrl)));
+
+        fake.receive('catalogue', { games: [GAME], selectedGameId: 'duo' });
+        fake.receive('catalogue_selection', { selectedGame: GAME });
+        fake.receive('game_started', GAME);
+
+        expect(started).toEqual([GAME]);
+        expect(sdk.game).toEqual(GAME);
+        expect(selected).toEqual([GAME]);
+        expect(catalogues).toEqual([['/games/duo/screen.html']]);
+        expect(sdk.catalogue?.games).toEqual([GAME]);
     });
 });

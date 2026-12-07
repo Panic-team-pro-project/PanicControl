@@ -36,6 +36,11 @@ services:
         - action: sync
           path: games
           target: /app/games
+        # The server serves the built game bundle, so a change there needs a new image
+        - action: rebuild
+          path: sdk/src
+        - action: rebuild
+          path: sdk/package.json
         - action: rebuild
           path: server/package.json
 

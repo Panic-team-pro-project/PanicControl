@@ -162,7 +162,8 @@ describe('Room', () => {
             durationMinutes: 5,
             controllerComponents: ['button' as const],
             accessibilityFeatures: [],
-            entry: { screen: 'screen.html', controller: 'controller.html' },
+            entry: { screen: 'screen.html' },
+            screenUrl: '/games/color-rush/screen.html',
         };
 
         it('starts a game and resets roles and statuses', () => {

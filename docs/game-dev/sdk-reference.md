@@ -90,11 +90,11 @@ yours, so a callback always reads the new state. State is not reset on disconnec
 
 | Member                                                                       | Description                                                                                                             |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `get game(): GameManifest \| null`                                           | Manifest of the running game, `null` in the lobby.                                                                      |
+| `get game(): GameInfo \| null`                                               | Running game (manifest plus `screenUrl`), `null` in the lobby.                                                          |
 | `roomCode: string \| null`                                                   | The room code.                                                                                                          |
 | `onConnect(cb: () => void)`                                                  | Socket connected.                                                                                                       |
 | `onDisconnect(cb: (reason: string) => void)`                                 | Socket disconnected.                                                                                                    |
-| `onGameStarted(cb: (game: GameManifest) => void)`                            | A game started.                                                                                                         |
+| `onGameStarted(cb: (game: GameInfo) => void)`                                | A game started.                                                                                                         |
 | `onGameStopped(cb: () => void)`                                              | The game stopped (back to the catalogue).                                                                               |
 | `onUpdatePlayers(cb: (players: PlayerListInfo[]) => void)`                   | Player list changed (join, leave, status, host).                                                                        |
 | `onDisconnectedUser(cb: (playerId: string) => void)`                         | A player lost their connection.                                                                                         |
@@ -135,7 +135,7 @@ Used by the platform console page, not by games.
   `Room is already connected`) or a timeout message after 5 s.
 - `get catalogue(): CatalogueState | null` and `onCatalogue(cb: (state: CatalogueState) => void)`:
   the games list and the selection.
-- `onCatalogueSelection(cb: (selectedGame: GameManifest | null) => void)`: selection moved.
+- `onCatalogueSelection(cb: (selectedGame: GameInfo | null) => void)`: selection moved.
 - `onReconnectedToRoom(cb: (roomCode: string) => void)`: the room was recovered; receives its code.
 - `onRoomClosed(cb: (message: string) => void)`: the room was closed.
 - `measureLatency(playerId: string, timeoutMs = 2000): Promise<number>`: round trip in ms
@@ -166,10 +166,10 @@ Details of the latency methods:
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `playerId: string \| null`, `roomCode: string \| null`               | Identity of this phone in the room.                                        |
 | `get isHost(): boolean`                                              | Whether this player is the host.                                           |
-| `get game(): GameManifest \| null`                                   | Running game, `null` in the lobby.                                         |
+| `get game(): GameInfo \| null`                                       | Running game, `null` in the lobby.                                         |
 | `get role(): string \| null`, `get status(): string \| null`         | Current private role and status (shared with the screen).                  |
 | `onConnect`, `onDisconnect`, `disconnect`                            | Same as on the console.                                                    |
-| `onGameStarted(cb: (game: GameManifest) => void)`                    | A game started.                                                            |
+| `onGameStarted(cb: (game: GameInfo) => void)`                        | A game started.                                                            |
 | `onGameStopped(cb: () => void)`                                      | The game stopped.                                                          |
 | `onPlayerStateChanged(cb: (state: PlayerState) => void)`             | The screen changed this player's role or status.                           |
 | `onPromoteToHost(cb: () => void)`                                    | This player became the host.                                               |
@@ -215,7 +215,7 @@ Used by the platform controller page, not by games.
 - `reconnectToRoom(roomCode: string, playerName: string, playerId: string): Promise<string>`:
   rejoins within the grace period. Reconnecting under another name updates the name. A `playerId` unknown to the room is not an
   error: it is accepted as the id of a new player.
-- `get selectedGame(): GameManifest | null` and `onCatalogueSelection(cb)`: the game highlighted in
+- `get selectedGame(): GameInfo | null` and `onCatalogueSelection(cb)`: the game highlighted in
   the catalogue.
 
 Both reject with a plain `Error` carrying the server message (`Room not found`,
@@ -231,22 +231,28 @@ option, else `serverUrl`, else `PostMessageChannel` in an iframe, else an error.
 Socket.IO only (or a `channel` you pass) and has no iframe case. Pass your own with the `channel`
 option to swap it.
 
-A game's screen page loads the standalone bundle with a module script. It has no Socket.IO and does not
-support `serverUrl`:
+A game's screen page loads the standalone bundle, served by the platform server at
+`/sdk/panic-control-sdk.js`, with a module script. It has no Socket.IO and does not support
+`serverUrl`. The server's CSP forbids inline scripts, so put your code in a file of your package:
 
 ```html
-<script type="module">
-  import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
-  const sdk = new ConsoleSDK();
-  sdk.onGameStarted((game) => console.log(game.name));
-</script>
+<script type="module" src="./main.js"></script>
 ```
 
-The bundle (`sdk/dist/panic-control-sdk.js`) exports `ConsoleSDK`,
-`PanicControlError`, the manifest constants and the screen-side types; there is no `ControllerSDK`.
-In a game, the console platform-only methods (`createRoom`, `reconnectToRoom`) reject with a plain
-`Error` whose message names `NOT_ALLOWED`. The server of the bundle and of the game files must send CORS headers, because a
-sandboxed iframe has an opaque origin.
+```js
+// main.js
+import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
+const sdk = new ConsoleSDK();
+sdk.onGameStarted((game) => console.log(game.name));
+```
+
+Relative URLs inside the page resolve to the server, which serves the game. The bundle URL is
+`/sdk/panic-control-sdk.js` on the server origin; on a server that is not on the page's origin, use
+the absolute URL. The bundle (`sdk/dist/panic-control-sdk.js`) exports `ConsoleSDK`,
+`PanicControlError`, the manifest constants and the screen-side types (including `GameInfo`); there
+is no `ControllerSDK`. In a game, the console platform-only methods (`createRoom`,
+`reconnectToRoom`) reject with a plain `Error` whose message names `NOT_ALLOWED`. The server sends
+the CORS headers the sandboxed iframe needs, because its origin is opaque.
 
 - `readonly id: string | undefined`: connection id, `undefined` while not connected.
 - `emit(event: string, ...args: unknown[]): void`: sends an event, no answer awaited.
@@ -289,7 +295,8 @@ const off = sdk.onTraffic(({ direction, event, data }) => {
 
 ```ts
 type MessageMap = Record<string, unknown>;
-type CatalogueState = { games: GameManifest[]; selectedGameId: string | null };
+type GameInfo = GameManifest & { screenUrl: string };
+type CatalogueState = { games: GameInfo[]; selectedGameId: string | null };
 type PlayerState = { role: string | null; status: string | null };
 type MessageMeta = { isPrivate: boolean };
 type TrafficEntry = {
@@ -309,9 +316,14 @@ type PlayerListInfo = {
 ```
 
 Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerComponent`,
-`Direction`, `GameEntry`, `GameManifest`, `ConsoleSDKOptions`, `ControllerSDKOptions`,
+`Direction`, `GameEntry`, `GameInfo`, `GameManifest`, `ConsoleSDKOptions`, `ControllerSDKOptions`,
 `TrafficDirection`.
-`GameManifest` mirrors the [manifest](manifest.md).
+`GameManifest` mirrors the [manifest](manifest.md). `GameInfo` is the manifest plus `screenUrl`, the
+URL of the game's screen page. The server builds it (`/games/<id>/<entry.screen>`, relative to the
+server) and clients never send it. The SDK resolves it with `new URL(screenUrl, serverUrl)` before
+calling `onCatalogue`, `onCatalogueSelection` and `onGameStarted`, so it is absolute when the SDK was
+given a `serverUrl`. Without `serverUrl` (a custom `channel`, or inside the game iframe) it stays
+relative.
 
 ## Error codes
 
@@ -357,8 +369,8 @@ Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerC
 
 ## Not yet available
 
-- The platform side of the bridge and serving games and the SDK from the server (game pages cannot
-  run end to end yet, see ADR 0002).
+- The platform side of the bridge and the iframe display in the web app (game pages cannot run end
+  to end yet, see ADR 0002).
 - Controller components rendered by the platform, vibration, sensors (with iOS permission and touch
   fallback).
 - Reading the player's accessibility options from the SDK.

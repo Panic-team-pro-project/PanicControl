@@ -6,7 +6,7 @@ import eventsCodes, { type ErrorCode } from 'common';
 import { validatePlayerName } from '../core/pseudoFilter.js';
 import type { Room } from './room.js';
 import type { Catalogue } from '../games/catalogue.js';
-import { DIRECTIONS, type Direction, type GameManifest } from 'common/gameManifest';
+import { DIRECTIONS, type Direction, type GameInfo } from 'common/gameManifest';
 import {
     checkLabel,
     checkMessageData,
@@ -145,7 +145,7 @@ export class SocketManager {
         }
     }
 
-    private selectedGame(room: Room): GameManifest | null {
+    private selectedGame(room: Room): GameInfo | null {
         return room.selectedGameId === null
             ? null
             : (this.catalogue.get(room.selectedGameId) ?? null);

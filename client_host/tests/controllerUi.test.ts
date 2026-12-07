@@ -12,7 +12,7 @@ const DUO: GameManifest = {
     durationMinutes: 5,
     controllerComponents: ['button'],
     accessibilityFeatures: [],
-    entry: { screen: 'screen.html', controller: 'controller.html' },
+    entry: { screen: 'screen.html' },
 };
 
 const SOLO: GameManifest = { ...DUO, id: 'solo', name: 'Solo', minPlayers: 1, maxPlayers: 1 };

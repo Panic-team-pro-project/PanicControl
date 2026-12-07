@@ -1,4 +1,4 @@
-import type { GameManifest } from 'common/gameManifest';
+import type { GameInfo } from 'common/gameManifest';
 import type { Channel } from '../channel.js';
 
 /** Loosest messages map: any event name, any data. Used when a game does not declare its own. */
@@ -19,7 +19,7 @@ export type DataArgs<T> = unknown extends T
 
 /** The games the console can launch and the one currently highlighted. */
 export interface CatalogueState {
-    games: GameManifest[];
+    games: GameInfo[];
     selectedGameId: string | null;
 }
 

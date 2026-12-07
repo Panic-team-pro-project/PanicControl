@@ -64,8 +64,8 @@ back.
 
 ## Not yet available
 
-- Loading your game pages (`entry.screen` / `entry.controller`): they are validated but not loaded
-  yet; the platform shows a waiting panel. Iframe isolation is planned (ADR 0001).
+- Displaying your screen page (`entry.screen`): the server already serves it, but the web app does
+  not show it in an iframe yet; the platform shows a waiting panel (ADR 0002).
 - Controller layouts rendered from the declared components.
 - Vibration, and sensors with the iOS permission prompt and a touch fallback.
 - Accessibility options readable by games.

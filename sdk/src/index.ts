@@ -17,6 +17,7 @@ export type {
     ControllerComponent,
     Direction,
     GameEntry,
+    GameInfo,
     GameManifest,
 } from 'common/gameManifest';
 export type { PlayerListInfo } from './Types/consoleTypes.js';

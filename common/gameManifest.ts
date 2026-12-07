@@ -24,13 +24,11 @@ export type AccessibilityFeature = (typeof ACCESSIBILITY_FEATURES)[number];
 
 /**
  * Pages of a game, as paths relative to the game folder (e.g. `screen.html` or
- * `dist/screen.html`). Loaded by the platform in a later version.
+ * `dist/screen.html`).
  */
 export interface GameEntry {
     /** Page shown on the shared screen. */
     screen: string;
-    /** Page shown on each phone. */
-    controller: string;
 }
 
 export interface GameManifest {
@@ -45,6 +43,12 @@ export interface GameManifest {
     entry: GameEntry;
     description?: string;
 }
+
+/**
+ * A catalogue game as sent by the server: its manifest plus `screenUrl`, the server-relative path
+ * of the screen page (built by the server). The SDK resolves it against its serverUrl.
+ */
+export type GameInfo = GameManifest & { screenUrl: string };
 
 export const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 export type Direction = (typeof DIRECTIONS)[number];

@@ -40,3 +40,9 @@ export const MAX_MESSAGE_BYTES = readPositiveInteger(
 
 // Folder holding the game packages, resolved from the working directory
 export const GAMES_DIR = path.resolve(process.cwd(), process.env.GAMES_DIR || '../games');
+
+// Built SDK browser bundle served to game pages, resolved from the working directory
+export const SDK_BUNDLE_PATH = path.resolve(
+    process.cwd(),
+    process.env.SDK_BUNDLE_PATH || '../sdk/dist/panic-control-sdk.js',
+);

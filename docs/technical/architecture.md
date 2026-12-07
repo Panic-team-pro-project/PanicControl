@@ -40,7 +40,8 @@ flowchart LR
 - **`common/`** holds the socket event names (`eventsCodes.ts`) and the manifest type and lists
   (`gameManifest.ts`), shared by the server and the SDK.
 - **`games/`** holds game packages. The server reads their manifests at startup to build the
-  catalogue. The game pages themselves are not loaded yet (see [Not yet available](#not-yet-available)).
+  catalogue and serves the files of valid games at `/games/<id>/...`. The web app does not display
+  the game page yet (see [Not yet available](#not-yet-available)).
 
 ## Data flows
 
@@ -142,7 +143,7 @@ flow, channel abstraction, alternatives). Team rules: [commit rules](../COMMIT_R
 
 ## Not yet available
 
-- Loading and running game pages (`entry.screen`, `entry.controller`) in sandboxed iframes.
+- Displaying and running game screen pages (`entry.screen`) in sandboxed iframes on the console.
 - Accounts, profiles and persistence: the server keeps everything in memory.
 - Coverage reporting in CI, and deployment jobs.
 - Several server instances: room state lives in one process.

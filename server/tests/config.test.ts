@@ -94,3 +94,24 @@ describe('GAMES_DIR', () => {
         expect(GAMES_DIR).toBe(path.resolve(process.cwd(), 'custom/games'));
     });
 });
+
+describe('SDK_BUNDLE_PATH', () => {
+    it('defaults to the SDK build output next to the server folder, as an absolute path', async () => {
+        vi.stubEnv('SDK_BUNDLE_PATH', '');
+
+        const { SDK_BUNDLE_PATH } = await import('../src/config.js');
+
+        expect(path.isAbsolute(SDK_BUNDLE_PATH)).toBe(true);
+        expect(SDK_BUNDLE_PATH).toBe(
+            path.resolve(process.cwd(), '../sdk/dist/panic-control-sdk.js'),
+        );
+    });
+
+    it('comes from the environment, resolved from the working directory', async () => {
+        vi.stubEnv('SDK_BUNDLE_PATH', 'custom/sdk.js');
+
+        const { SDK_BUNDLE_PATH } = await import('../src/config.js');
+
+        expect(SDK_BUNDLE_PATH).toBe(path.resolve(process.cwd(), 'custom/sdk.js'));
+    });
+});

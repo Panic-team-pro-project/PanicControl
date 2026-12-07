@@ -1,4 +1,4 @@
-import type { Direction, GameManifest } from 'common/gameManifest';
+import type { Direction, GameInfo } from 'common/gameManifest';
 import { MAX_PLAYERS_PER_ROOM } from '../config.js';
 import { Player } from './player.js';
 
@@ -12,7 +12,7 @@ export class Room {
     readonly maxPlayers: number;
     phase: 'lobby' | 'playing' = 'lobby';
     selectedGameId: string | null = null;
-    game: GameManifest | null = null;
+    game: GameInfo | null = null;
 
     constructor(roomCode: string, roomSocketId: string, maxPlayers: number = MAX_PLAYERS_PER_ROOM) {
         this.roomCode = roomCode;
@@ -91,7 +91,7 @@ export class Room {
         return true;
     }
 
-    startGame(manifest: GameManifest): void {
+    startGame(manifest: GameInfo): void {
         this.phase = 'playing';
         this.game = manifest;
         this.players.forEach((player) => player.resetGameState());
