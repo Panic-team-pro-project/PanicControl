@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 import eventsCodes from 'common';
 import type { Direction, GameManifest } from 'common/gameManifest';
-import { SocketChannel } from './channel.js';
+import { SocketChannel } from './socketChannel.js';
 import type { Channel } from './channel.js';
 import type { ControllerSDKOptions } from './Types/controllerTypes.js';
 import type {

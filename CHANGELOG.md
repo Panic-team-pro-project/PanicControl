@@ -54,12 +54,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the connection changes (`TrafficEntry`), for debugging tools.
 - Docs: technical documentation (architecture, data model, real-time protocol, server, SDK architecture) and a game developer guide (SDK reference, manifest, tutorial preview) in `docs/`.
 - SDK: `ConsoleSDK` and `ControllerSDK` accept a `channel` option instead of `serverUrl` to plug another transport; the `Channel` interface (and `TransportOptions`) is exported.
+- SDK: `PostMessageChannel`, selected automatically by `new ConsoleSDK()` inside an iframe, lets a game's screen page talk to the console page through `postMessage`; events reserved to the platform are refused without being posted: new `NOT_ALLOWED` error code on requests, and `createRoom` / `reconnectToRoom` reject with an `Error` whose message starts with `NOT_ALLOWED`. `ControllerSDK` is unchanged (Socket.IO only).
+- SDK: standalone game bundle `dist/panic-control-sdk.js` (ESM, no Socket.IO, exports `ConsoleSDK` only) for game screen pages, with example pages in `sdk/examples/`.
+- Protocol: postMessage bridge between the console page and the game's screen page in `common/bridge.ts` (`parseBridgeMessage`, `bridge:ready` / `bridge:snapshot` with snapshot `{ game, players }`, allowlist of events a game may use). The controller is rendered by the platform, not in an iframe.
+- Docs: ADR 0002 (games in sandboxed iframes with a postMessage bridge), bridge section in the real-time protocol, SDK architecture and SDK reference updated.
 
 ### Changed
 
 - **BREAKING** SDK: constructors take an options object (`new ConsoleSDK({ serverUrl, debug })`,
   `new ControllerSDK({ serverUrl, playerId, debug })`); no console logs unless `debug` is true.
 - SDK: every `onXxx` method returns an unsubscribe function.
+- SDK: `ConsoleSDKOptions` is optional (`new ConsoleSDK()` in a game screen page).
 - **BREAKING** Protocol: `player_joined` now carries `isHost`; `update_players` is sent to the
   console only and includes `role` and `status`.
 - **BREAKING** Protocol: `disconnected_user` is sent to the console only.

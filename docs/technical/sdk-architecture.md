@@ -19,9 +19,15 @@ It exposes two classes:
 Both are generic: `ConsoleSDK<A, M>` and `ControllerSDK<A, M>`, where `A` is the map of actions
 (controller to screen) and `M` the map of messages (screen to controllers). The default is
 `MessageMap = Record<string, unknown>`. Constructors take `{ serverUrl | channel, debug? }` (exactly one of
-`serverUrl` and `channel`), and the controller also takes `playerId?` to rejoin with a known id.
+`serverUrl` and `channel`) for `ControllerSDK`, which also takes `playerId?` to rejoin with a known
+id. `ConsoleSDKOptions` is optional: `new ConsoleSDK()` is valid and, inside a game's screen page
+iframe, uses `PostMessageChannel`.
 
-The SDK is built with tsdown into ESM, CJS and type declarations. Rebuild it
+The SDK is built with tsdown into ESM, CJS and type declarations (used by the web app), and also
+into a standalone game bundle, `dist/panic-control-sdk.js` (ESM, no external import, no
+socket.io-client, `common` inlined), which game screen pages load with `<script type="module">`. It
+exports only `ConsoleSDK`, `PanicControlError`, the manifest constants and the screen-side types:
+no `ControllerSDK`. Rebuild it
 (`cd sdk && npm run build`) before the web app sees a change.
 
 ## Structure
@@ -41,11 +47,18 @@ classDiagram
         request(event, payload) Promise
         waitFor(successEvent) Promise
     }
-    class ConsoleSDK {
+    class PostMessageChannel {
+        emit(event, payload)
+        on(event, handler) unsubscribe
+        request(event, payload) Promise
+        waitFor(successEvent) Promise
+    }
+    class ConsoleSDKCore {
         catalogue
         game
         roomCode
     }
+    class ConsoleSDK
     class ControllerSDK {
         isHost
         selectedGame
@@ -56,21 +69,47 @@ classDiagram
         playerId
     }
     Channel <|.. SocketChannel
-    ConsoleSDK --> Channel
+    Channel <|.. PostMessageChannel
+    ConsoleSDKCore <|-- ConsoleSDK
+    ConsoleSDKCore --> Channel
     ControllerSDK --> Channel
     class SocketIoClient
     SocketChannel --> SocketIoClient : wraps
+    class WindowParent
+    PostMessageChannel --> WindowParent : postMessage
 ```
 
-`Channel` (`sdk/src/channel.ts`) is the transport interface, exported from the SDK. Passing a
-`channel` option to a constructor plugs another transport; `disconnect()` also closes it.
-`SocketChannel` is its Socket.IO implementation, internal and not exported: it wraps the
-socket.io-client socket and is used when `serverUrl` is given. It is called a channel, not a
-transport, because "transport" already means WebSocket or polling in Socket.IO.
+`Channel` (`sdk/src/channel.ts`) is the transport interface, exported from the SDK. Each
+implementation has its own file, and `sdk/src/channelFactory.ts` holds `selectChannel`, which picks
+the channel of `ConsoleSDK`. Passing a
+`channel` option to a constructor plugs another transport; `disconnect()` also closes it. It is
+called a channel, not a transport, because "transport" already means WebSocket or polling in
+Socket.IO. Two implementations exist, both internal and not exported:
 
-The reason for this layer is isolation: when games run in iframes, a `PostMessageChannel` can
-replace the socket behind `Channel` without changing the public API
-([ADR 0001](../adr/0001-game-packages-and-launch.md)).
+- `SocketChannel` (`sdk/src/socketChannel.ts`) wraps the socket.io-client socket. It is used when `serverUrl` is given.
+- `PostMessageChannel` (`sdk/src/postMessageChannel.ts`) talks to `window.parent` with `postMessage`
+  and the envelope of `common/bridge.ts`. It is used by `ConsoleSDK` only, inside a game's screen page; its `id` is always `undefined`. It
+  accepts only
+  messages sent by the parent that pass `parseBridgeMessage`, refuses events a game may not use
+  (`NOT_ALLOWED`), correlates requests by `id` and starts with the `bridge:ready` and
+  `bridge:snapshot` handshake (snapshot `{ game, players }`; it fires `connect`, `bridge:snapshot`,
+  `game_started`, `update_players`, and a later snapshot is a full resync without a second
+  `connect`). See the [postMessage bridge](realtime-protocol.md#postmessage-bridge).
+
+The latency filtering and the 100 entries per second limit of `onTraffic` are shared by both in
+`sdk/src/traffic.ts`.
+
+`ConsoleSDKCore` holds the console logic and does not import Socket.IO. The npm entry (`index.ts`)
+exports `ConsoleSDK`, a subclass that adds the Socket.IO factory, and `ControllerSDK` (Socket.IO
+only, used by the platform, not by games). The game bundle (`game.ts`) exports a `ConsoleSDK`
+without the factory, so `serverUrl` is refused there (clear error).
+
+Channel selection applies to `ConsoleSDK` only, in order: the `channel` option; else `serverUrl`
+(Socket.IO); else, inside an iframe (`window.parent !== window`), `PostMessageChannel`; else an
+error. `ControllerSDK` has no iframe case and still requires `serverUrl` or `channel`. The reason
+for this layer is isolation: game screen pages run in a sandboxed iframe without changing the public
+API
+([ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md)).
 
 ## Three exchange modes
 
@@ -84,7 +123,8 @@ replace the socket behind `Channel` without changing the public API
 
 A failed `request` rejects with a `PanicControlError` that carries the server's error code
 (see the [error codes](realtime-protocol.md#error-codes)). Two codes come from the SDK: `TIMEOUT`
-(no answer within 5 s) and `BAD_RESPONSE` (malformed answer). Legacy calls reject with a plain
+(no answer within 5 s) and `BAD_RESPONSE` (malformed answer). `NOT_ALLOWED` is raised in a game
+when a request uses an event the platform does not allow. Legacy calls reject with a plain
 `Error` holding the server message.
 
 ## State and listeners
@@ -151,16 +191,30 @@ loaded: the console and the controllers show a waiting panel while a game is "ru
 
 ## Isolation plan
 
-Games will run in sandboxed iframes and talk to the host page through `postMessage`, with a watchdog
-that returns the room to the lobby if a game freezes, without losing the room. The `SocketChannel`
-abstraction is the first step. The decision, the launch flow and the alternatives are in
+The game's screen page runs in `<iframe sandbox="allow-scripts">` on the console and talks to the
+console page through `postMessage`. The controller is not in an iframe: the platform renders it.
+What exists now:
+
+- The `Channel` interface and `PostMessageChannel`, used by `ConsoleSDK` automatically inside an iframe.
+- The bridge format and validator in `common/bridge.ts`, with the allowlist of events a game may use.
+- The standalone game bundle and example pages (`sdk/examples/host.html`, which simulates the
+  platform, and `sdk/examples/iframe-game.html`). Serve `sdk/` with CORS headers, for example
+  `npx http-server sdk --cors`, then open `/examples/host.html`. A sandboxed iframe has an opaque
+  origin, so the server of the bundle and of the game files must send `Access-Control-Allow-Origin`.
+
+What is left: the platform side of the bridge in the web app (load the iframe, answer
+`bridge:ready`, relay and enforce the allowlist), serving `/games/<id>/...` and
+`/sdk/panic-control-sdk.js` from the server, and a heartbeat (watchdog) that returns the room to the
+lobby if a game freezes, without losing the room. The decision, the alternatives and the launch flow
+are in [ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md) and
 [ADR 0001](../adr/0001-game-packages-and-launch.md). For game authors, see the
 [game developer guide](../game-dev/README.md).
 
 ## Not yet available
 
-- A shared `Channel` interface and a `PostMessageChannel`.
-- Game pages loaded in iframes, and the watchdog.
-- Controller layout, vibration and other sensor helpers.
+- The platform side of the postMessage bridge, and game screen pages loaded in iframes.
+- The watchdog (heartbeat).
+- The controller description (platform-rendered controller components enabled by the game, step 5),
+  vibration and other sensor helpers.
 - Automatic state reset on disconnect.
 - SDK tests beyond placeholders.

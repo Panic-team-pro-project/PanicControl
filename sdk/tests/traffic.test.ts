@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_RECORDS_PER_SECOND } from '../src/channel.js';
+import { MAX_RECORDS_PER_SECOND } from '../src/traffic.js';
 import { ConsoleSDK, ControllerSDK } from '../src/index.js';
 import type { TrafficEntry } from '../src/index.js';
 

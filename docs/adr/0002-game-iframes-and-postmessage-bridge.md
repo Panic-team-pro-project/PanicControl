@@ -1,0 +1,127 @@
+# ADR 0002: Games in sandboxed iframes with a postMessage bridge
+
+- Status: Accepted
+- Date: 2026-12-07
+
+## Context
+
+The spec requires that a game package can be added without touching the platform code, and that a
+game cannot harm the platform: it must not read other players' data, break the interface or open
+its own channel to the server. The server stays authoritative and cannot trust game code.
+[ADR 0001](0001-game-packages-and-launch.md) declared the pages of a package (`entry.screen`,
+`entry.controller`) and announced this step: load the game's screen page in an iframe and bridge
+the SDK through `postMessage`. The team then decided that the phone controller is not a game page:
+the platform renders it (see below), so only the screen page needs isolation.
+
+## Decision
+
+### Iframe and sandbox
+
+- The game's screen page (`entry.screen`) is a plain HTML page loaded in
+  `<iframe sandbox="allow-scripts">` on the console. Nothing from the game runs on the phone.
+- `allow-scripts` is the only flag. Without `allow-same-origin` the iframe has an opaque origin: no
+  access to the platform's cookies, storage or DOM, and no way to reach into the parent. With
+  `allow-same-origin`, a game served from the platform origin could remove its own sandbox or
+  script the parent directly, which defeats the point.
+- No `allow-top-navigation`, `allow-popups` or `allow-forms`: a game cannot navigate the platform
+  away, open windows or submit forms.
+
+### The controller is rendered by the platform
+
+- There is no iframe on the phone. The platform renders the controller with its own components
+  (button, d-pad, joystick, text, multiple choice, drawing, ...). The game enables or disables them
+  through a controller description (later, step 5), and `entry.controller` becomes optional in the
+  manifest (step 3).
+- Why: accessibility is handled in one place (44 px touch targets, screen readers, text scaling, a
+  touch alternative to every sensor input) instead of once per game. Vibration and motion sensors
+  work without iframe restrictions (permission policy, `allow` attributes), and the iOS motion
+  permission prompt must come from a user gesture in the top page.
+- Controllers use Socket.IO through the platform (`ControllerSDK`); they never go through the
+  bridge.
+
+### Bridge envelope and handshake
+
+- A game screen page has no socket. The SDK inside it talks to the console page through
+  `postMessage`, and the platform relays to the server. The format lives in `common/bridge.ts`, shared by the SDK and the
+  web app: `{ source: 'panic-control', version: 1, kind, id?, event, payload?, error? }`.
+- Four kinds: `emit` (game to platform, fire-and-forget), `event` (platform to game), `request`
+  (game to platform, waits for an answer) and `response` (platform to game, same `id` and `event`
+  as the request, with an `error` on failure). `id` is required on requests and responses only.
+- `parseBridgeMessage` is a pure validator. It checks the envelope, not the payload: the server
+  validates every payload anyway.
+- The iframe loads after `game_started`, so it missed the earlier events. On start the SDK sends
+  `bridge:ready`; the platform answers with `bridge:snapshot` = `{ game, players }` (each player
+  carries `playerId`, `name`, `isConnected`, `isHost`, `role`, `status`). There is no `self` and no
+  per-controller state. The SDK turns it into the usual events (`connect`, `bridge:snapshot`,
+  `game_started`, `update_players`), so `onGameStarted` and the other callbacks work with no new
+  public API. A later snapshot is a full resync (same events, no second `connect`).
+
+### Allowlist enforced by the platform
+
+- A game screen page may only use: `broadcast_message`, `send_private_message`,
+  `set_player_role`, `set_player_status`, `ping_server`, `ping_player` and `bridge:ready`.
+  `send_action` and `answer_ping` are controller-only and not allowed. Everything else (room and
+  flow events such as `create_room`, `reconnect_to_room`, and all controller events) is refused
+  with the bridge error code `NOT_ALLOWED`.
+- The platform side of the bridge enforces the list, because the iframe is untrusted and can call
+  `postMessage` without the SDK. The SDK checks it too, only to fail fast with a clear error.
+
+### Sensitive APIs stay on the platform side
+
+Vibration, motion and orientation sensors, wake lock and fullscreen are not available to the game
+screen page. They belong to the phone, which the platform renders: the game uses them through the
+controller description (step 5) and the platform acts. This keeps
+permission prompts (such as the iOS motion permission) under platform control, and lets the
+platform offer a touch alternative to every sensor input and honour the "no vibration" preference,
+as the accessibility rules require.
+
+### Channel selection and game bundle
+
+- The SDK picks its channel: the `channel` option if given, else Socket.IO if `serverUrl` is given,
+  else `PostMessageChannel` when `new ConsoleSDK()` runs inside an iframe. In a game screen page,
+  `new ConsoleSDK()` is enough. `ControllerSDK` is Socket.IO only, used by the platform, and has no
+  iframe case.
+- `PostMessageChannel` posts with target origin `'*'` by default, because a sandboxed game cannot
+  reliably know the parent origin. The risk is low since games send no secret; the `parentOrigin`
+  option pins it. It only accepts messages whose source is `window.parent`. Its `id` is always `undefined`.
+- `npm run build` in `sdk/` also produces `dist/panic-control-sdk.js`, a standalone ESM file with
+  no Socket.IO and `common` inlined. It exports `ConsoleSDK` only (plus `PanicControlError`,
+  manifest constants and screen-side types), no `ControllerSDK`. A game screen page loads it with `<script type="module">`. Whatever serves
+  it must send CORS headers, because module scripts of an opaque-origin iframe are fetched in CORS
+  mode.
+
+## Alternatives considered
+
+- **Game inside the platform page.** Rejected: no isolation. A game could read the room code and
+  the player identity, break the interface, and collide with the platform's global CSS and
+  JavaScript.
+- **Web Worker.** Rejected: no DOM or canvas UI for the game, it still needs a bridge, and
+  `OffscreenCanvas` support is uneven.
+- **Controller page in an iframe too.** Rejected: accessibility would be duplicated in every game,
+  sensors and vibration face iframe restrictions and permission prompts, and controllers would be
+  inconsistent from one game to another.
+- **Direct socket per game.** Rejected: each game would hold its own server connection and
+  identity, so trust and authentication are duplicated and the server must authenticate untrusted
+  game code. It also multiplies connections, while the platform already owns the player's
+  connection, reconnection and grace periods.
+- **Full origin isolation, games served from a separate domain.** Not done now, kept as future
+  hardening: it needs a second domain and deployment, and the sandbox already gives an opaque
+  origin.
+
+## Consequences
+
+- Game screen pages are plain HTML plus one script, and the `ConsoleSDK` API is the same in both
+  modes. Games no longer ship a phone page.
+- The platform keeps authority and the sensitive APIs; a game cannot reach the platform's data.
+- The bridge adds one hop. `postMessage` within one page is fast enough to be negligible.
+- A snapshot is needed on load, because the iframe starts after the events.
+- Serving the bundle and the game files needs CORS headers (`Access-Control-Allow-Origin`).
+- The `'*'` target origin is accepted by default, with `parentOrigin` to restrict it.
+- The platform must validate every message coming from the iframe: check the sender, parse the
+  envelope, apply the allowlist, then let the server validate the payload.
+- Accessibility needs care: the iframe needs a descriptive `title`, and on the console the
+  keyboard focus must move into the game and be able to come back.
+- Not built yet: the platform-side bridge in the web app, serving `/games/<id>/...` and
+  `/sdk/panic-control-sdk.js` from the server, the controller description and platform components (step 5), optional `entry.controller` (step 3),
+  and the heartbeat that stops a
+  frozen game. Until then, game screen pages cannot run end to end.

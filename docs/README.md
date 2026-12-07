@@ -26,7 +26,8 @@ For someone taking over the project.
 ## Decisions
 
 - [Architecture decision records](adr/), starting with
-  [ADR 0001: game packages and launch](adr/0001-game-packages-and-launch.md).
+  [ADR 0001: game packages and launch](adr/0001-game-packages-and-launch.md) and
+  [ADR 0002: games in sandboxed iframes with a postMessage bridge](adr/0002-game-iframes-and-postmessage-bridge.md).
 
 ## Team rules
 

@@ -1,8 +1,8 @@
-import { io } from 'socket.io-client';
 import eventsCodes from 'common';
 import type { GameManifest } from 'common/gameManifest';
-import { SocketChannel } from './channel.js';
+import { selectChannel } from './channelFactory.js';
 import type { Channel } from './channel.js';
+import type { SocketFactory } from './channelFactory.js';
 import { PanicControlError } from './errors.js';
 import type { ConsoleSDKOptions, PlayerListInfo } from './Types/consoleTypes.js';
 import type {
@@ -22,7 +22,7 @@ const { ClientEvents, ServerEvents } = eventsCodes;
  * @typeParam A Actions the controllers send, as `{ eventName: dataType }` (`void` for no data).
  * @typeParam M Messages the screen sends to the controllers, same shape.
  */
-export class ConsoleSDK<A extends object = MessageMap, M extends object = MessageMap> {
+export class ConsoleSDKCore<A extends object = MessageMap, M extends object = MessageMap> {
     private readonly channel: Channel;
     private readonly debug: boolean;
     private currentGame: GameManifest | null = null;
@@ -38,15 +38,9 @@ export class ConsoleSDK<A extends object = MessageMap, M extends object = Messag
 
     public roomCode: string | null = null;
 
-    constructor(options: ConsoleSDKOptions) {
+    constructor(options: ConsoleSDKOptions = {}, socketFactory: SocketFactory | null = null) {
         this.debug = options.debug ?? false;
-        if (options.serverUrl === undefined && options.channel === undefined) {
-            throw new Error('ConsoleSDK needs either serverUrl or channel');
-        }
-        this.channel =
-            options.serverUrl !== undefined
-                ? new SocketChannel(io(options.serverUrl))
-                : options.channel;
+        this.channel = selectChannel(options, socketFactory);
 
         this.channel.on('connect', () => {
             this.log(`console connected (id: ${this.channel.id})`);

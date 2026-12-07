@@ -16,20 +16,24 @@ import { ConsoleSDK, ControllerSDK, PanicControlError } from 'sdk';
 
 Options:
 
-- `ConsoleSDKOptions { serverUrl | channel; debug?: boolean }`
+- `ConsoleSDKOptions { serverUrl | channel; debug?: boolean }` (the whole object is optional)
 - `ControllerSDKOptions { serverUrl | channel; playerId?: string; debug?: boolean }`
 
-Pass exactly one of `serverUrl` (the SDK opens a Socket.IO connection to the server) or `channel`
-(a ready-made `Channel`, to plug another transport). `disconnect()` also closes a provided
-channel. The type `TransportOptions` describes this choice.
+Pass at most one of `serverUrl` (the SDK opens a Socket.IO connection to the server) or `channel`
+(a ready-made `Channel`, to plug another transport). `disconnect()` also closes a provided channel.
+The type `TransportOptions` describes this choice. `ConsoleSDK` accepts no option at all: in a
+game's screen page, which runs in an iframe, `new ConsoleSDK()` talks to the console page through
+the [bridge](#channel). `ControllerSDK` still requires `serverUrl` or `channel`; it is used by the
+platform to render the phone controller, not by games.
 
 With `debug: true` the SDK logs connection and disconnection as `[PanicControl] ...`. It is off by
 default.
 
-> The platform owns the connection. A game page gets its SDK instance from the platform and must
-> never create a room or open its own connection. The `Platform` sections below are for the
-> platform pages, they are listed so you know what exists. How a game page receives its instance is
-> not defined yet (see [Not yet available](#not-yet-available)).
+> The platform owns the connection. A game's screen page must never create a room or open its own
+> connection. The `Platform` sections below are for the platform pages, they are listed so you know
+> what exists. The screen page runs in a sandboxed iframe and creates `new ConsoleSDK()` with no
+> option (see [Channel](#channel)); the controller is rendered by the platform, not by the game. The
+> platform side of the bridge is not built yet (see [Not yet available](#not-yet-available)).
 
 ### Typing messages
 
@@ -220,8 +224,29 @@ Both reject with a plain `Error` carrying the server message (`Room not found`,
 
 ## Channel
 
-A `Channel` is the transport between an SDK and the platform. `ConsoleSDK` and `ControllerSDK` use
-a Socket.IO one when given a `serverUrl`; pass your own with the `channel` option to swap it.
+A `Channel` is the transport between an SDK and the platform. `ConsoleSDK` uses a Socket.IO one when
+given a `serverUrl`, and a `PostMessageChannel` (talks to the parent page with `postMessage`) when
+`new ConsoleSDK()` runs inside an iframe with no option. The choice is automatic: the `channel`
+option, else `serverUrl`, else `PostMessageChannel` in an iframe, else an error. `ControllerSDK` is
+Socket.IO only (or a `channel` you pass) and has no iframe case. Pass your own with the `channel`
+option to swap it.
+
+A game's screen page loads the standalone bundle with a module script. It has no Socket.IO and does not
+support `serverUrl`:
+
+```html
+<script type="module">
+  import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
+  const sdk = new ConsoleSDK();
+  sdk.onGameStarted((game) => console.log(game.name));
+</script>
+```
+
+The bundle (`sdk/dist/panic-control-sdk.js`) exports `ConsoleSDK`,
+`PanicControlError`, the manifest constants and the screen-side types; there is no `ControllerSDK`.
+In a game, the console platform-only methods (`createRoom`, `reconnectToRoom`) reject with a plain
+`Error` whose message names `NOT_ALLOWED`. The server of the bundle and of the game files must send CORS headers, because a
+sandboxed iframe has an opaque origin.
 
 - `readonly id: string | undefined`: connection id, `undefined` while not connected.
 - `emit(event: string, ...args: unknown[]): void`: sends an event, no answer awaited.
@@ -290,24 +315,28 @@ Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerC
 
 ## Error codes
 
-`SdkErrorCode = ErrorCode | 'TIMEOUT' | 'BAD_RESPONSE' | 'DISCONNECTED'`.
+`SdkErrorCode = ErrorCode | 'TIMEOUT' | 'BAD_RESPONSE' | 'DISCONNECTED' | 'NOT_ALLOWED'`.
 
-| Code                   | Meaning                                | Typical cause                                 | Methods                                            |
-| ---------------------- | -------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
-| `NOT_CONSOLE`          | Only the console may do this           | Controller-side call to a console-only action | `sendToPlayer`, role and status setters            |
-| `NOT_HOST`             | Only the host may do this              | A non-host starts or stops a game             | `startGame`, `stopGame`                            |
-| `NOT_IN_ROOM`          | The socket is not in a room            | Call before joining or after leaving          | any room method                                    |
-| `INVALID_PAYLOAD`      | Payload rejected                       | Bad `type`, too large, role or status length  | `sendToPlayer`, `setPlayerRole`, `setPlayerStatus` |
-| `NO_GAME_SELECTED`     | No game highlighted in the catalogue   | Start with an empty selection                 | `startGame`                                        |
-| `GAME_ALREADY_RUNNING` | A game is already running              | Start twice                                   | `startGame`                                        |
-| `NO_GAME_RUNNING`      | No game is running                     | Messaging or stopping in the lobby            | `stopGame`, `sendToPlayer`                         |
-| `NOT_ENOUGH_PLAYERS`   | Below the game's `minPlayers`          | Too few players in the room                   | `startGame`                                        |
-| `TOO_MANY_PLAYERS`     | Above the game's `maxPlayers`          | Too many players in the room                  | `startGame`                                        |
-| `PLAYER_NOT_FOUND`     | Unknown player id                      | Wrong or stale `playerId`                     | `sendToPlayer`, role and status setters            |
-| `PLAYER_DISCONNECTED`  | The player is in the 30 s grace period | Phone lost its connection                     | `sendToPlayer`                                     |
-| `TIMEOUT`              | No answer within 5000 ms               | Network or server problem                     | any method waiting for an answer                   |
-| `BAD_RESPONSE`         | Malformed answer from the server       | Version mismatch                              | any method waiting for an answer                   |
-| `DISCONNECTED`         | The SDK was disconnected               | `disconnect()` called before the answer       | `measureLatency`, `measureServerLatency`           |
+| Code                   | Meaning                                | Typical cause                                   | Methods                                                   |
+| ---------------------- | -------------------------------------- | ----------------------------------------------- | --------------------------------------------------------- |
+| `NOT_CONSOLE`          | Only the console may do this           | Controller-side call to a console-only action   | `sendToPlayer`, role and status setters                   |
+| `NOT_HOST`             | Only the host may do this              | A non-host starts or stops a game               | `startGame`, `stopGame`                                   |
+| `NOT_IN_ROOM`          | The socket is not in a room            | Call before joining or after leaving            | any room method                                           |
+| `INVALID_PAYLOAD`      | Payload rejected                       | Bad `type`, too large, role or status length    | `sendToPlayer`, `setPlayerRole`, `setPlayerStatus`        |
+| `NO_GAME_SELECTED`     | No game highlighted in the catalogue   | Start with an empty selection                   | `startGame`                                               |
+| `GAME_ALREADY_RUNNING` | A game is already running              | Start twice                                     | `startGame`                                               |
+| `NO_GAME_RUNNING`      | No game is running                     | Messaging or stopping in the lobby              | `stopGame`, `sendToPlayer`                                |
+| `NOT_ENOUGH_PLAYERS`   | Below the game's `minPlayers`          | Too few players in the room                     | `startGame`                                               |
+| `TOO_MANY_PLAYERS`     | Above the game's `maxPlayers`          | Too many players in the room                    | `startGame`                                               |
+| `PLAYER_NOT_FOUND`     | Unknown player id                      | Wrong or stale `playerId`                       | `sendToPlayer`, role and status setters                   |
+| `PLAYER_DISCONNECTED`  | The player is in the 30 s grace period | Phone lost its connection                       | `sendToPlayer`                                            |
+| `TIMEOUT`              | No answer within 5000 ms               | Network or server problem                       | any method waiting for an answer                          |
+| `BAD_RESPONSE`         | Malformed answer from the server       | Version mismatch                                | any method waiting for an answer                          |
+| `DISCONNECTED`         | The SDK was disconnected               | `disconnect()` called before the answer         | `measureLatency`, `measureServerLatency`                  |
+| `NOT_ALLOWED`          | Refused in a game                      | Console platform-only method called from a game | `createRoom`, `reconnectToRoom` (see [Channel](#channel)) |
+
+`createRoom` and `reconnectToRoom` rely on `waitFor`, so they reject with a plain `Error`, not a
+`PanicControlError`, whose message names `NOT_ALLOWED`, when called from a game.
 
 ## Limits
 
@@ -328,7 +357,8 @@ Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerC
 
 ## Not yet available
 
-- A defined way for a game page to receive its SDK instance (iframe isolation, ADR 0001).
+- The platform side of the bridge and serving games and the SDK from the server (game pages cannot
+  run end to end yet, see ADR 0002).
 - Controller components rendered by the platform, vibration, sensors (with iOS permission and touch
   fallback).
 - Reading the player's accessibility options from the SDK.

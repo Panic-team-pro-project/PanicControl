@@ -37,9 +37,11 @@ The console, the controllers and the server talk over Socket.IO. Every event nam
 | `TOO_MANY_PLAYERS`     | More players than the game's `maxPlayers`  |
 | `PLAYER_NOT_FOUND`     | No player with that id in the room         |
 | `PLAYER_DISCONNECTED`  | The target player is in the grace period   |
+| `NOT_ALLOWED`          | Bridge code: a game used a forbidden event |
 
 Two additional error codes produced by the SDK itself: `TIMEOUT` (no answer in 5 s) and
-`BAD_RESPONSE` (malformed answer).
+`BAD_RESPONSE` (malformed answer). `NOT_ALLOWED` is a bridge code (platform and SDK, never sent by
+the server): a game used an event it may not use (see [postMessage bridge](#postmessage-bridge)).
 
 ## Client to server (`ServerEvents`)
 
@@ -122,6 +124,90 @@ Details:
 | `player_state`         | one player                                      | `{ role, status }`                                               | Role or status set, or a player joins during a game   |
 | `latency_ping`         | one player                                      | `{ pingId }`                                                     | The console sent `ping_player` for that player        |
 | `latency_pong`         | console                                         | `{ playerId, pingId }`                                           | A player sent `answer_ping`; `playerId` set by server |
+
+## postMessage bridge
+
+Only the game's screen page runs in a sandboxed iframe, on the console (see
+[ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md)). It has no socket: the SDK inside
+the iframe talks to the console page with `postMessage`, and the platform relays to the server. The
+bridge carries messages between the console page and the game's screen page only. Controllers are
+rendered by the platform and use Socket.IO through it, never the bridge. The format is defined in
+[`common/bridge.ts`](../../common/bridge.ts).
+
+> Only the SDK side exists today. The platform-side bridge, serving the game files and the SDK
+> bundle from the server, and the heartbeat are later steps.
+
+### Envelope
+
+| Field     | Type                                           | Meaning                                                      |
+| --------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| `source`  | `'panic-control'`                              | Identifies the message as ours                               |
+| `version` | `1`                                            | Format version                                               |
+| `kind`    | `'emit' \| 'event' \| 'request' \| 'response'` | Direction and behaviour, see below                           |
+| `id`      | non-empty string, optional                     | Correlates a response with its request; only on those two    |
+| `event`   | non-empty string                               | Event name; a response echoes the request's `event`          |
+| `payload` | one value, optional                            | The event argument (the SDK never sends more than one)       |
+| `error`   | `{ code, message }`, optional                  | Only on a response; absent means success. `code` is an error |
+|           |                                                | code or `NOT_ALLOWED`                                        |
+
+### Kinds
+
+| Kind       | Sender   | Answer              | Use                                       |
+| ---------- | -------- | ------------------- | ----------------------------------------- |
+| `emit`     | game     | none                | Fire-and-forget (`ping_server`, ...)      |
+| `event`    | platform | none                | An event for the game (`game_message`...) |
+| `request`  | game     | one `response`      | Acknowledged call (`send_private_...`)    |
+| `response` | platform | answers a `request` | Success, or an `error`                    |
+
+### Lifecycle
+
+1. The SDK sends `bridge:ready` (`emit`) on the next tick after its construction.
+2. The platform answers with a `bridge:snapshot` (`event`): `{ game, players }`. Each player carries
+   `playerId`, `name`, `isConnected`, `isHost`, `role` and `status`. There is no `self` and no
+   per-controller state. The iframe loads after `game_started`, so it missed the earlier events.
+3. The SDK's `id` stays `undefined` and it fires `connect`, `bridge:snapshot`, then the derived
+   standard events in order: `game_started` and `update_players`. The usual SDK callbacks then
+   fire. A later `bridge:snapshot` is a full resync: `bridge:snapshot`, `game_started` and
+   `update_players` fire again; `connect` does not.
+4. From then on the platform forwards the room events to the game as `event` messages, and relays
+   the game's `emit` and `request` messages to the server.
+
+The `bridge:` prefix avoids collisions with socket events.
+
+### Allowlist
+
+A game screen page may send only: `broadcast_message`, `send_private_message`, `set_player_role`,
+`set_player_status`, `ping_server`, `ping_player` and `bridge:ready` (`GAME_ALLOWED_EVENTS`,
+`isGameAllowedEvent`). `send_action` and `answer_ping` are controller-only and not allowed.
+Everything else (`create_room`, `reconnect_to_room`, and all controller events) is refused with
+`NOT_ALLOWED`. The platform enforces this, because the iframe can post without the SDK. The SDK also
+checks, to fail at once: a `request` rejects with `NOT_ALLOWED`, an `emit` fires a local `error`
+event, so the console platform-only methods `createRoom` and `reconnectToRoom` (waitFor-based)
+reject with a plain `Error` whose message names `NOT_ALLOWED`. A refused event is never posted.
+
+### Validation
+
+`parseBridgeMessage(data)` returns the message or `null`. It rejects: a non-object, a wrong `source`,
+a `version` other than 1, an unknown `kind`, an empty `event`, an `id` missing on a request or
+response or present on another kind, an `error` outside a response, and an unknown error code. The
+payload is not checked there: the server stays authoritative and validates every payload. The SDK
+also accepts a message only if `event.source` is its `window.parent`.
+
+```mermaid
+sequenceDiagram
+    participant G as Game iframe (SDK)
+    participant W as Platform page
+    participant S as Server
+    G->>W: emit bridge:ready
+    W-->>G: event bridge:snapshot { game, players }
+    G->>W: request send_private_message { playerId, type } (id)
+    Note over W: allowlist, then relay
+    W->>S: send_private_message (ack)
+    S-->>W: ack { ok: true }
+    W-->>G: response (id), no error
+    S-->>W: game_message
+    W-->>G: event game_message
+```
 
 ## Sequences
 

@@ -1,6 +1,13 @@
-export { ConsoleSDK } from './consoleSDK.js';
-export { ControllerSDK } from './controllerSDK.js';
+import { io } from 'socket.io-client';
+import { SocketChannel } from './socketChannel.js';
+import type { SocketFactory } from './channelFactory.js';
+import { ConsoleSDKCore } from './consoleSDK.js';
+import type { ConsoleSDKOptions } from './Types/consoleTypes.js';
+import type { ControllerSDKOptions } from './Types/controllerTypes.js';
+import type { MessageMap } from './Types/sharedTypes.js';
+
 export type { Channel } from './channel.js';
+export { ControllerSDK } from './controllerSDK.js';
 export { PanicControlError } from './errors.js';
 export type { SdkErrorCode } from './errors.js';
 export type { ErrorCode } from 'common';
@@ -12,8 +19,8 @@ export type {
     GameEntry,
     GameManifest,
 } from 'common/gameManifest';
-export type { ConsoleSDKOptions, PlayerListInfo } from './Types/consoleTypes.js';
-export type { ControllerSDKOptions } from './Types/controllerTypes.js';
+export type { PlayerListInfo } from './Types/consoleTypes.js';
+export type { ConsoleSDKOptions, ControllerSDKOptions };
 export type {
     CatalogueState,
     MessageMap,
@@ -23,3 +30,21 @@ export type {
     TrafficEntry,
     TransportOptions,
 } from './Types/sharedTypes.js';
+
+const createSocketChannel: SocketFactory = (url) => new SocketChannel(io(url));
+
+/**
+ * Screen side of a game: creates the room, sees the players, receives their actions and talks
+ * back to their phones. Without options, a game loaded in a PanicControl iframe uses the platform.
+ *
+ * @typeParam A Actions the controllers send, as `{ eventName: dataType }` (`void` for no data).
+ * @typeParam M Messages the screen sends to the controllers, same shape.
+ */
+export class ConsoleSDK<
+    A extends object = MessageMap,
+    M extends object = MessageMap,
+> extends ConsoleSDKCore<A, M> {
+    constructor(options: ConsoleSDKOptions = {}) {
+        super(options, createSocketChannel);
+    }
+}

@@ -35,7 +35,7 @@ All the code is in `client_host/src/devtools/`.
   the server applies the same rules as for a phone. They send their traffic to the log, under their
   own name.
 - **Message log** (`log/`): lines come from the SDK's `onTraffic`. The SDK limits each source to
-  `MAX_RECORDS_PER_SECOND` (100) records per second (`sdk/src/channel.ts`); the log keeps the last
+  `MAX_RECORDS_PER_SECOND` (100) records per second (`sdk/src/traffic.ts`); the log keeps the last
   500 entries (`MAX_LOG_ENTRIES`). Latency events are not reported by `onTraffic`, so the
   measures never fill the log or use this budget.
 - **Latency monitor** (`latency/useLatencyMonitor.ts`) and **statistics**
@@ -142,4 +142,4 @@ hidden={tab !== '<id>'}>` with the panel component. All panels stay mounted, so 
 
 Server side: `handleLatency` in `server/src/realtime/socketManager.ts` and
 `server/src/core/rateLimiter.ts`. SDK side: `sdk/src/consoleSDK.ts`, `sdk/src/controllerSDK.ts`,
-`sdk/src/channel.ts`.
+`sdk/src/traffic.ts` (latency events left out of the traffic log).
