@@ -4,7 +4,6 @@ import '../css/controller_test_style.css';
 import '../css/controllerMobileRestrictions.css';
 import { ControllerSDK } from 'sdk';
 import { SDK_DEBUG, SERVER_URL } from '../config';
-import ControllerControls from '../controller/ControllerControls';
 import { PLAYER_ALREADY_CONNECTED } from '../controller/controllerUi';
 import '../css/controller_remote.css';
 
@@ -13,7 +12,8 @@ import { useTouchProtection } from '../hooks/useTouchProtection';
 import { JoinRoomForm } from '../components/controller/JoinRoomForm';
 import { RoomBanner } from '../components/controller/RoomBanner';
 import { WaitingScreen } from '../components/controller/WaitingScreen';
-import { ControllerHeader } from '../components/controller/ControllerHeader';
+import { TextAnswerControls } from '../components/controller/TextAnswerControls';
+import { MultipleChoiceControls } from '../components/controller/MultipleChoiceControls';
 
 export default function Controller() {
     useTouchProtection();
@@ -124,7 +124,7 @@ export default function Controller() {
     }
     return (
         <main className="controller-page">
-            <ControllerHeader connected={connected} />
+            {/* <ControllerHeader connected={connected} /> */}
 
             {!joinedSdk ? (
                 <JoinRoomForm
@@ -137,7 +137,7 @@ export default function Controller() {
                     onPlayerNameChange={setPlayerName}
                     onSubmit={handleJoin}
                 />
-            ) : !hostStarted ? (
+            ) : !hostStarted && !joinedSdk.isHost ? (
                 <WaitingScreen
                     roomCode={roomCode}
                     displayName={displayName}
@@ -147,7 +147,7 @@ export default function Controller() {
                 <section className="remote-screen">
                     <RoomBanner roomCode={roomCode} displayName={displayName} />
 
-                    <div className="controller-panel">
+                    {/* <div className="controller-panel">
                         <ControllerControls sdk={joinedSdk} />
 
                         <p aria-live="polite">
@@ -159,57 +159,15 @@ export default function Controller() {
                                 {error}
                             </div>
                         )}
-                    </div>
+                    </div> */}
+                    <TextAnswerControls question={'Say something funny:'} sdk={joinedSdk} />
 
-                    <div className="remote-controller">
-                        <div className="dpad">
-                            <button
-                                className="remote-button direction up"
-                                // onClick={() => handleCommand('up')}
-                                disabled={!connected}
-                                aria-label="Move up"
-                            >
-                                ▲
-                            </button>
-
-                            <button
-                                className="remote-button direction left"
-                                // onClick={() => handleCommand('left')}
-                                disabled={!connected}
-                                aria-label="Move left"
-                            >
-                                ◀
-                            </button>
-
-                            <button
-                                className="remote-button confirm"
-                                // onClick={() => handleCommand('confirm')}
-                                disabled={!connected}
-                                aria-label="Confirm selection"
-                            >
-                                OK
-                            </button>
-
-                            <button
-                                className="remote-button direction right"
-                                // onClick={() => handleCommand('right')}
-                                disabled={!connected}
-                                aria-label="Move right"
-                            >
-                                ▶
-                            </button>
-
-                            <button
-                                className="remote-button direction down"
-                                // onClick={() => handleCommand('down')}
-                                disabled={!connected}
-                                aria-label="Move down"
-                            >
-                                ▼
-                            </button>
-                        </div>
-                    </div>
-
+                    <MultipleChoiceControls
+                        question="Which player was the funniest ?"
+                        options={['Player 1', 'Player 2', 'Player 3', 'Player 4']}
+                        sdk={joinedSdk}
+                        disabled={false}
+                    />
                     <div className="remote-feedback" aria-live="polite">
                         <span className={`remote-status ${connected ? 'online' : ''}`} />
                         {connected
