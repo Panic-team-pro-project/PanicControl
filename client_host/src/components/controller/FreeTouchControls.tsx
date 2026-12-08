@@ -144,12 +144,6 @@ export function FreeTouchControls({ sdk, disabled = false }: FreeTouchControlsPr
 
     return (
         <section className="free-touch-controls">
-            {/* <header className="free-touch-question">
-                <span>TOUCH CONTROLLER</span>
-                <h2>{question}</h2>
-                <p>Glisse ton doigt librement sur la zone</p>
-            </header> */}
-
             <div
                 className={`free-touch-zone ${active ? 'touch-active' : ''} ${
                     disabled ? 'touch-disabled' : ''
