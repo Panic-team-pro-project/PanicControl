@@ -201,7 +201,7 @@ Details:
 - `sendAction` is dropped by the server outside a running game or when invalid. It never throws.
 - `onMessage` receives both broadcasts and private messages. Use `meta.isPrivate` to tell them
   apart.
-- `GAME_STARTED` and `GAME_STOPPED` reset `role` and `status` to `null` without calling
+- `game_started` and `game_stopped` reset `role` and `status` to `null` without calling
   `onPlayerStateChanged`.
 - `disconnect()` closes the connection (not used from a game page).
 

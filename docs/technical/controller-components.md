@@ -12,7 +12,7 @@ developers who add a new type.
 3. The server (`handleSetControllerLayout`) validates the format with `parseControllerLayout`,
    checks the types against the manifest `controllerComponents`, stores the global layout and the
    per-player overrides, and sends `controller_layout` `{ layout }` to the phones. It sends it
-   again after `PLAYER_STATE` on reconnection or late join, and clears everything when the game
+   again after `player_state` on reconnection or late join, and clears everything when the game
    stops or another one starts.
 4. `ControllerSDK` exposes `controllerLayout` and `onControllerLayout(cb)`.
 5. `client_host/src/controller/components/ControllerLayoutView.tsx` renders the layout through the registry

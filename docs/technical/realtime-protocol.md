@@ -24,20 +24,21 @@ The console, the controllers and the server talk over Socket.IO. Every event nam
 
 ### Error codes
 
-| Code                   | Meaning                                    |
-| ---------------------- | ------------------------------------------ |
-| `NOT_CONSOLE`          | The action is reserved for the console     |
-| `NOT_HOST`             | The action is reserved for the host player |
-| `NOT_IN_ROOM`          | The socket is not in a room                |
-| `INVALID_PAYLOAD`      | The payload failed validation              |
-| `NO_GAME_SELECTED`     | No game is selected in the catalogue       |
-| `GAME_ALREADY_RUNNING` | A game is already running                  |
-| `NO_GAME_RUNNING`      | The action needs a running game            |
-| `NOT_ENOUGH_PLAYERS`   | Fewer players than the game's `minPlayers` |
-| `TOO_MANY_PLAYERS`     | More players than the game's `maxPlayers`  |
-| `PLAYER_NOT_FOUND`     | No player with that id in the room         |
-| `PLAYER_DISCONNECTED`  | The target player is in the grace period   |
-| `NOT_ALLOWED`          | Bridge code: a game used a forbidden event |
+| Code                    | Meaning                                                          |
+| ----------------------- | ---------------------------------------------------------------- |
+| `NOT_CONSOLE`           | The action is reserved for the console                           |
+| `NOT_HOST`              | The action is reserved for the host player                       |
+| `NOT_IN_ROOM`           | The socket is not in a room                                      |
+| `INVALID_PAYLOAD`       | The payload failed validation                                    |
+| `NO_GAME_SELECTED`      | No game is selected in the catalogue                             |
+| `GAME_ALREADY_RUNNING`  | A game is already running                                        |
+| `NO_GAME_RUNNING`       | The action needs a running game                                  |
+| `NOT_ENOUGH_PLAYERS`    | Fewer players than the game's `minPlayers`                       |
+| `TOO_MANY_PLAYERS`      | More players than the game's `maxPlayers`                        |
+| `PLAYER_NOT_FOUND`      | No player with that id in the room                               |
+| `PLAYER_DISCONNECTED`   | The target player is in the grace period                         |
+| `COMPONENT_NOT_ALLOWED` | The layout uses a component the game's manifest does not declare |
+| `NOT_ALLOWED`           | Bridge code: a game used a forbidden event                       |
 
 Two additional error codes produced by the SDK itself: `TIMEOUT` (no answer in 5 s) and
 `BAD_RESPONSE` (malformed answer). `NOT_ALLOWED` is a bridge code (platform and SDK, never sent by
@@ -45,22 +46,23 @@ the server): a game used an event it may not use (see [postMessage bridge](#post
 
 ## Client to server (`ServerEvents`)
 
-| Event                  | Sender               | Phase   | Payload                               | Response                         | Recipients of the effect                                 |
-| ---------------------- | -------------------- | ------- | ------------------------------------- | -------------------------------- | -------------------------------------------------------- |
-| `create_room`          | any socket (console) | any     | none                                  | `room_created`, `catalogue`      | the sender                                               |
-| `join_room`            | controller           | any     | `roomCode`, `playerName`, `playerId?` | `player_joined` or `error`       | the sender; console gets `update_players`                |
-| `reconnect_to_room`    | console              | any     | `roomCode`                            | `reconnected_to_room` or `error` | console; room gets `console_reconnected`                 |
-| `navigate_catalogue`   | host player          | lobby   | `{ direction }` up, down, left, right | none (invalid is ignored)        | room gets `catalogue_selection` if the selection changed |
-| `start_game`           | host player          | lobby   | none                                  | ack                              | room gets `game_started`; console gets `update_players`  |
-| `stop_game`            | host player          | playing | none                                  | ack                              | room gets `game_stopped`; console gets `update_players`  |
-| `send_action`          | connected player     | playing | `{ type, data? }`                     | none (invalid is dropped)        | console only: `player_action`                            |
-| `broadcast_message`    | console              | playing | `{ type, data? }`                     | none                             | every player socket: `game_message` (`isPrivate: false`) |
-| `send_private_message` | console              | playing | `{ playerId, type, data? }`           | ack                              | that player only: `game_message` (`isPrivate: true`)     |
-| `set_player_role`      | console              | playing | `{ playerId, role }`                  | ack                              | that player: `player_state`; console: `update_players`   |
-| `set_player_status`    | console              | playing | `{ playerId, status }`                | ack                              | that player: `player_state`; console: `update_players`   |
-| `ping_server`          | any socket           | any     | ignored                               | ack                              | none                                                     |
-| `ping_player`          | console              | any     | `{ playerId, pingId }`                | ack                              | that player: `latency_ping`                              |
-| `answer_ping`          | connected player     | any     | `{ pingId }`                          | none (invalid is ignored)        | console only: `latency_pong`                             |
+| Event                   | Sender                 | Phase   | Payload                                                                  | Response                                                             | Recipients of the effect                                 |
+| ----------------------- | ---------------------- | ------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
+| `create_room`           | any socket (console)   | any     | none                                                                     | `room_created`, `catalogue`                                          | the sender                                               |
+| `join_room`             | controller             | any     | `roomCode`, `playerName`, `playerId?`                                    | `player_joined` or `error`                                           | the sender; console gets `update_players`                |
+| `reconnect_to_room`     | console                | any     | `roomCode`                                                               | `reconnected_to_room` or `error`                                     | console; room gets `console_reconnected`                 |
+| `navigate_catalogue`    | host player            | lobby   | `{ direction }` up, down, left, right                                    | none (invalid is ignored)                                            | room gets `catalogue_selection` if the selection changed |
+| `start_game`            | host player            | lobby   | none                                                                     | ack                                                                  | room gets `game_started`; console gets `update_players`  |
+| `stop_game`             | host player or console | playing | `{ reason? }` (`stopped` by default; console only: `crashed`, `timeout`) | ack                                                                  | room gets `game_stopped`; console gets `update_players`  |
+| `send_action`           | connected player       | playing | `{ type, data? }`                                                        | none (invalid is dropped)                                            | console only: `player_action`                            |
+| `broadcast_message`     | console                | playing | `{ type, data? }`                                                        | none                                                                 | every player socket: `game_message` (`isPrivate: false`) |
+| `send_private_message`  | console                | playing | `{ playerId, type, data? }`                                              | ack                                                                  | that player only: `game_message` (`isPrivate: true`)     |
+| `set_player_role`       | console                | playing | `{ playerId, role }`                                                     | ack                                                                  | that player: `player_state`; console: `update_players`   |
+| `set_player_status`     | console                | playing | `{ playerId, status }`                                                   | ack                                                                  | that player: `player_state`; console: `update_players`   |
+| `set_controller_layout` | console                | playing | `{ layout, playerId? }` (only the game's declared components)            | ack (`INVALID_PAYLOAD`, `COMPONENT_NOT_ALLOWED`, `PLAYER_NOT_FOUND`) | every player, or that player: `controller_layout`        |
+| `ping_server`           | any socket             | any     | ignored                                                                  | ack                                                                  | none                                                     |
+| `ping_player`           | console                | any     | `{ playerId, pingId }`                                                   | ack                                                                  | that player: `latency_ping`                              |
+| `answer_ping`           | connected player       | any     | `{ pingId }`                                                             | none (invalid is ignored)                                            | console only: `latency_pong`                             |
 
 Details:
 
@@ -103,27 +105,28 @@ Details:
 
 ## Server to client (`ClientEvents`)
 
-| Event                  | Recipients                                      | Payload                                                          | Sent when                                             |
-| ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
-| `error`                | the sender                                      | `{ message }`                                                    | A legacy event fails                                  |
-| `room_created`         | console                                         | `{ roomCode }`                                                   | After `create_room`                                   |
-| `room_closed`          | the room                                        | `{ message }`                                                    | Console offline for 30 s, or room inactive for 15 min |
-| `reconnected_to_room`  | console                                         | `{ roomCode }`                                                   | After `reconnect_to_room`                             |
-| `update_players`       | console                                         | players with `name, playerId, isConnected, isHost, role, status` | The player list changes                               |
-| `disconnected_user`    | console                                         | `{ playerId }`                                                   | A player disconnects                                  |
-| `player_joined`        | the joining player                              | `{ playerId, isHost }`                                           | After a successful `join_room`                        |
-| `promote_to_host`      | new host                                        | `{ message: 'You are now the host' }`                            | Host migration, if the new host is connected          |
-| `console_disconnected` | the room                                        | `{ message: 'Console disconnected' }`                            | The console loses its connection                      |
-| `console_reconnected`  | the room                                        | `{ message: 'Console is back online' }`                          | The console comes back                                |
-| `catalogue`            | console                                         | `{ games, selectedGameId }`                                      | After `create_room` and `reconnect_to_room`           |
-| `catalogue_selection`  | the room or the joining player                  | `{ selectedGame }`                                               | The selection changes, or a player joins in the lobby |
-| `game_started`         | the room, or the joining or reconnecting socket | the manifest                                                     | `start_game`, or a join or reconnection during a game |
-| `game_stopped`         | the room                                        | none                                                             | `stop_game`                                           |
-| `player_action`        | console                                         | `{ playerId, type, data }`                                       | A player sent `send_action`                           |
-| `game_message`         | players                                         | `{ type, data, isPrivate }`                                      | `broadcast_message` or `send_private_message`         |
-| `player_state`         | one player                                      | `{ role, status }`                                               | Role or status set, or a player joins during a game   |
-| `latency_ping`         | one player                                      | `{ pingId }`                                                     | The console sent `ping_player` for that player        |
-| `latency_pong`         | console                                         | `{ playerId, pingId }`                                           | A player sent `answer_ping`; `playerId` set by server |
+| Event                  | Recipients                                      | Payload                                                          | Sent when                                                              |
+| ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `error`                | the sender                                      | `{ message }`                                                    | A legacy event fails                                                   |
+| `room_created`         | console                                         | `{ roomCode }`                                                   | After `create_room`                                                    |
+| `room_closed`          | the room                                        | `{ message }`                                                    | Console offline for 30 s, or room inactive for 15 min                  |
+| `reconnected_to_room`  | console                                         | `{ roomCode }`                                                   | After `reconnect_to_room`                                              |
+| `update_players`       | console                                         | players with `name, playerId, isConnected, isHost, role, status` | The player list changes                                                |
+| `disconnected_user`    | console                                         | `{ playerId }`                                                   | A player disconnects                                                   |
+| `player_joined`        | the joining player                              | `{ playerId, isHost }`                                           | After a successful `join_room`                                         |
+| `promote_to_host`      | new host                                        | `{ message: 'You are now the host' }`                            | Host migration, if the new host is connected                           |
+| `console_disconnected` | the room                                        | `{ message: 'Console disconnected' }`                            | The console loses its connection                                       |
+| `console_reconnected`  | the room                                        | `{ message: 'Console is back online' }`                          | The console comes back                                                 |
+| `catalogue`            | console                                         | `{ games, selectedGameId }`                                      | After `create_room` and `reconnect_to_room`                            |
+| `catalogue_selection`  | the room or the joining player                  | `{ selectedGame }`                                               | The selection changes, or a player joins in the lobby                  |
+| `game_started`         | the room, or the joining or reconnecting socket | the manifest                                                     | `start_game`, or a join or reconnection during a game                  |
+| `game_stopped`         | the room                                        | `{ reason }` (`stopped`, `crashed`, `timeout`)                   | `stop_game`                                                            |
+| `player_action`        | console                                         | `{ playerId, type, data }`                                       | A player sent `send_action`                                            |
+| `game_message`         | players                                         | `{ type, data, isPrivate }`                                      | `broadcast_message` or `send_private_message`                          |
+| `player_state`         | one player                                      | `{ role, status }`                                               | Role or status set, or a player joins during a game                    |
+| `controller_layout`    | one player or every player                      | `{ layout }`                                                     | `set_controller_layout`, or a player joins or reconnects during a game |
+| `latency_ping`         | one player                                      | `{ pingId }`                                                     | The console sent `ping_player` for that player                         |
+| `latency_pong`         | console                                         | `{ playerId, pingId }`                                           | A player sent `answer_ping`; `playerId` set by server                  |
 
 ## postMessage bridge
 
@@ -387,7 +390,6 @@ with `Room has been closed due to inactivity.`
 
 ## Not yet available
 
-- Controller layout broadcast (the console choosing which components a controller shows).
 - Vibration commands to controllers.
 - Secret reconnection token (planned in [ADR 0001](../adr/0001-game-packages-and-launch.md)).
 - Rate limiting of events other than the latency ping events.

@@ -196,10 +196,10 @@ console displays it in a sandboxed iframe, and the controllers are rendered by t
 game fails (see [Game watchdog](#game-watchdog)), the console removes the iframe, goes back to the
 catalogue and stops the game with a reason.
 
-`STOP_GAME` carries an optional `reason`: `stopped` (default), `crashed` or `timeout`. The room
+`stop_game` carries an optional `reason`: `stopped` (default), `crashed` or `timeout`. The room
 console may send any reason; the host (phone) may only send `stopped`. The server broadcasts
-`GAME_STOPPED { reason }`, keeps the room and the players, and puts the room back in the lobby. The
-game itself cannot stop the game: `STOP_GAME` is not in the bridge allowlist (`NOT_ALLOWED`). Both
+`game_stopped { reason }`, keeps the room and the players, and puts the room back in the lobby. The
+game itself cannot stop the game: `stop_game` is not in the bridge allowlist (`NOT_ALLOWED`). Both
 SDKs give the reason to `onGameStopped`.
 
 The catalogue, the catalogue selection and `game_started` carry a `GameInfo` (the manifest plus a
@@ -217,10 +217,9 @@ What exists:
 - The `Channel` interface and `PostMessageChannel`, used by `ConsoleSDK` automatically inside an iframe.
 - The bridge constants and allowlist of events a game may use in `common/bridge/bridge.ts`, its types in
   `common/bridge/bridge.types.ts` and its validators in `common/bridge/bridgeParsers.ts`.
-- The standalone game bundle and example pages (`sdk/examples/host.html`, which simulates the
-  platform, and `sdk/examples/iframe-game.html`). Serve `sdk/` with CORS headers, for example
-  `npx http-server sdk --cors`, then open `/examples/host.html`. A sandboxed iframe has an opaque
-  origin, so the server of the bundle and of the game files must send `Access-Control-Allow-Origin`.
+- The standalone game bundle (`sdk/dist/panic-control-sdk.js`, served by the server at
+  `/sdk/panic-control-sdk.js`). A sandboxed iframe has an opaque origin, so the server of the bundle
+  and of the game files must send `Access-Control-Allow-Origin`.
 
 - The platform side of the bridge in the web app (`client_host/src/console/logic/gameBridge/`,
   `console/components/GameFrame.tsx`): it loads the iframe, answers `bridge:ready`, relays events and enforces
@@ -263,7 +262,5 @@ freezes the console, no timer runs and the watchdog cannot fire until the loop e
 
 ## Not yet available
 
-- The controller description (platform-rendered controller components enabled by the game, step 5),
-  vibration and other sensor helpers.
+- `ConsoleSDK.vibrate` and other sensor helpers.
 - Automatic state reset on disconnect.
-- SDK tests beyond placeholders.

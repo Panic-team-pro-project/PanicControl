@@ -109,9 +109,9 @@ plugged into `GameFrame.tsx`):
 stack? }` (message at most 500 characters, stack at most 4000, 10 reports per 10 s). The platform
   logs them; an error alone does not stop the game.
 - On failure the console removes the iframe, goes back to the catalogue and calls
-  `ConsoleSDK.stopGame(reason)`. `STOP_GAME` takes an optional reason (`stopped`, `crashed`,
+  `ConsoleSDK.stopGame(reason)`. `stop_game` takes an optional reason (`stopped`, `crashed`,
   `timeout`); only the room console may send `crashed` or `timeout`, the host may only send
-  `stopped`. The server broadcasts `GAME_STOPPED { reason }` and keeps the room and the players.
+  `stopped`. The server broadcasts `game_stopped { reason }` and keeps the room and the players.
 
 ### Process isolation limit
 
@@ -172,7 +172,7 @@ are to be verified by the team.
 
 Done: the platform-side bridge and iframe display, the heartbeat and watchdog (2026-12-09), and
 controller layouts. A game sets the controller with `ConsoleSDK.setControllerLayout`
-(`SET_CONTROLLER_LAYOUT` is in the bridge allowlist), the server validates it against the manifest
+(`set_controller_layout` is in the bridge allowlist), the server validates it against the manifest
 and the platform renders it with its own components.
 
 Still to do:

@@ -39,10 +39,10 @@ All the code is in `client_host/src/devtools/`.
   fallback for raw actions: the server drops an action that does not match the player's layout.
 - **Message log** (`log/`): lines come from the SDK's `onTraffic`. The SDK limits each source to
   `maxRecordsPerSecond` (100) records per second (`sdk/src/channels/trafficRecorder.ts`); the log keeps the last
-  500 entries (`MAX_LOG_ENTRIES`). Latency events are not reported by `onTraffic`, so the
+  500 entries (`maxLogEntries`). Latency events are not reported by `onTraffic`, so the
   measures never fill the log or use this budget.
 - **Game bridge traffic.** The log also shows the console to game iframe traffic (postMessage)
-  under the source "Jeu" (`GAME_SOURCE_ID` = `game`, `GAME_SOURCE_NAME`, in `log/logEntries.ts`).
+  under the source "Jeu" (`gameSourceId` = `game`, `gameSourceName`, in `log/logEntries.ts`).
   `createGameBridge` (`console/logic/gameBridge/`) has an optional `onTraffic(entry: TrafficEntry)` option
   (same `TrafficEntry` shape as the SDK). It traces in `post()` (direction out, platform to game)
   and in `handleMessage()` (direction in, game to platform) after the envelope parsing and the
@@ -52,7 +52,7 @@ All the code is in `client_host/src/devtools/`.
   mode is on. The entry `data` is the envelope without `source`, `version` and `event`:
   `{ kind, id?, payload?, error? }`. A game action relayed to the server shows twice on purpose, as
   "Jeu" (bridge) and as "Console" (socket), to see where a message gets lost.
-  - Filtering and limiting are pure logic in `console/logic/bridgeTraffic.ts`. `BRIDGE_IGNORED_EVENTS` keeps
+  - Filtering and limiting are pure logic in `console/logic/bridgeTraffic.ts`. `bridgeIgnoredEvents` keeps
     ping and pong out, like the SDK's `onTraffic`: `ping_server`, `ping_player`, `latency_pong` and
     the watchdog heartbeat `bridge:ping` / `bridge:pong`. `createBridgeTrafficLimiter` allows at
     most 10 entries per second per key and 100 per second overall (same global cap as the SDK).

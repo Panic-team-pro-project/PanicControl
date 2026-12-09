@@ -19,7 +19,7 @@ socket), `realtime/` (Socket.IO handlers), `moderation/`, `core/` (payload check
 | `src/games/catalogue.ts`             | `Catalogue`                                                                                                                         |
 | `src/games/catalogueLoader.ts`       | `loadCatalogue`: reads the game packages of a folder                                                                                |
 | `src/games/manifestValidator.ts`     | Manifest validation                                                                                                                 |
-| `src/rooms/room.ts`, `room.types.ts` | `Room`: players, phase, selection, game, layouts; `PlayerInfo`                                                                      |
+| `src/rooms/room.ts`, `room.types.ts` | `Room`: players, phase, selection, game, layouts; `RoomPhase`                                                                       |
 | `src/rooms/player.ts`                | `Player`                                                                                                                            |
 | `src/rooms/roomManager.ts`           | Map of rooms, unique room codes, inactivity cleanup                                                                                 |
 | `src/rooms/ids.ts`                   | Room code and player id generation                                                                                                  |
@@ -148,8 +148,7 @@ Socket end-to-end tests use the real SDK against a real server: one file per dom
 - `navigate_catalogue`, `send_action` and `broadcast_message` drop invalid input silently, with a
   server warning only.
 - Player-typed text inside generic message `data` is not filtered by the server.
-- Logs are in French with emoji. HTTP has a health route and the static routes for games and the SDK bundle. CORS is open (`*`).
-- `PORT` is not validated.
+- Logs are in French with emoji. HTTP has a health route and the static routes for games and the SDK bundle. CORS is open (`*`) by default (`CORS_ORIGIN`).
 
 ## Not yet available
 
