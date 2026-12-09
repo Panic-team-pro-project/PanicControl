@@ -228,3 +228,32 @@ export function GameControls({
         </section>
     );
 }
+
+//example controller usage
+{
+    /* <GameControls
+                        disabled={!connected}
+                        onMove={(data) => {
+                            sendAction(
+                                JSON.stringify({
+                                    type: 'MOVE',
+                                    ...data,
+                                }),
+                            );
+                        }}
+                        onRelease={() => {
+                            sendAction(
+                                JSON.stringify({
+                                    type: 'STOP',
+                                }),
+                            );
+                        }}
+                        onAction={() => {
+                            sendAction(
+                                JSON.stringify({
+                                    type: 'ACTION',
+                                }),
+                            );
+                        }}
+                    /> */
+}
