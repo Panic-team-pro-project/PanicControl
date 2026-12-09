@@ -8,7 +8,7 @@ developers who add a new type.
 
 1. The game's screen page calls `ConsoleSDK.setControllerLayout(layout, playerId?)`.
 2. The postMessage bridge relays `set_controller_layout` (it is in the allowlist
-   `GAME_ALLOWED_EVENTS` of `common/bridge.ts`) to the console page, which sends it to the server.
+   `gameAllowedEvents` of `common/bridge/bridge.ts`) to the console page, which sends it to the server.
 3. The server (`handleSetControllerLayout`) validates the format with `parseControllerLayout`,
    checks the types against the manifest `controllerComponents`, stores the global layout and the
    per-player overrides, and sends `controller_layout` `{ layout }` to the phones. It sends it
@@ -26,11 +26,12 @@ developers who add a new type.
 
 ## Procedure
 
-1. **Common** (`common/controllerLayout.ts`): add the type to `LAYOUT_COMPONENT_TYPES`, its spec
-   type, its action type in `ControllerActionMap`, its format checks in `parseControllerLayout` and
-   its action checks in `checkControllerAction`. Add tests in `common/tests/controllerLayout.test.ts`
-   (valid, each limit, wrong type, wrong shape).
-2. **Manifest**: the type must exist in `CONTROLLER_COMPONENTS` (`common/gameManifest.ts`), or games
+1. **Common**: add the type to `layoutComponentTypes` (`common/controllerLayout/controllerLayout.ts`), its spec type
+   and its action type in `ControllerActionMap` (`common/controllerLayout/controllerLayout.types.ts`), its format
+   checks in `parseControllerLayout` (`common/controllerLayout/controllerLayoutParser.ts`) and its action checks in
+   `checkControllerAction` (`common/controllerLayout/controllerActionCheck.ts`). Add tests in the matching
+   `common/tests/controllerLayout/*.test.ts` files (valid, each limit, wrong type, wrong shape).
+2. **Manifest**: the type must exist in `controllerComponents` (`common/gameManifest/gameManifest.ts`), or games
    cannot declare it.
 3. **Server**: no change. `handleSetControllerLayout` and `handleSendAction` use the common
    validators, so the new type is checked as soon as step 1 is done.

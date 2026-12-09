@@ -6,16 +6,16 @@ export const BRIDGE_TRAFFIC_TOTAL = 100;
 export const BRIDGE_TRAFFIC_WINDOW_MS = 1000;
 
 export const BRIDGE_IGNORED_EVENTS: ReadonlySet<string> = new Set([
-    ServerEvents.PING_SERVER,
-    ServerEvents.PING_PLAYER,
-    ClientEvents.LATENCY_PONG,
-    BridgeEvents.PING,
-    BridgeEvents.PONG,
+    ServerEvents.pingServer,
+    ServerEvents.pingPlayer,
+    ClientEvents.latencyPong,
+    BridgeEvents.ping,
+    BridgeEvents.pong,
 ]);
 
 export function trafficKey(entry: TrafficEntry): string {
     const base = `${entry.direction}|${entry.event}`;
-    if (entry.event !== ClientEvents.PLAYER_ACTION) {
+    if (entry.event !== ClientEvents.playerAction) {
         return base;
     }
 

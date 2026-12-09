@@ -1,18 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import {
-    BRIDGE_SOURCE,
-    BRIDGE_VERSION,
-    BRIDGE_ERROR_MESSAGE_MAX,
-    BRIDGE_ERROR_STACK_MAX,
-    BridgeEvents,
-    isGameAllowedEvent,
+    bridgeErrorMessageMax,
+    bridgeErrorStackMax,
+    bridgeSource,
+    bridgeVersion,
+} from '../../bridge/bridge.js';
+import {
     parseBridgeError,
     parseBridgeMessage,
     parseBridgeSnapshot,
-} from '../bridge.js';
-import eventsCodes from '../eventsCodes.js';
+} from '../../bridge/bridgeParsers.js';
 
-const base = { source: BRIDGE_SOURCE, version: BRIDGE_VERSION, event: 'broadcast_message' };
+const base = { source: bridgeSource, version: bridgeVersion, event: 'broadcast_message' };
 
 describe('parseBridgeMessage', () => {
     it('accepts emit with and without payload', () => {
@@ -114,45 +113,6 @@ describe('parseBridgeSnapshot', () => {
     });
 });
 
-describe('isGameAllowedEvent', () => {
-    it('allows game events', () => {
-        for (const e of ['broadcast_message', 'set_player_role', 'ping_player', 'bridge:ready']) {
-            expect(isGameAllowedEvent(e)).toBe(true);
-        }
-    });
-
-    it('allows the controller layout event', () => {
-        expect(isGameAllowedEvent(eventsCodes.ServerEvents.SET_CONTROLLER_LAYOUT)).toBe(true);
-    });
-
-    it('refuses platform events', () => {
-        const refused = [
-            'create_room',
-            'join_room',
-            'reconnect_to_room',
-            'navigate_catalogue',
-            'start_game',
-            'stop_game',
-            'bridge:snapshot',
-            'send_action',
-            'answer_ping',
-        ];
-        for (const e of refused) expect(isGameAllowedEvent(e)).toBe(false);
-    });
-});
-
-describe('bridge watchdog events', () => {
-    it('lets the game answer pings and report errors', () => {
-        expect(isGameAllowedEvent(BridgeEvents.PONG)).toBe(true);
-        expect(isGameAllowedEvent(BridgeEvents.ERROR)).toBe(true);
-    });
-
-    it('does not let the game send pings or stop itself', () => {
-        expect(isGameAllowedEvent(BridgeEvents.PING)).toBe(false);
-        expect(isGameAllowedEvent(eventsCodes.ServerEvents.STOP_GAME)).toBe(false);
-    });
-});
-
 describe('parseBridgeError', () => {
     it('accepts a message alone, without a stack key', () => {
         const parsed = parseBridgeError({ message: 'boom' });
@@ -169,11 +129,11 @@ describe('parseBridgeError', () => {
 
     it('truncates long messages and stacks', () => {
         const parsed = parseBridgeError({
-            message: 'm'.repeat(BRIDGE_ERROR_MESSAGE_MAX + 10),
-            stack: 's'.repeat(BRIDGE_ERROR_STACK_MAX + 10),
+            message: 'm'.repeat(bridgeErrorMessageMax + 10),
+            stack: 's'.repeat(bridgeErrorStackMax + 10),
         });
-        expect(parsed?.message).toHaveLength(BRIDGE_ERROR_MESSAGE_MAX);
-        expect(parsed?.stack).toHaveLength(BRIDGE_ERROR_STACK_MAX);
+        expect(parsed?.message).toHaveLength(bridgeErrorMessageMax);
+        expect(parsed?.stack).toHaveLength(bridgeErrorStackMax);
     });
 
     it('rejects invalid payloads', () => {

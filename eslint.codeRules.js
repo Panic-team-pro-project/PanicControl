@@ -3,11 +3,11 @@
 // eslint.cleanup.config.js reports them as warnings everywhere (`npm run lint:cleanup`).
 
 /** Packages already cleaned up: the code rules are errors there. Add each package once it is done. */
-export const cleanedPackages = [];
+export const cleanedPackages = ['common'];
 
 /** Source files of a package (tests and config files excluded). */
 export function sourceFiles(pkg) {
-    return pkg === 'common' ? ['common/*.ts'] : [`${pkg}/src/**/*.{ts,tsx}`];
+    return pkg === 'common' ? ['common/*/*.ts'] : [`${pkg}/src/**/*.{ts,tsx}`];
 }
 
 /** Files allowed to read environment variables. */
@@ -73,7 +73,7 @@ export function codeRulesConfigs(packages, level) {
         return [];
     }
     return [
-        { files: packages.flatMap(sourceFiles), rules: codeRules(level) },
+        { files: packages.flatMap(sourceFiles), ignores: ['**/tests/**'], rules: codeRules(level) },
         { files: packages.map((pkg) => `${pkg}/src/**/*.tsx`), rules: componentRules(level) },
         {
             files: configFiles,

@@ -1,4 +1,4 @@
-import type { ErrorCode } from 'common';
+import type { ErrorCode } from 'common/events';
 
 /**
  * Error codes an SDK request can fail with: the server's codes plus four codes raised locally.

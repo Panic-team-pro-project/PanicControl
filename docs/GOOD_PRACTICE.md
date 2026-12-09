@@ -66,6 +66,8 @@ Branch, commit and scope names follow [COMMIT_RULES.md](COMMIT_RULES.md).
   file is split by responsibility, for example one socket handler file per domain.
 - **At most 75 lines per function** ✓, 100 in React components (`.tsx`).
 - **One class per file** ✓. The file is named after the class.
+- **One folder per module** when a module has several files (`common/bridge/`): the files of the
+  module sit together and its `index.ts` is the public API other folders import from.
 - **Types apart from the code.** Types and interfaces used by several files go in a
   `<module>.types.ts` file next to the module, or in the folder's `types/`. A small type used by a
   single file may stay in it.

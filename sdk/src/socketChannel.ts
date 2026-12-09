@@ -1,12 +1,9 @@
 import type { Socket } from 'socket.io-client';
-import eventsCodes from 'common';
-import type { ErrorCode } from 'common';
+import { ClientEvents, type ErrorCode, ErrorCodes } from 'common/events';
 import type { Channel } from './channel.js';
 import { PanicControlError } from './errors.js';
 import { LATENCY_EVENTS, TrafficRecorder } from './traffic.js';
 import type { TrafficListener } from './traffic.js';
-
-const { ClientEvents, ErrorCodes } = eventsCodes;
 
 const REQUEST_TIMEOUT_MS = 5000;
 
@@ -95,7 +92,7 @@ export class SocketChannel implements Channel {
                 stop();
                 resolve(data);
             });
-            const offError = this.once<[{ message: string }]>(ClientEvents.ERROR, (error) => {
+            const offError = this.once<[{ message: string }]>(ClientEvents.error, (error) => {
                 stop();
                 reject(new Error(error.message));
             });

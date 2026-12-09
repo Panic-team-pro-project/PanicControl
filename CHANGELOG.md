@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- SDK (breaking): exported constants and enum-like keys are now camelCase, the protocol values do not change. `ServerEvents.JOIN_ROOM` → `ServerEvents.joinRoom`, `ErrorCodes.NOT_HOST` → `ErrorCodes.notHost` (value still `'NOT_HOST'`), `BridgeEvents.READY` → `BridgeEvents.ready`, `GAME_STOP_REASONS` → `gameStopReasons`, `CONTROLLER_COMPONENTS` → `controllerComponents`, `ACCESSIBILITY_FEATURES` → `accessibilityFeatures`, `DIRECTIONS` → `directions`, `LAYOUT_COMPONENT_TYPES` → `layoutComponentTypes`, `LAYOUT_LIMITS` → `layoutLimits`, `BRIDGE_SOURCE` / `BRIDGE_VERSION` → `bridgeSource` / `bridgeVersion`.
+- Common: one folder per module (`events`, `gameStop`, `gameManifest`, `bridge`, `controllerLayout`, `validation`), each with an `index.ts` public API and its types in `*.types.ts` files; imports become `common/<module>` (`import { ServerEvents } from 'common/events'`).
+
 ### Added
 
 - Web app: developer mode virtual controllers show the controller layout chosen by the game, like a phone (a late or reconnecting controller gets the current layout), so a full game can be played without phones; the manual action form stays as a fallback.

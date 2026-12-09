@@ -88,7 +88,7 @@ Socket.IO. Two implementations exist, both internal and not exported:
 
 - `SocketChannel` (`sdk/src/socketChannel.ts`) wraps the socket.io-client socket. It is used when `serverUrl` is given.
 - `PostMessageChannel` (`sdk/src/postMessageChannel.ts`) talks to `window.parent` with `postMessage`
-  and the envelope of `common/bridge.ts`. It is used by `ConsoleSDK` only, inside a game's screen page; its `id` is always `undefined`. It
+  and the envelope of `common/bridge/bridge.types.ts`. It is used by `ConsoleSDK` only, inside a game's screen page; its `id` is always `undefined`. It
   accepts only
   messages sent by the parent that pass `parseBridgeMessage`, refuses events a game may not use
   (`NOT_ALLOWED`), correlates requests by `id` and starts with the `bridge:ready` and
@@ -215,7 +215,8 @@ console page through `postMessage`. The controller is not in an iframe: the plat
 What exists:
 
 - The `Channel` interface and `PostMessageChannel`, used by `ConsoleSDK` automatically inside an iframe.
-- The bridge format and validator in `common/bridge.ts`, with the allowlist of events a game may use.
+- The bridge constants and allowlist of events a game may use in `common/bridge/bridge.ts`, its types in
+  `common/bridge/bridge.types.ts` and its validators in `common/bridge/bridgeParsers.ts`.
 - The standalone game bundle and example pages (`sdk/examples/host.html`, which simulates the
   platform, and `sdk/examples/iframe-game.html`). Serve `sdk/` with CORS headers, for example
   `npx http-server sdk --cors`, then open `/examples/host.html`. A sandboxed iframe has an opaque

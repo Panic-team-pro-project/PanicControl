@@ -1,22 +1,22 @@
-import eventsCodes from 'common';
+import { ClientEvents } from 'common/events';
 import {
-    BRIDGE_ERROR_MESSAGE_MAX,
-    BRIDGE_ERROR_STACK_MAX,
-    BRIDGE_SOURCE,
-    BRIDGE_VERSION,
-    BridgeEvents,
     BridgeErrorCodes,
+    bridgeErrorMessageMax,
+    type BridgeErrorPayload,
+    bridgeErrorStackMax,
+    BridgeEvents,
+    type BridgeKind,
+    type BridgeSnapshot,
+    bridgeSource,
+    bridgeVersion,
     isGameAllowedEvent,
     parseBridgeMessage,
     parseBridgeSnapshot,
 } from 'common/bridge';
-import type { BridgeErrorPayload, BridgeKind, BridgeSnapshot } from 'common/bridge';
 import type { Channel } from './channel.js';
 import { PanicControlError } from './errors.js';
 import { TrafficRecorder, LATENCY_EVENTS } from './traffic.js';
 import type { TrafficListener } from './traffic.js';
-
-const { ClientEvents } = eventsCodes;
 
 const REQUEST_TIMEOUT_MS = 5000;
 const ERROR_REPORT_LIMIT = 10;
@@ -132,7 +132,7 @@ export class PostMessageChannel implements Channel {
         this.win.addEventListener('message', this.onMessage);
         this.win.addEventListener('error', this.onError);
         this.win.addEventListener('unhandledrejection', this.onUnhandledRejection);
-        this.readyTimer = setTimeout(() => this.emit(BridgeEvents.READY), 0);
+        this.readyTimer = setTimeout(() => this.emit(BridgeEvents.ready), 0);
     }
 
     /** Always `undefined`: the console page has no connection id of its own. */
@@ -152,7 +152,7 @@ export class PostMessageChannel implements Channel {
         if (!isGameAllowedEvent(event)) {
             queueMicrotask(() => {
                 if (!this.closed) {
-                    this.dispatch(ClientEvents.ERROR, notAllowedError(event));
+                    this.dispatch(ClientEvents.error, notAllowedError(event));
                 }
             });
 
@@ -228,7 +228,7 @@ export class PostMessageChannel implements Channel {
                 stop();
                 resolve(data);
             });
-            const offError = this.on<[{ message: string }]>(ClientEvents.ERROR, (error) => {
+            const offError = this.on<[{ message: string }]>(ClientEvents.error, (error) => {
                 stop();
                 reject(new Error(error.message));
             });
@@ -278,8 +278,8 @@ export class PostMessageChannel implements Channel {
     ): void {
         this.win.parent.postMessage(
             {
-                source: BRIDGE_SOURCE,
-                version: BRIDGE_VERSION,
+                source: bridgeSource,
+                version: bridgeVersion,
                 kind,
                 event,
                 ...(withPayload ? { payload } : {}),
@@ -306,25 +306,25 @@ export class PostMessageChannel implements Channel {
 
             const text = typeof rawMessage === 'string' ? rawMessage : '';
             const report: BridgeErrorPayload = {
-                message: (text === '' ? 'Unknown error' : text).slice(0, BRIDGE_ERROR_MESSAGE_MAX),
+                message: (text === '' ? 'Unknown error' : text).slice(0, bridgeErrorMessageMax),
             };
             if (rawStack !== undefined && rawStack !== '') {
-                report.stack = rawStack.slice(0, BRIDGE_ERROR_STACK_MAX);
+                report.stack = rawStack.slice(0, bridgeErrorStackMax);
             }
 
-            this.post('emit', BridgeEvents.ERROR, true, report);
+            this.post('emit', BridgeEvents.error, true, report);
         } catch {
             // Reporting must never throw inside an error handler
         }
     }
 
     private handleEvent(event: string, payload: unknown): void {
-        if (event === BridgeEvents.PING) {
-            this.post('emit', BridgeEvents.PONG, false);
+        if (event === BridgeEvents.ping) {
+            this.post('emit', BridgeEvents.pong, false);
             return;
         }
 
-        if (event !== BridgeEvents.SNAPSHOT) {
+        if (event !== BridgeEvents.snapshot) {
             this.traffic.record('in', event, payload === undefined ? [] : [payload]);
             this.dispatch(event, payload);
             return;
@@ -345,10 +345,10 @@ export class PostMessageChannel implements Channel {
             this.dispatch('connect');
         }
 
-        this.traffic.record('in', BridgeEvents.SNAPSHOT, [snapshot]);
-        this.dispatch(BridgeEvents.SNAPSHOT, snapshot);
-        this.dispatch(ClientEvents.GAME_STARTED, snapshot.game);
-        this.dispatch(ClientEvents.UPDATE_PLAYERS, snapshot.players);
+        this.traffic.record('in', BridgeEvents.snapshot, [snapshot]);
+        this.dispatch(BridgeEvents.snapshot, snapshot);
+        this.dispatch(ClientEvents.gameStarted, snapshot.game);
+        this.dispatch(ClientEvents.updatePlayers, snapshot.players);
     }
 
     private handleResponse(id: string, error: { code: string; message: string } | undefined): void {
@@ -393,7 +393,7 @@ export class PostMessageChannel implements Channel {
 
 function notAllowedError(event: string): { code: string; message: string } {
     return {
-        code: BridgeErrorCodes.NOT_ALLOWED,
+        code: BridgeErrorCodes.notAllowed,
         message: `NOT_ALLOWED: "${event}" is reserved to the platform and cannot be sent from a game`,
     };
 }

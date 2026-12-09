@@ -42,8 +42,11 @@ flowchart LR
 - **SDK** (`sdk/`) exposes `ConsoleSDK` and `ControllerSDK`. See [SDK architecture](sdk-architecture.md).
 - **Server** (`server/`) is the single source of truth for rooms and players. It validates every
   payload and relays messages. See [Server](server.md).
-- **`common/`** holds the socket event names (`eventsCodes.ts`) and the manifest type and lists
-  (`gameManifest.ts`), shared by the server and the SDK.
+- **`common/`** holds what the server, the SDK and the web app share, one folder per module:
+  `events/` (socket event names and error codes), `gameStop/`, `gameManifest/`, `bridge/` (iframe
+  bridge), `controllerLayout/` and `validation/` (payload type guards). Each folder has an
+  `index.ts` that is the module's public API (`import { BridgeEvents } from 'common/bridge'`);
+  constants, `*.types.ts` and validators are separate files inside it.
 - **`games/`** holds game packages. The server reads their manifests at startup to build the
   catalogue and serves the files of valid games at `/games/<id>/...`. The console page displays the
   running game's screen page in a sandboxed iframe (see
@@ -87,8 +90,8 @@ jeux" heading, and an `aria-live` region announces the start ("Partie lancée : 
 ("Partie terminée, retour au catalogue").
 
 The bridge (`client_host/src/lib/gameBridge.ts`) is pure logic. It only handles messages whose
-`event.source` is the iframe's window and that pass `parseBridgeMessage` (`common/bridge.ts`). It
-relays the allowlisted game events (`GAME_ALLOWED_EVENTS`: `broadcast_message`,
+`event.source` is the iframe's window and that pass `parseBridgeMessage` (`common/bridge/bridgeParsers.ts`). It
+relays the allowlisted game events (`gameAllowedEvents`: `broadcast_message`,
 `send_private_message`, `set_player_role`, `set_player_status`, `ping_server`, `ping_player`) to the
 platform's `ConsoleSDK`, and forwards server events back to the game (`player_action`,
 `update_players`, `disconnected_user`, `latency_pong`). Anything else is refused with `NOT_ALLOWED`:

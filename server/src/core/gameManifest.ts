@@ -1,6 +1,6 @@
 import {
-    ACCESSIBILITY_FEATURES,
-    CONTROLLER_COMPONENTS,
+    accessibilityFeatures,
+    controllerComponents,
     type GameEntry,
     type GameManifest,
 } from 'common/gameManifest';
@@ -146,19 +146,19 @@ export function validateGameManifest(
         return { ok: false, reason: 'durationMinutes must be a whole number from 1 to 180' };
     }
 
-    const controllerComponents = readList(raw.controllerComponents, CONTROLLER_COMPONENTS, false);
-    if (!controllerComponents) {
+    const components = readList(raw.controllerComponents, controllerComponents, false);
+    if (!components) {
         return {
             ok: false,
-            reason: `controllerComponents must be a non-empty list of unique values among ${CONTROLLER_COMPONENTS.join(', ')}`,
+            reason: `controllerComponents must be a non-empty list of unique values among ${controllerComponents.join(', ')}`,
         };
     }
 
-    const accessibilityFeatures = readList(raw.accessibilityFeatures, ACCESSIBILITY_FEATURES, true);
-    if (!accessibilityFeatures) {
+    const features = readList(raw.accessibilityFeatures, accessibilityFeatures, true);
+    if (!features) {
         return {
             ok: false,
-            reason: `accessibilityFeatures must be a list of unique values among ${ACCESSIBILITY_FEATURES.join(', ')}`,
+            reason: `accessibilityFeatures must be a list of unique values among ${accessibilityFeatures.join(', ')}`,
         };
     }
 
@@ -174,8 +174,8 @@ export function validateGameManifest(
         minPlayers: minPlayers as number,
         maxPlayers: maxPlayers as number,
         durationMinutes: durationMinutes as number,
-        controllerComponents: controllerComponents,
-        accessibilityFeatures: accessibilityFeatures,
+        controllerComponents: components,
+        accessibilityFeatures: features,
         entry,
     };
 

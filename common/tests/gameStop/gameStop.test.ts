@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { GAME_STOP_REASONS, isGameStopReason } from '../eventsCodes.js';
+import { gameStopReasons, isGameStopReason } from '../../gameStop/gameStop.js';
 
 describe('isGameStopReason', () => {
     it('accepts the known reasons', () => {
-        expect([...GAME_STOP_REASONS]).toEqual(['stopped', 'crashed', 'timeout']);
-        for (const reason of GAME_STOP_REASONS) expect(isGameStopReason(reason)).toBe(true);
+        expect([...gameStopReasons]).toEqual(['stopped', 'crashed', 'timeout']);
+        for (const reason of gameStopReasons) expect(isGameStopReason(reason)).toBe(true);
     });
 
     it('refuses anything else', () => {

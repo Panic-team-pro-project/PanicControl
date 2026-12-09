@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import eventsCodes from 'common';
+import { ClientEvents, ServerEvents } from 'common/events';
 import { ConsoleSDK, ControllerSDK, PanicControlError } from '../src/index.js';
 import type { Channel, TrafficEntry } from '../src/index.js';
-
-const { ClientEvents, ServerEvents } = eventsCodes;
 
 const { io } = vi.hoisted(() => ({ io: vi.fn() }));
 
@@ -52,7 +50,7 @@ class FakeChannel implements Channel {
                 offError();
                 resolve(data);
             });
-            const offError = this.on<[{ message: string }]>(ClientEvents.ERROR, (error) => {
+            const offError = this.on<[{ message: string }]>(ClientEvents.error, (error) => {
                 offSuccess();
                 offError();
                 reject(new Error(error.message));
@@ -87,11 +85,11 @@ describe('ConsoleSDK with a provided channel', () => {
         const sdk = new ConsoleSDK({ channel });
 
         const created = sdk.createRoom();
-        channel.receive(ClientEvents.ROOM_CREATED, { roomCode: 'ABC123' });
+        channel.receive(ClientEvents.roomCreated, { roomCode: 'ABC123' });
 
         await expect(created).resolves.toBe('ABC123');
         expect(sdk.roomCode).toBe('ABC123');
-        expect(channel.emitted).toEqual([[ServerEvents.CREATE_ROOM]]);
+        expect(channel.emitted).toEqual([[ServerEvents.createRoom]]);
     });
 
     it('rejects when the channel reports an error', async () => {
@@ -99,7 +97,7 @@ describe('ConsoleSDK with a provided channel', () => {
         const sdk = new ConsoleSDK({ channel });
 
         const created = sdk.createRoom();
-        channel.receive(ClientEvents.ERROR, { message: 'nope' });
+        channel.receive(ClientEvents.error, { message: 'nope' });
 
         await expect(created).rejects.toThrow('nope');
     });
@@ -111,7 +109,7 @@ describe('ConsoleSDK with a provided channel', () => {
         await sdk.sendToPlayer('p1', 'hello', 'hi');
 
         expect(channel.requests).toEqual([
-            [ServerEvents.SEND_PRIVATE_MESSAGE, { playerId: 'p1', type: 'hello', data: 'hi' }],
+            [ServerEvents.sendPrivateMessage, { playerId: 'p1', type: 'hello', data: 'hi' }],
         ]);
     });
 
@@ -125,7 +123,7 @@ describe('ConsoleSDK with a provided channel', () => {
         sdk.onConnect(onConnect);
         sdk.onDisconnect(onDisconnect);
 
-        channel.receive(ClientEvents.GAME_STOPPED);
+        channel.receive(ClientEvents.gameStopped);
         channel.receive('connect');
         channel.receive('disconnect', 'transport close');
 
@@ -149,7 +147,7 @@ describe('ConsoleSDK with a provided channel', () => {
         sdk.disconnect();
 
         await expect(measure).rejects.toMatchObject({ code: 'DISCONNECTED' });
-        expect(channel.requests[0]?.[0]).toBe(ServerEvents.PING_SERVER);
+        expect(channel.requests[0]?.[0]).toBe(ServerEvents.pingServer);
     });
 
     it('closes the provided channel on disconnect', () => {
@@ -194,12 +192,12 @@ describe('ControllerSDK with a provided channel', () => {
         const sdk = new ControllerSDK({ channel });
 
         const joined = sdk.joinRoom('ABC123', 'Ana');
-        channel.receive(ClientEvents.PLAYER_JOINED, { playerId: 'p1', isHost: true });
+        channel.receive(ClientEvents.playerJoined, { playerId: 'p1', isHost: true });
 
         await expect(joined).resolves.toBe('p1');
         expect(sdk.playerId).toBe('p1');
         expect(sdk.isHost).toBe(true);
-        expect(channel.emitted).toEqual([[ServerEvents.JOIN_ROOM, 'ABC123', 'Ana']]);
+        expect(channel.emitted).toEqual([[ServerEvents.joinRoom, 'ABC123', 'Ana']]);
     });
 
     it('rejects a join when the channel reports an error', async () => {
@@ -207,7 +205,7 @@ describe('ControllerSDK with a provided channel', () => {
         const sdk = new ControllerSDK({ channel });
 
         const joined = sdk.joinRoom('ZZZZZZ', 'Ana');
-        channel.receive(ClientEvents.ERROR, { message: 'Room not found' });
+        channel.receive(ClientEvents.error, { message: 'Room not found' });
 
         await expect(joined).rejects.toThrow('Room not found');
     });
@@ -218,8 +216,8 @@ describe('ControllerSDK with a provided channel', () => {
         const callback = vi.fn();
         sdk.onMessage('hello', callback);
 
-        channel.receive(ClientEvents.GAME_MESSAGE, { type: 'hello', data: 'hi', isPrivate: true });
-        channel.receive(ClientEvents.GAME_MESSAGE, { type: 'other', data: 'no', isPrivate: false });
+        channel.receive(ClientEvents.gameMessage, { type: 'hello', data: 'hi', isPrivate: true });
+        channel.receive(ClientEvents.gameMessage, { type: 'other', data: 'no', isPrivate: false });
 
         expect(callback).toHaveBeenCalledOnce();
         expect(callback).toHaveBeenCalledWith('hi', { isPrivate: true });
@@ -240,7 +238,7 @@ describe('ControllerSDK with a provided channel', () => {
 
         await expect(started).rejects.toBeInstanceOf(PanicControlError);
         await expect(started).rejects.toMatchObject({ code: 'NOT_HOST' });
-        expect(channel.requests).toEqual([[ServerEvents.START_GAME, undefined]]);
+        expect(channel.requests).toEqual([[ServerEvents.startGame, undefined]]);
     });
 
     it('closes the provided channel on disconnect', () => {

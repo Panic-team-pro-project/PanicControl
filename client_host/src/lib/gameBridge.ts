@@ -1,6 +1,6 @@
 import {
-    BRIDGE_SOURCE,
-    BRIDGE_VERSION,
+    bridgeSource,
+    bridgeVersion,
     BridgeErrorCodes,
     BridgeEvents,
     ClientEvents,
@@ -112,7 +112,7 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
             return;
         }
 
-        const envelope = { source: BRIDGE_SOURCE, version: BRIDGE_VERSION, ...message };
+        const envelope = { source: bridgeSource, version: bridgeVersion, ...message };
         target.postMessage(envelope, '*');
         trace('out', envelope);
     }
@@ -125,7 +125,7 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
         if (message.kind === 'request') {
             post({ kind: 'response', event: message.event, id: message.id, error });
         } else {
-            sendEvent(ClientEvents.ERROR, error);
+            sendEvent(ClientEvents.error, error);
         }
     }
 
@@ -143,7 +143,7 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
     }
 
     function dispatch(message: BridgeMessage): (() => Promise<void> | void) | null {
-        if (message.event === ServerEvents.PING_SERVER) {
+        if (message.event === ServerEvents.pingServer) {
             return async () => {
                 await sdk.measureServerLatency();
             };
@@ -155,13 +155,13 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
         }
 
         switch (message.event) {
-            case ServerEvents.BROADCAST_MESSAGE:
+            case ServerEvents.broadcastMessage:
                 if (!isNonEmptyString(payload.type)) {
                     return null;
                 }
 
                 return () => sdk.broadcast(payload.type as string, payload.data);
-            case ServerEvents.SEND_PRIVATE_MESSAGE:
+            case ServerEvents.sendPrivateMessage:
                 if (!isNonEmptyString(payload.playerId) || !isNonEmptyString(payload.type)) {
                     return null;
                 }
@@ -172,20 +172,20 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
                         payload.type as string,
                         payload.data,
                     );
-            case ServerEvents.SET_PLAYER_ROLE:
+            case ServerEvents.setPlayerRole:
                 if (!isNonEmptyString(payload.playerId) || !isStringOrNull(payload.role)) {
                     return null;
                 }
 
                 return () => sdk.setPlayerRole(payload.playerId as string, payload.role as null);
-            case ServerEvents.SET_PLAYER_STATUS:
+            case ServerEvents.setPlayerStatus:
                 if (!isNonEmptyString(payload.playerId) || !isStringOrNull(payload.status)) {
                     return null;
                 }
 
                 return () =>
                     sdk.setPlayerStatus(payload.playerId as string, payload.status as null);
-            case ServerEvents.SET_CONTROLLER_LAYOUT: {
+            case ServerEvents.setControllerLayout: {
                 const layout = parseControllerLayout(payload.layout);
                 const { playerId } = payload;
                 if (layout === null || (playerId !== undefined && !isNonEmptyString(playerId))) {
@@ -197,7 +197,7 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
                         ? sdk.setControllerLayout(layout)
                         : sdk.setControllerLayout(layout, playerId);
             }
-            case ServerEvents.PING_PLAYER: {
+            case ServerEvents.pingPlayer: {
                 const { playerId, pingId } = payload;
                 if (!isNonEmptyString(playerId) || typeof pingId !== 'number') {
                     return null;
@@ -205,7 +205,7 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
 
                 return async () => {
                     await sdk.measureLatency(playerId);
-                    sendEvent(ClientEvents.LATENCY_PONG, { playerId, pingId });
+                    sendEvent(ClientEvents.latencyPong, { playerId, pingId });
                 };
             }
             default:
@@ -214,19 +214,19 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
     }
 
     async function handleAllowed(message: BridgeMessage): Promise<void> {
-        if (message.event === BridgeEvents.READY) {
-            sendEvent(BridgeEvents.SNAPSHOT, { game: getGame(), players: getPlayers() });
+        if (message.event === BridgeEvents.ready) {
+            sendEvent(BridgeEvents.snapshot, { game: getGame(), players: getPlayers() });
             succeed(message);
             onReady?.();
             return;
         }
 
-        if (message.event === BridgeEvents.PONG) {
+        if (message.event === BridgeEvents.pong) {
             onPong?.();
             return;
         }
 
-        if (message.event === BridgeEvents.ERROR) {
+        if (message.event === BridgeEvents.error) {
             const error = parseBridgeError(message.payload);
             if (error !== null) {
                 onGameError?.(error);
@@ -268,7 +268,7 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
 
         if (!isGameAllowedEvent(message.event)) {
             fail(message, {
-                code: BridgeErrorCodes.NOT_ALLOWED,
+                code: BridgeErrorCodes.notAllowed,
                 message: `Event "${message.event}" is not allowed from a game`,
             });
             return;
@@ -279,15 +279,15 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
 
     const unsubscribes = [
         sdk.onAnyAction((playerId, type, data) => {
-            sendEvent(ClientEvents.PLAYER_ACTION, {
+            sendEvent(ClientEvents.playerAction, {
                 playerId,
                 type,
                 ...(data === undefined ? {} : { data }),
             });
         }),
-        sdk.onUpdatePlayers((players) => sendEvent(ClientEvents.UPDATE_PLAYERS, players)),
+        sdk.onUpdatePlayers((players) => sendEvent(ClientEvents.updatePlayers, players)),
         sdk.onDisconnectedUser((playerId) =>
-            sendEvent(ClientEvents.DISCONNECTED_USER, { playerId }),
+            sendEvent(ClientEvents.disconnectedUser, { playerId }),
         ),
     ];
 
@@ -301,7 +301,7 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
     }
 
     function ping(): void {
-        sendEvent(BridgeEvents.PING);
+        sendEvent(BridgeEvents.ping);
     }
 
     return { handleMessage, ping, dispose };

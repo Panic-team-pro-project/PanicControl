@@ -1,9 +1,7 @@
 import { Room } from './room.js';
 import { generateRoomCode } from '../core/utils.js';
 import type { Server } from 'socket.io';
-import eventsCodes from 'common';
-
-const { ClientEvents } = eventsCodes;
+import { ClientEvents } from 'common/events';
 
 export class RoomManager {
     private rooms: Map<string, Room>;
@@ -36,7 +34,7 @@ export class RoomManager {
 
                 this.rooms.delete(roomCode);
 
-                this.io.to(roomCode).emit(ClientEvents.ROOM_CLOSED, {
+                this.io.to(roomCode).emit(ClientEvents.roomClosed, {
                     message: 'Room has been closed due to inactivity.',
                 });
             }

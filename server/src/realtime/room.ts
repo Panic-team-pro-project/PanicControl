@@ -1,5 +1,5 @@
-import type { ControllerLayout } from 'common/controllerLayout';
-import type { Direction, GameInfo } from 'common/gameManifest';
+import type { ControllerLayout, Direction } from 'common/controllerLayout';
+import type { GameInfo } from 'common/gameManifest';
 import { MAX_PLAYERS_PER_ROOM } from '../config.js';
 import { Player } from './player.js';
 

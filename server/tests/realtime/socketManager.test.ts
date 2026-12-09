@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import eventsCodes from 'common';
+import { ClientEvents, ServerEvents } from 'common/events';
 import type { GameInfo, GameManifest } from 'common/gameManifest';
 import { ConsoleSDK, ControllerSDK, PanicControlError } from '../../../sdk/src/index.js';
 import type {
@@ -29,8 +29,6 @@ vi.mock('../../src/config.js', async (importOriginal) => ({
 const PLAYER_GRACE_TIME = 30_000;
 // Same for a disconnected console
 const CONSOLE_GRACE_TIME = 30_000;
-
-const { ClientEvents, ServerEvents } = eventsCodes;
 
 function manifest(
     id: string,
@@ -196,12 +194,12 @@ describe('backend ↔ controller', () => {
         const socket = rawIo(url);
         clients.push(socket);
         const errors: unknown[] = [];
-        socket.on(ClientEvents.ERROR, (error: unknown) => errors.push(error));
+        socket.on(ClientEvents.error, (error: unknown) => errors.push(error));
 
-        socket.emit(ServerEvents.JOIN_ROOM, roomCode, 42);
-        socket.emit(ServerEvents.JOIN_ROOM, { code: roomCode }, 'Mario');
-        socket.emit(ServerEvents.JOIN_ROOM, roomCode, 'Mario', 7);
-        socket.emit(ServerEvents.RECONNECT_TO_ROOM, 123);
+        socket.emit(ServerEvents.joinRoom, roomCode, 42);
+        socket.emit(ServerEvents.joinRoom, { code: roomCode }, 'Mario');
+        socket.emit(ServerEvents.joinRoom, roomCode, 'Mario', 7);
+        socket.emit(ServerEvents.reconnectToRoom, 123);
 
         await vi.waitFor(() => {
             expect(errors).toEqual(Array(4).fill({ message: 'Invalid payload' }));
@@ -453,9 +451,9 @@ async function joinRaw(
     const socket = rawIo(url);
     clients.push(socket);
     const joined = new Promise<{ playerId: string }>((resolve) =>
-        socket.once(ClientEvents.PLAYER_JOINED, resolve),
+        socket.once(ClientEvents.playerJoined, resolve),
     );
-    socket.emit(ServerEvents.JOIN_ROOM, roomCode, name);
+    socket.emit(ServerEvents.joinRoom, roomCode, name);
     return { socket, playerId: (await joined).playerId };
 }
 
@@ -560,10 +558,10 @@ describe('catalogue', () => {
         );
         const { socket } = await joinRaw(roomCode, 'Mario');
 
-        socket.emit(ServerEvents.NAVIGATE_CATALOGUE, { direction: 'sideways' });
-        socket.emit(ServerEvents.NAVIGATE_CATALOGUE, 'down');
-        socket.emit(ServerEvents.NAVIGATE_CATALOGUE);
-        socket.emit(ServerEvents.NAVIGATE_CATALOGUE, { direction: 'down' });
+        socket.emit(ServerEvents.navigateCatalogue, { direction: 'sideways' });
+        socket.emit(ServerEvents.navigateCatalogue, 'down');
+        socket.emit(ServerEvents.navigateCatalogue);
+        socket.emit(ServerEvents.navigateCatalogue, { direction: 'down' });
 
         await vi.waitFor(() => expect(onConsole.map(([game]) => game?.id)).toEqual(['party']));
     });
@@ -763,7 +761,7 @@ describe('actions and messages', () => {
         const actions = collect<[string, unknown]>((cb) => consoleSdk.onAction('hack', cb));
         await host.startGame();
 
-        socket.emit(ServerEvents.SEND_ACTION, { type: 'hack', playerId: host.playerId });
+        socket.emit(ServerEvents.sendAction, { type: 'hack', playerId: host.playerId });
 
         await vi.waitFor(() => expect(actions).toEqual([[playerId, undefined]]));
     });
@@ -779,12 +777,12 @@ describe('actions and messages', () => {
         consoleSdk.onAction('', (...args) => strays.push(args));
         await host.startGame();
 
-        socket.emit(ServerEvents.SEND_ACTION, { type: 'bad type!' });
-        socket.emit(ServerEvents.SEND_ACTION, { type: '' });
-        socket.emit(ServerEvents.SEND_ACTION, { type: 'x'.repeat(65) });
-        socket.emit(ServerEvents.SEND_ACTION, { type: 'ok', data: 'a'.repeat(70_000) });
-        socket.emit(ServerEvents.SEND_ACTION, 'nope');
-        socket.emit(ServerEvents.SEND_ACTION, { type: 'ok', data: 1 });
+        socket.emit(ServerEvents.sendAction, { type: 'bad type!' });
+        socket.emit(ServerEvents.sendAction, { type: '' });
+        socket.emit(ServerEvents.sendAction, { type: 'x'.repeat(65) });
+        socket.emit(ServerEvents.sendAction, { type: 'ok', data: 'a'.repeat(70_000) });
+        socket.emit(ServerEvents.sendAction, 'nope');
+        socket.emit(ServerEvents.sendAction, { type: 'ok', data: 1 });
 
         await vi.waitFor(() => expect(received).toHaveLength(1));
         expect(received[0]?.[1]).toBe(1);
@@ -823,19 +821,19 @@ describe('actions and messages', () => {
         const consoleSocket = rawIo(url);
         clients.push(consoleSocket);
         const roomCreated = new Promise<{ roomCode: string }>((resolve) =>
-            consoleSocket.once(ClientEvents.ROOM_CREATED, resolve),
+            consoleSocket.once(ClientEvents.roomCreated, resolve),
         );
-        consoleSocket.emit(ServerEvents.CREATE_ROOM);
+        consoleSocket.emit(ServerEvents.createRoom);
         const { roomCode } = await roomCreated;
         const host = newController();
         await host.joinRoom(roomCode, 'Mario');
         await selectParty(host);
         const echoes: unknown[] = [];
-        consoleSocket.on(ClientEvents.GAME_MESSAGE, (message) => echoes.push(message));
+        consoleSocket.on(ClientEvents.gameMessage, (message) => echoes.push(message));
         const received = collect<[unknown, MessageMeta]>((cb) => host.onMessage('news', cb));
         await host.startGame();
 
-        consoleSocket.emit(ServerEvents.BROADCAST_MESSAGE, { type: 'news', data: 1 });
+        consoleSocket.emit(ServerEvents.broadcastMessage, { type: 'news', data: 1 });
 
         await vi.waitFor(() => expect(received).toHaveLength(1));
         expect(echoes).toEqual([]);
@@ -923,11 +921,11 @@ describe('actions and messages', () => {
         const { socket, playerId } = await joinRaw(roomCode, 'Luigi');
         await host.startGame();
 
-        const privateMessage = await socket.emitWithAck(ServerEvents.SEND_PRIVATE_MESSAGE, {
+        const privateMessage = await socket.emitWithAck(ServerEvents.sendPrivateMessage, {
             playerId,
             type: 'x',
         });
-        const role = await socket.emitWithAck(ServerEvents.SET_PLAYER_ROLE, {
+        const role = await socket.emitWithAck(ServerEvents.setPlayerRole, {
             playerId,
             role: 'king',
         });
@@ -962,9 +960,9 @@ describe('controller layout', () => {
         const socket = rawIo(url);
         clients.push(socket);
         const created = new Promise<{ roomCode: string }>((resolve) =>
-            socket.once(ClientEvents.ROOM_CREATED, resolve),
+            socket.once(ClientEvents.roomCreated, resolve),
         );
-        socket.emit(ServerEvents.CREATE_ROOM);
+        socket.emit(ServerEvents.createRoom);
         return { socket, roomCode: (await created).roomCode };
     }
 
@@ -972,12 +970,12 @@ describe('controller layout', () => {
         const socket = rawIo(url);
         clients.push(socket);
         const layouts: unknown[] = [];
-        socket.on(ClientEvents.CONTROLLER_LAYOUT, (message) => layouts.push(message));
+        socket.on(ClientEvents.controllerLayout, (message) => layouts.push(message));
         const joined = new Promise<{ playerId: string }>((resolve) =>
-            socket.once(ClientEvents.PLAYER_JOINED, resolve),
+            socket.once(ClientEvents.playerJoined, resolve),
         );
         socket.emit(
-            ServerEvents.JOIN_ROOM,
+            ServerEvents.joinRoom,
             ...(playerId ? [roomCode, name, playerId] : [roomCode, name]),
         );
         return { socket, playerId: (await joined).playerId, layouts };
@@ -991,21 +989,18 @@ describe('controller layout', () => {
             phones.push(await phone(console_.roomCode, `Player${i + 1}`));
         }
         const started = new Promise((resolve) =>
-            phones[0]?.socket.once(ClientEvents.GAME_STARTED, resolve),
+            phones[0]?.socket.once(ClientEvents.gameStarted, resolve),
         );
-        phones[0]?.socket.emit(ServerEvents.START_GAME);
+        phones[0]?.socket.emit(ServerEvents.startGame);
         await started;
         const actions: { playerId: string; type: string; data: unknown }[] = [];
-        console_.socket.on(ClientEvents.PLAYER_ACTION, (action) => actions.push(action));
+        console_.socket.on(ClientEvents.playerAction, (action) => actions.push(action));
 
         return { consoleSocket: console_.socket, roomCode: console_.roomCode, phones, actions };
     }
 
     async function setLayout(consoleSocket: RawSocket, payload: unknown): Promise<Ack> {
-        return (await consoleSocket.emitWithAck(
-            ServerEvents.SET_CONTROLLER_LAYOUT,
-            payload,
-        )) as Ack;
+        return (await consoleSocket.emitWithAck(ServerEvents.setControllerLayout, payload)) as Ack;
     }
 
     function errorCode(ack: Ack): string {
@@ -1092,7 +1087,7 @@ describe('controller layout', () => {
         await setLayout(consoleSocket, { layout: layoutB });
         await setLayout(consoleSocket, { layout: layoutA, playerId: second.playerId });
         const gone = new Promise((resolve) =>
-            consoleSocket.once(ClientEvents.DISCONNECTED_USER, resolve),
+            consoleSocket.once(ClientEvents.disconnectedUser, resolve),
         );
         second.socket.disconnect();
         await gone;
@@ -1118,22 +1113,22 @@ describe('controller layout', () => {
         await vi.waitFor(() => expect(host.layouts).toHaveLength(1));
 
         const stopped = new Promise((resolve) =>
-            host.socket.once(ClientEvents.GAME_STOPPED, resolve),
+            host.socket.once(ClientEvents.gameStopped, resolve),
         );
-        host.socket.emit(ServerEvents.STOP_GAME);
+        host.socket.emit(ServerEvents.stopGame);
         await stopped;
         const started = new Promise((resolve) =>
-            host.socket.once(ClientEvents.GAME_STARTED, resolve),
+            host.socket.once(ClientEvents.gameStarted, resolve),
         );
-        host.socket.emit(ServerEvents.START_GAME);
+        host.socket.emit(ServerEvents.startGame);
         await started;
         const late = await phone(roomCode, 'Late');
 
         // The server forgot the layout: a standard button action is dropped, a custom one is relayed
         const actions: unknown[] = [];
-        consoleSocket.on(ClientEvents.PLAYER_ACTION, (action) => actions.push(action));
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'button', data: { id: 'fire' } });
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'marker' });
+        consoleSocket.on(ClientEvents.playerAction, (action) => actions.push(action));
+        host.socket.emit(ServerEvents.sendAction, { type: 'button', data: { id: 'fire' } });
+        host.socket.emit(ServerEvents.sendAction, { type: 'marker' });
         await vi.waitFor(() => expect(actions).toHaveLength(1));
         expect(actions).toEqual([{ playerId: host.playerId, type: 'marker' }]);
         expect(host.layouts).toHaveLength(1);
@@ -1209,19 +1204,19 @@ describe('controller layout', () => {
         const [host] = phones as [Phone];
         await setLayout(consoleSocket, { layout: layoutA });
 
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'button', data: { id: 'fire' } });
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'button', data: { id: 'ghost' } });
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'button' });
-        host.socket.emit(ServerEvents.SEND_ACTION, {
+        host.socket.emit(ServerEvents.sendAction, { type: 'button', data: { id: 'fire' } });
+        host.socket.emit(ServerEvents.sendAction, { type: 'button', data: { id: 'ghost' } });
+        host.socket.emit(ServerEvents.sendAction, { type: 'button' });
+        host.socket.emit(ServerEvents.sendAction, {
             type: 'choice',
             data: { id: 'pick', answer: 'z' },
         });
-        host.socket.emit(ServerEvents.SEND_ACTION, {
+        host.socket.emit(ServerEvents.sendAction, {
             type: 'choice',
             data: { id: 'pick', answer: 'b' },
         });
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'dpad', data: { id: 'fire' } });
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'jump', data: { height: 3 } });
+        host.socket.emit(ServerEvents.sendAction, { type: 'dpad', data: { id: 'fire' } });
+        host.socket.emit(ServerEvents.sendAction, { type: 'jump', data: { height: 3 } });
 
         await vi.waitFor(() => expect(actions).toHaveLength(3));
         expect(actions).toEqual([
@@ -1235,8 +1230,8 @@ describe('controller layout', () => {
         const { phones, actions } = await playing(1);
         const [host] = phones as [Phone];
 
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'button', data: { id: 'fire' } });
-        host.socket.emit(ServerEvents.SEND_ACTION, { type: 'jump' });
+        host.socket.emit(ServerEvents.sendAction, { type: 'button', data: { id: 'fire' } });
+        host.socket.emit(ServerEvents.sendAction, { type: 'jump' });
 
         await vi.waitFor(() => expect(actions).toHaveLength(1));
         expect(actions[0]?.type).toBe('jump');
@@ -1381,9 +1376,9 @@ describe('malformed requests and leaks', () => {
         const consoleSocket = rawIo(url);
         clients.push(consoleSocket);
         const created = new Promise<{ roomCode: string }>((resolve) =>
-            consoleSocket.once(ClientEvents.ROOM_CREATED, resolve),
+            consoleSocket.once(ClientEvents.roomCreated, resolve),
         );
-        consoleSocket.emit(ServerEvents.CREATE_ROOM);
+        consoleSocket.emit(ServerEvents.createRoom);
         const { roomCode } = await created;
         const host = await joinRaw(roomCode, 'Host');
         const other = await joinRaw(roomCode, 'Other');
@@ -1400,9 +1395,9 @@ describe('malformed requests and leaks', () => {
         async (_name, args) => {
             const { host } = await rawGame();
 
-            host.socket.emit(ServerEvents.STOP_GAME, ...args);
-            const refused = await host.socket.emitWithAck(ServerEvents.STOP_GAME, null);
-            const started = await host.socket.emitWithAck(ServerEvents.START_GAME, {});
+            host.socket.emit(ServerEvents.stopGame, ...args);
+            const refused = await host.socket.emitWithAck(ServerEvents.stopGame, null);
+            const started = await host.socket.emitWithAck(ServerEvents.startGame, {});
 
             expect(refused).toMatchObject({ ok: false, error: { code: 'NO_GAME_RUNNING' } });
             expect(started).toEqual({ ok: true });
@@ -1413,24 +1408,24 @@ describe('malformed requests and leaks', () => {
         'START_GAME sent with %s does not stop the server answering',
         async (_name, args) => {
             const { host } = await rawGame();
-            expect(await host.socket.emitWithAck(ServerEvents.START_GAME, {})).toEqual({
+            expect(await host.socket.emitWithAck(ServerEvents.startGame, {})).toEqual({
                 ok: true,
             });
 
-            host.socket.emit(ServerEvents.START_GAME, ...args);
-            const refused = await host.socket.emitWithAck(ServerEvents.START_GAME, null);
-            const stopped = await host.socket.emitWithAck(ServerEvents.STOP_GAME, {});
+            host.socket.emit(ServerEvents.startGame, ...args);
+            const refused = await host.socket.emitWithAck(ServerEvents.startGame, null);
+            const stopped = await host.socket.emitWithAck(ServerEvents.stopGame, {});
 
             expect(refused).toMatchObject({ ok: false, error: { code: 'GAME_ALREADY_RUNNING' } });
             expect(stopped).toEqual({ ok: true });
         },
     );
 
-    it.each([ServerEvents.SET_PLAYER_ROLE, ServerEvents.SEND_PRIVATE_MESSAGE])(
+    it.each([ServerEvents.setPlayerRole, ServerEvents.sendPrivateMessage])(
         '%s sent with no argument or a null payload does not stop the server answering',
         async (event) => {
             const { consoleSocket, host, other } = await rawGame();
-            await host.socket.emitWithAck(ServerEvents.START_GAME, {});
+            await host.socket.emitWithAck(ServerEvents.startGame, {});
 
             consoleSocket.emit(event);
             consoleSocket.emit(event, null);
@@ -1446,11 +1441,11 @@ describe('malformed requests and leaks', () => {
         },
     );
 
-    it.each([ServerEvents.SET_PLAYER_ROLE, ServerEvents.SEND_PRIVATE_MESSAGE])(
+    it.each([ServerEvents.setPlayerRole, ServerEvents.sendPrivateMessage])(
         '%s with an array or a string payload is refused',
         async (event) => {
             const { consoleSocket, host } = await rawGame();
-            await host.socket.emitWithAck(ServerEvents.START_GAME, {});
+            await host.socket.emitWithAck(ServerEvents.startGame, {});
 
             const array = await consoleSocket.emitWithAck(event, [host.playerId, 'x']);
             const string = await consoleSocket.emitWithAck(event, 'nope');
@@ -1468,13 +1463,13 @@ describe('malformed requests and leaks', () => {
         const host = await joinRaw(roomCode, 'Host');
         const other = await joinRaw(roomCode, 'Other');
         const leaks: string[] = [];
-        host.socket.on(ClientEvents.UPDATE_PLAYERS, () => leaks.push('update_players'));
-        host.socket.on(ClientEvents.DISCONNECTED_USER, () => leaks.push('disconnected_user'));
+        host.socket.on(ClientEvents.updatePlayers, () => leaks.push('update_players'));
+        host.socket.on(ClientEvents.disconnectedUser, () => leaks.push('disconnected_user'));
         const states = collect<[unknown]>((cb) => {
-            host.socket.on(ClientEvents.PLAYER_STATE, cb);
-            return () => host.socket.off(ClientEvents.PLAYER_STATE, cb);
+            host.socket.on(ClientEvents.playerState, cb);
+            return () => host.socket.off(ClientEvents.playerState, cb);
         });
-        await host.socket.emitWithAck(ServerEvents.START_GAME, {});
+        await host.socket.emitWithAck(ServerEvents.startGame, {});
 
         await consoleSdk.setPlayerRole(other.playerId, 'wolf');
         other.socket.disconnect();
@@ -1493,28 +1488,28 @@ describe('malformed requests and leaks', () => {
         const updates = watchPlayers(consoleSdk);
         const host = await joinRaw(roomCode, 'Host');
         const victim = await joinRaw(roomCode, 'Victim');
-        await host.socket.emitWithAck(ServerEvents.START_GAME, {});
+        await host.socket.emitWithAck(ServerEvents.startGame, {});
         const states = collect<[unknown]>((cb) => {
-            victim.socket.on(ClientEvents.PLAYER_STATE, cb);
-            return () => victim.socket.off(ClientEvents.PLAYER_STATE, cb);
+            victim.socket.on(ClientEvents.playerState, cb);
+            return () => victim.socket.off(ClientEvents.playerState, cb);
         });
         const intruder = rawIo(url);
         clients.push(intruder);
         const errors: unknown[] = [];
         const intruderEvents: string[] = [];
-        intruder.on(ClientEvents.ERROR, (error) => errors.push(error));
+        intruder.on(ClientEvents.error, (error) => errors.push(error));
         intruder.onAny((event: string) => intruderEvents.push(event));
 
-        intruder.emit(ServerEvents.JOIN_ROOM, roomCode, 'Intruder', victim.playerId);
+        intruder.emit(ServerEvents.joinRoom, roomCode, 'Intruder', victim.playerId);
         await vi.waitFor(() =>
             expect(errors).toEqual([{ message: 'This player is already connected.' }]),
         );
         await consoleSdk.setPlayerRole(victim.playerId, 'wolf');
         // The intruder is not in the room: this answer arrives after anything sent to it before
-        const answer = await intruder.emitWithAck(ServerEvents.START_GAME, {});
+        const answer = await intruder.emitWithAck(ServerEvents.startGame, {});
 
         expect(answer).toMatchObject({ ok: false, error: { code: 'NOT_IN_ROOM' } });
-        expect(intruderEvents).toEqual([ClientEvents.ERROR]);
+        expect(intruderEvents).toEqual([ClientEvents.error]);
         await vi.waitFor(() => expect(states).toEqual([[{ role: 'wolf', status: null }]]));
         expect(updates.at(-1)).toMatchObject([
             { name: 'Host', isConnected: true },
@@ -1528,15 +1523,15 @@ describe('latency', () => {
         const socket = rawIo(url);
         clients.push(socket);
         const created = new Promise<{ roomCode: string }>((resolve) =>
-            socket.once(ClientEvents.ROOM_CREATED, resolve),
+            socket.once(ClientEvents.roomCreated, resolve),
         );
-        socket.emit(ServerEvents.CREATE_ROOM);
+        socket.emit(ServerEvents.createRoom);
         return { socket, roomCode: (await created).roomCode };
     }
 
     function pongsOf(socket: RawSocket): unknown[] {
         const pongs: unknown[] = [];
-        socket.on(ClientEvents.LATENCY_PONG, (data: unknown) => pongs.push(data));
+        socket.on(ClientEvents.latencyPong, (data: unknown) => pongs.push(data));
         return pongs;
     }
 
@@ -1556,7 +1551,7 @@ describe('latency', () => {
 
         const socket = rawIo(url);
         clients.push(socket);
-        await expect(socket.emitWithAck(ServerEvents.PING_SERVER, {})).resolves.toEqual({
+        await expect(socket.emitWithAck(ServerEvents.pingServer, {})).resolves.toEqual({
             ok: true,
         });
     });
@@ -1569,7 +1564,7 @@ describe('latency', () => {
         const valid = { playerId: player.playerId, pingId: 1 };
 
         const ping = (socket: RawSocket, payload: unknown) =>
-            socket.emitWithAck(ServerEvents.PING_PLAYER, payload);
+            socket.emitWithAck(ServerEvents.pingPlayer, payload);
 
         await expect(ping(lonely, valid)).resolves.toMatchObject({
             ok: false,
@@ -1605,19 +1600,19 @@ describe('latency', () => {
         const playerA = await joinRaw(roomA.roomCode, 'Mario');
         const playerB = await joinRaw(roomB.roomCode, 'Luigi');
         const pingsB: unknown[] = [];
-        playerB.socket.on(ClientEvents.LATENCY_PING, (data: unknown) => pingsB.push(data));
+        playerB.socket.on(ClientEvents.latencyPing, (data: unknown) => pingsB.push(data));
         const pingsA: unknown[] = [];
-        playerA.socket.on(ClientEvents.LATENCY_PING, (data: unknown) => pingsA.push(data));
+        playerA.socket.on(ClientEvents.latencyPing, (data: unknown) => pingsA.push(data));
 
         await expect(
-            roomA.socket.emitWithAck(ServerEvents.PING_PLAYER, {
+            roomA.socket.emitWithAck(ServerEvents.pingPlayer, {
                 playerId: playerB.playerId,
                 pingId: 1,
             }),
         ).resolves.toMatchObject({ ok: false, error: { code: 'PLAYER_NOT_FOUND' } });
         // A following valid ping to room A's own player shows the events are processed in order
         await expect(
-            roomA.socket.emitWithAck(ServerEvents.PING_PLAYER, {
+            roomA.socket.emitWithAck(ServerEvents.pingPlayer, {
                 playerId: playerA.playerId,
                 pingId: 2,
             }),
@@ -1662,7 +1657,7 @@ describe('latency', () => {
         const pongsA = pongsOf(roomA.socket);
         const pongsB = pongsOf(roomB.socket);
 
-        playerA.socket.emit(ServerEvents.ANSWER_PING, { pingId: 5, playerId: 'forged' });
+        playerA.socket.emit(ServerEvents.answerPing, { pingId: 5, playerId: 'forged' });
         await vi.waitFor(() => expect(pongsA).toHaveLength(1));
         await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -1677,13 +1672,13 @@ describe('latency', () => {
         clients.push(lonely);
         const pongs = pongsOf(consoleSocket);
 
-        consoleSocket.emit(ServerEvents.ANSWER_PING, { pingId: 1 });
-        lonely.emit(ServerEvents.ANSWER_PING, { pingId: 2 });
+        consoleSocket.emit(ServerEvents.answerPing, { pingId: 1 });
+        lonely.emit(ServerEvents.answerPing, { pingId: 2 });
         for (const pingId of [1.5, -1, '3', null]) {
-            player.socket.emit(ServerEvents.ANSWER_PING, { pingId });
+            player.socket.emit(ServerEvents.answerPing, { pingId });
         }
-        player.socket.emit(ServerEvents.ANSWER_PING, null);
-        player.socket.emit(ServerEvents.ANSWER_PING, { pingId: 9 });
+        player.socket.emit(ServerEvents.answerPing, null);
+        player.socket.emit(ServerEvents.answerPing, { pingId: 9 });
 
         await vi.waitFor(() => expect(pongs).toHaveLength(1));
         expect(pongs).toEqual([{ playerId: player.playerId, pingId: 9 }]);
@@ -1693,7 +1688,7 @@ describe('latency', () => {
         const { socket: consoleSocket, roomCode } = await rawConsole();
         const player = await joinRaw(roomCode, 'Mario');
         let relayed = 0;
-        player.socket.on(ClientEvents.LATENCY_PING, () => relayed++);
+        player.socket.on(ClientEvents.latencyPing, () => relayed++);
         let acks = 0;
         // Frozen clock: the bucket cannot refill during the burst
         const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
@@ -1701,7 +1696,7 @@ describe('latency', () => {
         try {
             for (let pingId = 0; pingId < 25; pingId++) {
                 consoleSocket.emit(
-                    ServerEvents.PING_PLAYER,
+                    ServerEvents.pingPlayer,
                     { playerId: player.playerId, pingId },
                     () => acks++,
                 );
@@ -1740,7 +1735,7 @@ describe('stopping a game with a reason', () => {
     // The payload slot always comes before the acknowledgement, even when nothing is sent
     function emitStop(socket: RawSocket, payload?: unknown): Promise<string> {
         return new Promise((resolve) => {
-            socket.emit(ServerEvents.STOP_GAME, payload, (response: Ack) =>
+            socket.emit(ServerEvents.stopGame, payload, (response: Ack) =>
                 resolve(ackCode(response)),
             );
         });
@@ -1751,22 +1746,22 @@ describe('stopping a game with a reason', () => {
         const console_ = rawIo(url);
         clients.push(console_);
         const roomCode = await new Promise<string>((resolve) => {
-            console_.once(ClientEvents.ROOM_CREATED, (data: { roomCode: string }) =>
+            console_.once(ClientEvents.roomCreated, (data: { roomCode: string }) =>
                 resolve(data.roomCode),
             );
-            console_.emit(ServerEvents.CREATE_ROOM);
+            console_.emit(ServerEvents.createRoom);
         });
         const players: number[] = [];
-        console_.on(ClientEvents.UPDATE_PLAYERS, (list: unknown[]) => players.push(list.length));
+        console_.on(ClientEvents.updatePlayers, (list: unknown[]) => players.push(list.length));
 
         const host = (await joinRaw(roomCode, 'Player1')).socket;
         const other = (await joinRaw(roomCode, 'Player2')).socket;
         const stopped: unknown[] = [];
-        other.on(ClientEvents.GAME_STOPPED, (payload: unknown) => stopped.push(payload));
+        other.on(ClientEvents.gameStopped, (payload: unknown) => stopped.push(payload));
 
         const start = () =>
             new Promise<string>((resolve) =>
-                host.emit(ServerEvents.START_GAME, null, (response: Ack) =>
+                host.emit(ServerEvents.startGame, null, (response: Ack) =>
                     resolve(ackCode(response)),
                 ),
             );
@@ -1842,10 +1837,10 @@ describe('stopping a game with a reason', () => {
         const raw = rawIo(url);
         clients.push(raw);
         const roomCode = await new Promise<string>((resolve) => {
-            raw.once(ClientEvents.ROOM_CREATED, (data: { roomCode: string }) =>
+            raw.once(ClientEvents.roomCreated, (data: { roomCode: string }) =>
                 resolve(data.roomCode),
             );
-            raw.emit(ServerEvents.CREATE_ROOM);
+            raw.emit(ServerEvents.createRoom);
         });
         await joinRaw(roomCode, 'Player1');
 

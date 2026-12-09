@@ -1,7 +1,7 @@
 # Real-time protocol
 
 The console, the controllers and the server talk over Socket.IO. Every event name is defined once in
-[`common/eventsCodes.ts`](../../common/eventsCodes.ts): `ServerEvents` (client to server) and
+[`common/events/eventsCodes.ts`](../../common/events/eventsCodes.ts): `ServerEvents` (client to server) and
 `ClientEvents` (server to client). Games never use these names directly: they call the SDK (see the
 [SDK reference](../game-dev/sdk-reference.md)). For the architecture, see
 [Architecture](architecture.md).
@@ -132,7 +132,9 @@ Only the game's screen page runs in a sandboxed iframe, on the console (see
 the iframe talks to the console page with `postMessage`, and the platform relays to the server. The
 bridge carries messages between the console page and the game's screen page only. Controllers are
 rendered by the platform and use Socket.IO through it, never the bridge. The format is defined in
-[`common/bridge.ts`](../../common/bridge.ts).
+[`common/bridge/bridge.ts`](../../common/bridge/bridge.ts) and
+[`common/bridge/bridge.types.ts`](../../common/bridge/bridge.types.ts), its validators in
+[`common/bridge/bridgeParsers.ts`](../../common/bridge/bridgeParsers.ts).
 
 > Only the SDK side exists today. The platform-side bridge, serving the game files and the SDK
 > bundle from the server, and the heartbeat are later steps.
@@ -177,7 +179,7 @@ The `bridge:` prefix avoids collisions with socket events.
 ### Allowlist
 
 A game screen page may send only: `broadcast_message`, `send_private_message`, `set_player_role`,
-`set_player_status`, `ping_server`, `ping_player` and `bridge:ready` (`GAME_ALLOWED_EVENTS`,
+`set_player_status`, `ping_server`, `ping_player` and `bridge:ready` (`gameAllowedEvents`,
 `isGameAllowedEvent`). `send_action` and `answer_ping` are controller-only and not allowed.
 Everything else (`create_room`, `reconnect_to_room`, and all controller events) is refused with
 `NOT_ALLOWED`. The platform enforces this, because the iframe can post without the SDK. The SDK also

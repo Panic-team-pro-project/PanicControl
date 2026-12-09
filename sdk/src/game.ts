@@ -9,16 +9,17 @@ import type { MessageMap } from './Types/sharedTypes.js';
 export type { Channel } from './channel.js';
 export { PanicControlError } from './errors.js';
 export type { SdkErrorCode } from './errors.js';
-export type { ErrorCode } from 'common';
-export { ACCESSIBILITY_FEATURES, CONTROLLER_COMPONENTS, DIRECTIONS } from 'common/gameManifest';
-export type {
-    AccessibilityFeature,
-    ControllerComponent,
-    Direction,
-    GameEntry,
-    GameInfo,
-    GameManifest,
+export type { ErrorCode } from 'common/events';
+export {
+    type AccessibilityFeature,
+    accessibilityFeatures,
+    type ControllerComponent,
+    controllerComponents,
+    type GameEntry,
+    type GameInfo,
+    type GameManifest,
 } from 'common/gameManifest';
+export { type Direction, directions } from 'common/controllerLayout';
 export type { PlayerListInfo } from './Types/consoleTypes.js';
 export type { ConsoleSDKOptions };
 export type {

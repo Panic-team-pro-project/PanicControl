@@ -406,15 +406,15 @@ relative.
 
 ## Constants
 
-- `CONTROLLER_COMPONENTS`: `button`, `dpad`, `joystick`, `touch`, `text`, `choice`, `drawing`,
+- `controllerComponents`: `button`, `dpad`, `joystick`, `touch`, `text`, `choice`, `drawing`,
   `motion`.
-- `ACCESSIBILITY_FEATURES`: `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`,
+- `accessibilityFeatures`: `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`,
   `noFlashing`, `noVibration`.
-- `DIRECTIONS`: `up`, `down`, `left`, `right`.
-- `GAME_STOP_REASONS`: `stopped`, `crashed`, `timeout`. `isGameStopReason(value)` is the type guard
+- `directions`: `up`, `down`, `left`, `right`.
+- `gameStopReasons`: `stopped`, `crashed`, `timeout`. `isGameStopReason(value)` is the type guard
   for `GameStopReason`.
-- `LAYOUT_COMPONENT_TYPES`: the component types a layout accepts (`drawing` is not in it yet).
-- `LAYOUT_LIMITS`: the limits of a layout (components, labels, options...).
+- `layoutComponentTypes`: the component types a layout accepts (`drawing` is not in it yet).
+- `layoutLimits`: the limits of a layout (components, labels, options...).
 - `parseControllerLayout(value)` (the layout or `null`) and
   `checkControllerAction(layout, type, data)` (`'valid'`, `'invalid'` or `'custom'`): the validators
   the server uses, handy to test a layout or an action in your own tests.

@@ -15,7 +15,7 @@ export const GAME_SOURCE_NAME = 'Jeu';
 export function isGameError(entry: LogEntry): boolean {
     return (
         entry.sourceId === GAME_SOURCE_ID &&
-        entry.event === BridgeEvents.ERROR &&
+        entry.event === BridgeEvents.error &&
         entry.direction === 'in'
     );
 }

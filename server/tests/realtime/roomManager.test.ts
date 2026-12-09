@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io';
-import eventsCodes from 'common';
+import { ClientEvents } from 'common/events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateRoomCode } from '../../src/core/utils.js';
 import { RoomManager } from '../../src/realtime/roomManager.js';
@@ -10,7 +10,6 @@ vi.mock('../../src/core/utils.js', async (importOriginal) => {
     return { ...actual, generateRoomCode: vi.fn(actual.generateRoomCode) };
 });
 
-const { ClientEvents } = eventsCodes;
 const MINUTE = 60_000;
 
 // Only the part of Socket.IO that RoomManager uses: io.to(room).emit(...)
@@ -86,7 +85,7 @@ describe('RoomManager', () => {
         vi.advanceTimersByTime(16 * MINUTE);
 
         expect(to).toHaveBeenCalledWith('ABC123');
-        expect(emit).toHaveBeenCalledWith(ClientEvents.ROOM_CLOSED, {
+        expect(emit).toHaveBeenCalledWith(ClientEvents.roomClosed, {
             message: 'Room has been closed due to inactivity.',
         });
         expect(manager.getRoom('ABC123')).toBeUndefined();

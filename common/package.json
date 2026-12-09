@@ -2,11 +2,7 @@
   "name": "common",
   "version": "1.0.0",
   "type": "module",
-  "main": "eventsCodes.ts",
   "exports": {
-    ".": "./eventsCodes.ts",
-    "./gameManifest": "./gameManifest.ts",
-    "./bridge": "./bridge.ts",
-    "./controllerLayout": "./controllerLayout.ts"
+    "./*": "./*/index.ts"
   }
 }

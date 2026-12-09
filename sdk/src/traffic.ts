@@ -1,15 +1,13 @@
-import eventsCodes from 'common';
+import { ClientEvents, ServerEvents } from 'common/events';
 import type { TrafficDirection, TrafficEntry } from './Types/sharedTypes.js';
-
-const { ClientEvents, ServerEvents } = eventsCodes;
 
 /** Events used to measure latency: never reported by `onTraffic`. */
 export const LATENCY_EVENTS: ReadonlySet<string> = new Set<string>([
-    ServerEvents.PING_SERVER,
-    ServerEvents.PING_PLAYER,
-    ServerEvents.ANSWER_PING,
-    ClientEvents.LATENCY_PING,
-    ClientEvents.LATENCY_PONG,
+    ServerEvents.pingServer,
+    ServerEvents.pingPlayer,
+    ServerEvents.answerPing,
+    ClientEvents.latencyPing,
+    ClientEvents.latencyPong,
 ]);
 
 /** Most `onTraffic` entries reported per second and per SDK. */

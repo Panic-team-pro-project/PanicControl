@@ -1,4 +1,4 @@
-import eventsCodes from 'common';
+import { ClientEvents, ServerEvents } from 'common/events';
 import { io } from 'socket.io-client';
 import { SocketChannel } from './socketChannel.js';
 import type { SocketFactory } from './channelFactory.js';
@@ -11,60 +11,56 @@ export type { Channel } from './channel.js';
 export { ControllerSDK } from './controllerSDK.js';
 export { PanicControlError } from './errors.js';
 export type { SdkErrorCode } from './errors.js';
-export type { ErrorCode } from 'common';
-export { ACCESSIBILITY_FEATURES, CONTROLLER_COMPONENTS, DIRECTIONS } from 'common/gameManifest';
-export type {
-    AccessibilityFeature,
-    ControllerComponent,
-    Direction,
-    GameEntry,
-    GameInfo,
-    GameManifest,
+export type { ErrorCode } from 'common/events';
+export {
+    type AccessibilityFeature,
+    accessibilityFeatures,
+    type ControllerComponent,
+    controllerComponents,
+    type GameEntry,
+    type GameInfo,
+    type GameManifest,
 } from 'common/gameManifest';
+export {
+    type ButtonSpec,
+    checkControllerAction,
+    type ChoiceSpec,
+    type ControllerActionMap,
+    type ControllerComponentSpec,
+    type ControllerComponentType,
+    type ControllerLayout,
+    type Direction,
+    directions,
+    type DpadSpec,
+    isControllerComponentType,
+    type JoystickSpec,
+    layoutComponentTypes,
+    layoutLimits,
+    type MotionSpec,
+    parseControllerLayout,
+    type SensorValues,
+    type TextSpec,
+    type TouchSpec,
+} from 'common/controllerLayout';
 
 // Controller layout
-export {
-    LAYOUT_COMPONENT_TYPES,
-    LAYOUT_LIMITS,
-    parseControllerLayout,
-    checkControllerAction,
-    isControllerComponentType,
-} from 'common/controllerLayout';
-export type {
-    SensorValues,
-    ButtonSpec,
-    ChoiceSpec,
-    ControllerActionMap,
-    ControllerComponentSpec,
-    ControllerComponentType,
-    ControllerLayout,
-    DpadSpec,
-    JoystickSpec,
-    MotionSpec,
-    TextSpec,
-    TouchSpec,
-} from 'common/controllerLayout';
 
-export { GAME_STOP_REASONS, isGameStopReason } from 'common';
-export type { GameStopReason } from 'common';
+export { type GameStopReason, gameStopReasons, isGameStopReason } from 'common/gameStop';
 
 // Bridge protocol, for the platform page that hosts a game iframe
 export {
-    BRIDGE_SOURCE,
-    BRIDGE_VERSION,
-    BridgeEvents,
     BridgeErrorCodes,
-    parseBridgeMessage,
-    parseBridgeError,
+    type BridgeErrorPayload,
+    BridgeEvents,
+    type BridgeMessage,
+    type BridgePlayer,
+    type BridgeSnapshot,
+    bridgeSource,
+    bridgeVersion,
     isGameAllowedEvent,
+    parseBridgeError,
+    parseBridgeMessage,
 } from 'common/bridge';
-export type {
-    BridgeMessage,
-    BridgeSnapshot,
-    BridgePlayer,
-    BridgeErrorPayload,
-} from 'common/bridge';
-const { ClientEvents, ServerEvents } = eventsCodes;
 export { ClientEvents, ServerEvents };
 export type { PlayerListInfo } from './Types/consoleTypes.js';
 export type { ConsoleSDKOptions, ControllerSDKOptions };

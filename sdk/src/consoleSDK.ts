@@ -1,5 +1,5 @@
-import eventsCodes from 'common';
-import type { GameStopReason, StopGamePayload } from 'common';
+import { ClientEvents, ServerEvents } from 'common/events';
+import type { GameStopReason, StopGamePayload } from 'common/gameStop';
 import type { ControllerLayout } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
 import { selectChannel } from './channelFactory.js';
@@ -16,8 +16,6 @@ import type {
     MessageMap,
     TrafficEntry,
 } from './Types/sharedTypes.js';
-
-const { ClientEvents, ServerEvents } = eventsCodes;
 
 /**
  * Screen side of a game: creates the room, sees the players, receives their actions and talks
@@ -54,11 +52,11 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
         this.channel.on('disconnect', (reason: string) => {
             this.warn(`console disconnected: ${reason}`);
         });
-        this.channel.on(ClientEvents.CATALOGUE, (state: CatalogueState) => {
+        this.channel.on(ClientEvents.catalogue, (state: CatalogueState) => {
             this.currentCatalogue = resolveCatalogueUrls(state, this.serverUrl);
         });
         this.channel.on(
-            ClientEvents.CATALOGUE_SELECTION,
+            ClientEvents.catalogueSelection,
             (data: { selectedGame: GameInfo | null }) => {
                 if (this.currentCatalogue) {
                     this.currentCatalogue = {
@@ -68,14 +66,14 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
                 }
             },
         );
-        this.channel.on(ClientEvents.GAME_STARTED, (game: GameInfo) => {
+        this.channel.on(ClientEvents.gameStarted, (game: GameInfo) => {
             this.currentGame = resolveGameUrl(game, this.serverUrl);
         });
-        this.channel.on(ClientEvents.GAME_STOPPED, () => {
+        this.channel.on(ClientEvents.gameStopped, () => {
             this.currentGame = null;
         });
         this.channel.on(
-            ClientEvents.LATENCY_PONG,
+            ClientEvents.latencyPong,
             (data: { playerId?: unknown; pingId?: unknown }) => {
                 if (typeof data?.pingId !== 'number') {
                     return;
@@ -158,7 +156,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
         try {
             return await this.cancellable(
                 this.channel
-                    .request(ServerEvents.PING_PLAYER, { playerId, pingId }, timeoutMs)
+                    .request(ServerEvents.pingPlayer, { playerId, pingId }, timeoutMs)
                     .then(() => pong),
             );
         } finally {
@@ -175,7 +173,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
     async measureServerLatency(timeoutMs = 2000): Promise<number> {
         this.assertConnected();
         const startedAt = performance.now();
-        await this.cancellable(this.channel.request(ServerEvents.PING_SERVER, {}, timeoutMs));
+        await this.cancellable(this.channel.request(ServerEvents.pingServer, {}, timeoutMs));
 
         return performance.now() - startedAt;
     }
@@ -216,8 +214,8 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      */
     async createRoom(): Promise<string> {
         const data = await this.channel.waitFor<{ roomCode: string }>(
-            ClientEvents.ROOM_CREATED,
-            () => this.channel.emit(ServerEvents.CREATE_ROOM),
+            ClientEvents.roomCreated,
+            () => this.channel.emit(ServerEvents.createRoom),
             'Timed out while creating the room.',
         );
 
@@ -232,8 +230,8 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      */
     async reconnectToRoom(roomCode: string): Promise<string> {
         const data = await this.channel.waitFor<{ roomCode: string }>(
-            ClientEvents.RECONNECTED_TO_ROOM,
-            () => this.channel.emit(ServerEvents.RECONNECT_TO_ROOM, roomCode),
+            ClientEvents.reconnectedToRoom,
+            () => this.channel.emit(ServerEvents.reconnectToRoom, roomCode),
             'Timed out while reconnecting to the room.',
         );
 
@@ -247,35 +245,35 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      * Returns the unsubscribe function.
      */
     onReconnectedToRoom(callback: (roomCode: string) => void): () => void {
-        return this.channel.on(ClientEvents.RECONNECTED_TO_ROOM, (data: { roomCode: string }) =>
+        return this.channel.on(ClientEvents.reconnectedToRoom, (data: { roomCode: string }) =>
             callback(data.roomCode),
         );
     }
 
     /** Called with the full player list each time it changes. Returns the unsubscribe function. */
     onUpdatePlayers(callback: (players: PlayerListInfo[]) => void): () => void {
-        return this.channel.on(ClientEvents.UPDATE_PLAYERS, (players: PlayerListInfo[]) =>
+        return this.channel.on(ClientEvents.updatePlayers, (players: PlayerListInfo[]) =>
             callback(players),
         );
     }
 
     /** Called when a player loses the connection (they may still come back). */
     onDisconnectedUser(callback: (playerId: string) => void): () => void {
-        return this.channel.on(ClientEvents.DISCONNECTED_USER, (data: { playerId: string }) =>
+        return this.channel.on(ClientEvents.disconnectedUser, (data: { playerId: string }) =>
             callback(data.playerId),
         );
     }
 
     /** Called when the room is closed by the server. Returns the unsubscribe function. */
     onRoomClosed(callback: (message: string) => void): () => void {
-        return this.channel.on(ClientEvents.ROOM_CLOSED, (data: { message: string }) =>
+        return this.channel.on(ClientEvents.roomClosed, (data: { message: string }) =>
             callback(data.message),
         );
     }
 
     /** Called with the games list, when the room is created and when it is taken back. */
     onCatalogue(callback: (state: CatalogueState) => void): () => void {
-        return this.channel.on(ClientEvents.CATALOGUE, (state: CatalogueState) =>
+        return this.channel.on(ClientEvents.catalogue, (state: CatalogueState) =>
             callback(resolveCatalogueUrls(state, this.serverUrl)),
         );
     }
@@ -283,7 +281,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
     /** Called when the host moves the selection in the catalogue. */
     onCatalogueSelection(callback: (selectedGame: GameInfo | null) => void): () => void {
         return this.channel.on(
-            ClientEvents.CATALOGUE_SELECTION,
+            ClientEvents.catalogueSelection,
             (data: { selectedGame: GameInfo | null }) =>
                 callback(resolveOptionalGameUrl(data.selectedGame, this.serverUrl)),
         );
@@ -291,7 +289,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
 
     /** Called when the host starts the selected game. */
     onGameStarted(callback: (game: GameInfo) => void): () => void {
-        return this.channel.on(ClientEvents.GAME_STARTED, (game: GameInfo) =>
+        return this.channel.on(ClientEvents.gameStarted, (game: GameInfo) =>
             callback(resolveGameUrl(game, this.serverUrl)),
         );
     }
@@ -304,7 +302,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      * @param reason Why the game stops; `'stopped'` (default) is a normal stop.
      */
     stopGame(reason: GameStopReason = 'stopped'): Promise<void> {
-        return this.channel.request(ServerEvents.STOP_GAME, { reason } satisfies StopGamePayload);
+        return this.channel.request(ServerEvents.stopGame, { reason } satisfies StopGamePayload);
     }
 
     /**
@@ -312,7 +310,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      * (`'stopped'`, `'crashed'` or `'timeout'`).
      */
     onGameStopped(callback: (reason: GameStopReason) => void): () => void {
-        return this.channel.on(ClientEvents.GAME_STOPPED, (payload?: unknown) =>
+        return this.channel.on(ClientEvents.gameStopped, (payload?: unknown) =>
             callback(readStopReason(payload)),
         );
     }
@@ -326,7 +324,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
         callback: (playerId: string, data: A[K]) => void,
     ): () => void {
         return this.channel.on(
-            ClientEvents.PLAYER_ACTION,
+            ClientEvents.playerAction,
             (action: { playerId: string; type: string; data: A[K] }) => {
                 if (action.type === type) {
                     callback(action.playerId, action.data);
@@ -342,7 +340,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      */
     onAnyAction(callback: (playerId: string, type: string, data: unknown) => void): () => void {
         return this.channel.on(
-            ClientEvents.PLAYER_ACTION,
+            ClientEvents.playerAction,
             (action: { playerId: string; type: string; data?: unknown }) =>
                 callback(action.playerId, action.type, action.data),
         );
@@ -350,7 +348,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
 
     /** Sends a message to every controller. Only accepted while a game is running. */
     broadcast<K extends EventKey<M>>(type: K, ...data: DataArgs<M[K]>): void {
-        this.channel.emit(ServerEvents.BROADCAST_MESSAGE, messagePayload(type, data));
+        this.channel.emit(ServerEvents.broadcastMessage, messagePayload(type, data));
     }
 
     /**
@@ -363,7 +361,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
         type: K,
         ...data: DataArgs<M[K]>
     ): Promise<void> {
-        return this.channel.request(ServerEvents.SEND_PRIVATE_MESSAGE, {
+        return this.channel.request(ServerEvents.sendPrivateMessage, {
             playerId,
             ...messagePayload(type, data),
         });
@@ -375,7 +373,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      * Rejects with a `PanicControlError`. Roles are cleared when a game starts or stops.
      */
     setPlayerRole(playerId: string, role: string | null): Promise<void> {
-        return this.channel.request(ServerEvents.SET_PLAYER_ROLE, { playerId, role });
+        return this.channel.request(ServerEvents.setPlayerRole, { playerId, role });
     }
 
     /**
@@ -383,7 +381,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      * Rejects with a `PanicControlError`. Statuses are cleared when a game starts or stops.
      */
     setPlayerStatus(playerId: string, status: string | null): Promise<void> {
-        return this.channel.request(ServerEvents.SET_PLAYER_STATUS, { playerId, status });
+        return this.channel.request(ServerEvents.setPlayerStatus, { playerId, status });
     }
 
     /**
@@ -396,7 +394,7 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      */
     setControllerLayout(layout: ControllerLayout, playerId?: string): Promise<void> {
         return this.channel.request(
-            ServerEvents.SET_CONTROLLER_LAYOUT,
+            ServerEvents.setControllerLayout,
             playerId === undefined ? { layout } : { layout, playerId },
         );
     }
