@@ -1,29 +1,30 @@
-import express from 'express';
-import { createServer } from 'http';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import { setupRoutes } from './api/routes.js';
-import { GAMES_DIR, MAX_MESSAGE_BYTES } from './config.js';
-import { loadCatalogue } from './games/catalogue.js';
+import { createApp } from './api/routes.js';
+import { corsOrigin, gamesDir, maxMessageBytes, port, sdkBundlePath } from './config.js';
+import { loadCatalogue } from './games/catalogueLoader.js';
 import { SocketManager } from './realtime/socketManager.js';
 
-const PORT = process.env.PORT || 3000;
+const packetOverheadBytes = 4096;
 
-const app = express();
-setupRoutes(app);
-
-const server = createServer(app);
-const io = new Server(server, {
-    cors: {
-        origin: '*',
-    },
-    maxHttpBufferSize: MAX_MESSAGE_BYTES + 4096,
-});
-
-const catalogue = await loadCatalogue(GAMES_DIR);
+const catalogue = await loadCatalogue(gamesDir);
 console.log(`🎲 ${catalogue.list().length} jeu(x) dans le catalogue`);
+
+if (!existsSync(sdkBundlePath)) {
+    console.warn(
+        `⚠️ Bundle SDK introuvable (${sdkBundlePath}) : /sdk/panic-control-sdk.js répondra 404. Lancez "cd sdk && npm run build".`,
+    );
+}
+
+const server = createServer(createApp({ catalogue, sdkBundlePath }));
+const io = new Server(server, {
+    cors: { origin: corsOrigin },
+    maxHttpBufferSize: maxMessageBytes + packetOverheadBytes,
+});
 
 new SocketManager(io, catalogue);
 
-server.listen(PORT, () => {
-    console.log(`Serveur en cours d'exécution sur le port ${PORT}`);
+server.listen(port, () => {
+    console.log(`Serveur en cours d'exécution sur le port ${port}`);
 });

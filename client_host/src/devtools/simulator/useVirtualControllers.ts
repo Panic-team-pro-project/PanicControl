@@ -1,55 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ControllerSDK } from 'sdk';
-import { SDK_DEBUG, SERVER_URL } from '../../config';
-import type { RecordTraffic } from '../log/useMessageLog';
-import { controllerSourceId, newController } from './virtualControllers';
-import type { VirtualController } from './virtualControllers';
-
-export interface VirtualControllers {
-    controllers: VirtualController[];
-    add: (name: string, roomCode: string) => Promise<void>;
-    dropConnection: (id: number) => void;
-    reconnect: (id: number) => Promise<void>;
-    remove: (id: number) => void;
-    removeAll: () => void;
-}
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { errorMessage } from '../../shared/logic/errorMessage';
+import type { RecordTraffic } from '../log/log.types';
+import { newController } from './virtualControllers';
+import { useControllerConnections } from './useControllerConnections';
+import type { VirtualController, VirtualControllers } from './simulator.types';
 
 export function useVirtualControllers(record: RecordTraffic): VirtualControllers {
     const [controllers, setControllers] = useState<VirtualController[]>([]);
-    const sdks = useRef(new Map<number, ControllerSDK>());
     const nextId = useRef(1);
-
     const update = useCallback((id: number, patch: Partial<VirtualController>) => {
         setControllers((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)));
     }, []);
 
-    const close = useCallback(
-        (id: number) => {
-            sdks.current.get(id)?.disconnect();
-            sdks.current.delete(id);
-            update(id, { sdk: null });
-        },
-        [update],
-    );
-
-    const connect = useCallback(
-        (id: number, name: string): ControllerSDK => {
-            close(id);
-
-            const sdk = new ControllerSDK({ serverUrl: SERVER_URL, debug: SDK_DEBUG });
-            sdks.current.set(id, sdk);
-
-            sdk.onTraffic((entry) => record(controllerSourceId(id), name, entry));
-            sdk.onConnect(() => update(id, { connected: true }));
-            sdk.onDisconnect(() => update(id, { connected: false }));
-            sdk.onPromoteToHost(() => update(id, { isHost: true }));
-            sdk.onConsoleDisconnected(() => update(id, { consoleOnline: false }));
-            sdk.onConsoleReconnected(() => update(id, { consoleOnline: true }));
-
-            return sdk;
-        },
-        [close, record, update],
-    );
+    const { connect, close, closeAll } = useControllerConnections(record, update);
 
     const add = useCallback(
         async (name: string, roomCode: string) => {
@@ -107,18 +70,9 @@ export function useVirtualControllers(record: RecordTraffic): VirtualControllers
     );
 
     const removeAll = useCallback(() => {
-        for (const sdk of sdks.current.values()) sdk.disconnect();
-        sdks.current.clear();
+        closeAll();
         setControllers([]);
-    }, []);
-
-    useEffect(() => {
-        const open = sdks.current;
-        return () => {
-            for (const sdk of open.values()) sdk.disconnect();
-            open.clear();
-        };
-    }, []);
+    }, [closeAll]);
 
     return useMemo(
         () => ({ controllers, add, dropConnection, reconnect, remove, removeAll }),
@@ -127,5 +81,5 @@ export function useVirtualControllers(record: RecordTraffic): VirtualControllers
 }
 
 function errorText(err: unknown): string {
-    return (err instanceof Error && err.message) || 'Impossible de rejoindre le salon.';
+    return errorMessage(err, 'Impossible de rejoindre le salon.');
 }

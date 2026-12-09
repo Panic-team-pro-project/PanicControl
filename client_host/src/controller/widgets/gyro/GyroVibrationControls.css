@@ -1,0 +1,242 @@
+.mobile-sensors-controller {
+    --sensor-green: #a3ff4f;
+    --sensor-green-dark: #63c92c;
+    --sensor-bg: #070a08;
+    --sensor-panel: #101612;
+    --sensor-muted: #89948a;
+    --sensor-border: rgba(163, 255, 79, 0.18);
+
+    width: 100%;
+    min-height: 100%;
+    padding: 30px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 25px;
+
+    background:
+        radial-gradient(ellipse at 50% 20%, rgba(99, 201, 44, 0.09), transparent 60%),
+        var(--sensor-bg);
+
+    color: #f1f5ef;
+    font-family: 'Inter', sans-serif;
+}
+
+.sensor-header {
+    width: 100%;
+    max-width: 600px;
+    text-align: center;
+}
+
+.sensor-tag {
+    display: inline-block;
+    padding: 8px 13px;
+    border: 1px solid var(--sensor-border);
+    border-radius: 30px;
+    color: var(--sensor-green);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+}
+
+.sensor-header h2 {
+    margin: 22px 0 12px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(32px, 7vw, 48px);
+    letter-spacing: -2px;
+}
+
+.sensor-header h2 span {
+    color: var(--sensor-green);
+}
+
+.sensor-header p {
+    color: var(--sensor-muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.sensor-grid {
+    width: 100%;
+    max-width: 600px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+
+.sensor-card {
+    position: relative;
+    padding: 20px;
+    border: 1px solid var(--sensor-border);
+    border-radius: 12px;
+    background: linear-gradient(145deg, #151e18, #101612);
+}
+
+.sensor-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--sensor-border);
+    border-radius: 9px;
+    background: rgba(163, 255, 79, 0.08);
+    color: var(--sensor-green);
+    font-size: 25px;
+}
+
+.sensor-card h3 {
+    margin: 17px 0 8px;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+}
+
+.sensor-card p {
+    margin: 0 0 15px;
+    color: var(--sensor-muted);
+    font-size: 12px;
+}
+
+.sensor-status {
+    color: var(--sensor-muted);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1.3px;
+}
+
+.sensor-status.active {
+    color: var(--sensor-green);
+}
+
+.sensor-enable-button,
+.sensor-disable-button,
+.sensor-vibration-button {
+    width: 100%;
+    max-width: 600px;
+    min-height: 58px;
+    padding: 15px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.sensor-enable-button {
+    border: 1px solid var(--sensor-green);
+    background: var(--sensor-green);
+    color: #080b08;
+}
+
+.sensor-enable-button:hover:not(:disabled) {
+    background: #c1ff8b;
+    box-shadow: 0 0 25px rgba(163, 255, 79, 0.25);
+}
+
+.sensor-disable-button {
+    border: 1px solid var(--sensor-border);
+    background: var(--sensor-panel);
+    color: var(--sensor-green);
+}
+
+.sensor-vibration-button {
+    border: 1px solid var(--sensor-border);
+    background: transparent;
+    color: var(--sensor-green);
+}
+
+.sensor-enable-button:disabled,
+.sensor-disable-button:disabled,
+.sensor-vibration-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.sensor-success {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--sensor-green);
+    font-size: 11px;
+    text-align: center;
+}
+
+.sensor-success span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sensor-green);
+    box-shadow: 0 0 10px var(--sensor-green);
+}
+
+.sensor-error {
+    color: #ff8585;
+    font-size: 12px;
+    text-align: center;
+}
+
+.sensor-footer {
+    margin-top: auto;
+    padding-top: 20px;
+    color: var(--sensor-muted);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-align: center;
+}
+
+@media (min-width: 600px) {
+    .sensor-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .sensor-card:last-child {
+        grid-column: span 2;
+    }
+}
+
+@media (max-width: 380px) {
+    .mobile-sensors-controller {
+        padding: 20px 14px;
+    }
+
+    .sensor-card {
+        padding: 16px;
+    }
+}
+
+.sensor-touch-toggle {
+    width: 100%;
+    max-width: 600px;
+    min-height: 58px;
+    border: 1px solid var(--sensor-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--sensor-green);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+}
+
+.sensor-touch-toggle[aria-pressed='true'] {
+    background: var(--sensor-panel);
+}
+
+.sensor-touch-pad {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 600px;
+    min-height: 160px;
+    border: 1px dashed var(--sensor-green);
+    border-radius: 8px;
+    color: var(--sensor-green);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    touch-action: none;
+    user-select: none;
+}

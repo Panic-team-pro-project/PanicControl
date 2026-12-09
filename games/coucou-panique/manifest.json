@@ -1,0 +1,12 @@
+{
+  "id": "coucou-panique",
+  "name": "Coucou Panique",
+  "version": "0.1.0",
+  "description": "Chaque joueur appuie pour dire coucou : l'écran salue qui a appuyé. Le jeu d'exemple de PanicControl.",
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "durationMinutes": 5,
+  "controllerComponents": ["button"],
+  "accessibilityFeatures": ["noFlashing", "noVibration"],
+  "entry": { "screen": "screen.html" }
+}

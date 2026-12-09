@@ -1,11 +1,15 @@
+import type { JSX } from 'react';
 import { useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 import { useDevTools } from '../devToolsContext';
 import { nextBotName, normalizeRoomCode } from './virtualControllers';
 import VirtualPhone from './VirtualPhone';
 
-// `windowButton` opens or closes the separate window showing the controllers
-export default function ControllerSimulator({ windowButton }: { windowButton?: ReactNode }) {
+export default function ControllerSimulator({
+    windowButton,
+}: {
+    windowButton?: ReactNode;
+}): JSX.Element {
     const { consoleRoom, simulator } = useDevTools();
     const { controllers, add, removeAll } = simulator;
     const [roomInput, setRoomInput] = useState(consoleRoom ?? '');

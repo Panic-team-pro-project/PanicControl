@@ -1,9 +1,8 @@
-export const LATENCY_PINGS_PER_SECOND = 20;
+export interface RateLimiter {
+    consumeToken(): boolean;
+}
 
-export function createRateLimiter(
-    maxPerSecond: number,
-    now: () => number = Date.now,
-): { consumeToken(): boolean } {
+export function createRateLimiter(maxPerSecond: number, now: () => number = Date.now): RateLimiter {
     let tokens = maxPerSecond;
     let last = now();
 
@@ -18,6 +17,7 @@ export function createRateLimiter(
             }
 
             tokens -= 1;
+
             return true;
         },
     };

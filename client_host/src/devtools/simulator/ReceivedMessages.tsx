@@ -1,9 +1,10 @@
+import type { JSX } from 'react';
 import { useMessageLogView } from '../devToolsContext';
 import { formatPayload, receivedMessages } from '../log/logEntries';
 import { controllerSourceId } from './virtualControllers';
 
 // The last game messages this controller received, taken from the log
-export default function ReceivedMessages({ id }: { id: number }) {
+export default function ReceivedMessages({ id }: { id: number }): JSX.Element | null {
     const { entries } = useMessageLogView();
     const messages = receivedMessages(entries, controllerSourceId(id));
     if (messages.length === 0) return null;

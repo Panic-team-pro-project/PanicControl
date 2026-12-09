@@ -1,4 +1,4 @@
-export const DEV_MODE_KEY = 'panic_control_dev_mode';
+export const devModeKey = 'panic_control_dev_mode';
 
 type ReadableStorage = Pick<Storage, 'getItem'>;
 type WritableStorage = Pick<Storage, 'setItem' | 'removeItem'>;
@@ -7,7 +7,7 @@ export function readDevMode(search: string, storage: ReadableStorage | null): bo
     if (new URLSearchParams(search).has('debug')) return true;
 
     try {
-        return storage?.getItem(DEV_MODE_KEY) === 'on';
+        return storage?.getItem(devModeKey) === 'on';
     } catch {
         return false;
     }
@@ -16,9 +16,9 @@ export function readDevMode(search: string, storage: ReadableStorage | null): bo
 export function storeDevMode(storage: WritableStorage | null, on: boolean): void {
     try {
         if (on) {
-            storage?.setItem(DEV_MODE_KEY, 'on');
+            storage?.setItem(devModeKey, 'on');
         } else {
-            storage?.removeItem(DEV_MODE_KEY);
+            storage?.removeItem(devModeKey);
         }
     } catch {
         // Developer mode works in this page, but is not remembered after a reload

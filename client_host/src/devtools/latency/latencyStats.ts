@@ -1,27 +1,12 @@
-export const WINDOW = 10;
-export const OBJECTIVE_MS = 100;
-export const SERVER_KEY = '__server__';
+import type { LatencyStats, LatencyStatus, LatencySummary } from './latency.types';
+export const latencyWindow = 10;
+export const objectiveMs = 100;
+export const serverKey = '__server__';
 
-export interface LatencyStats {
-    attempts: readonly (number | null)[];
-}
-
-export type LatencyStatus = 'ok' | 'slow' | 'unknown';
-
-export interface LatencySummary {
-    last: number | null;
-    lastLost: boolean;
-    average: number | null;
-    max: number | null;
-    estimate: number | null;
-    losses: number;
-    status: LatencyStatus;
-}
-
-export const EMPTY_STATS: LatencyStats = { attempts: [] };
+export const emptyStats: LatencyStats = { attempts: [] };
 
 function push(stats: LatencyStats, attempt: number | null): LatencyStats {
-    return { attempts: [...stats.attempts, attempt].slice(-WINDOW) };
+    return { attempts: [...stats.attempts, attempt].slice(-latencyWindow) };
 }
 
 export function addSample(stats: LatencyStats, rttMs: number): LatencyStats {
@@ -51,7 +36,7 @@ export function summarize(stats: LatencyStats): LatencySummary {
     const average =
         samples.length > 0 ? samples.reduce((sum, value) => sum + value, 0) / samples.length : null;
     const estimate = average === null ? null : average / 2;
-    const slow = last === null || estimate === null || estimate >= OBJECTIVE_MS;
+    const slow = last === null || estimate === null || estimate >= objectiveMs;
     return {
         last,
         lastLost: last === null,
@@ -93,7 +78,7 @@ export function prune(
     const kept: Record<string, LatencyStats> = {};
 
     for (const [key, stats] of Object.entries(map)) {
-        if (key === SERVER_KEY || playerIds.includes(key)) {
+        if (key === serverKey || playerIds.includes(key)) {
             kept[key] = stats;
         }
     }

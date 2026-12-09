@@ -7,5 +7,5 @@
   "durationMinutes": 5,
   "controllerComponents": ["button"],
   "accessibilityFeatures": [],
-  "entry": { "screen": "screen.html", "controller": "controller.html" }
+  "entry": { "screen": "screen.html" }
 }

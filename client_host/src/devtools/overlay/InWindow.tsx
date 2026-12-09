@@ -1,6 +1,7 @@
+import type { JSX } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { PopOutWindow } from './usePopOutWindow';
+import type { PopOutWindow } from './overlay.types';
 
 export default function InWindow({
     popOutWindow,
@@ -10,7 +11,7 @@ export default function InWindow({
     popOutWindow: PopOutWindow;
     title: string;
     children: (backButton: ReactNode) => ReactNode;
-}) {
+}): JSX.Element | null {
     const { popOut, close } = popOutWindow;
     if (!popOut) return null;
 

@@ -4,6 +4,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import prettier from 'eslint-config-prettier';
+import { codeRulesConfigs } from './eslint.codeRules.js';
 
 export default tseslint.config(
     { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**'] },
@@ -52,6 +53,9 @@ export default tseslint.config(
             ],
         },
     },
+
+    // Code rules (docs/GOOD_PRACTICE.md, section 2), errors in every package
+    ...codeRulesConfigs,
 
     // Must stay last: disables rules that conflict with Prettier
     prettier,

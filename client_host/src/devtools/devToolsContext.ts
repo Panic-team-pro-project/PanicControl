@@ -1,35 +1,6 @@
 import { createContext, useContext, useEffect } from 'react';
-import type { ConsoleSDK } from 'sdk';
-import type { LatencyState } from './latency/useLatencyMonitor';
-import type { MessageLog } from './log/useMessageLog';
-import type { VirtualControllers } from './simulator/useVirtualControllers';
-
-export type ConsoleDevSource = Pick<
-    ConsoleSDK,
-    'onTraffic' | 'onUpdatePlayers' | 'measureLatency' | 'measureServerLatency'
->;
-
-export interface LatencyView {
-    players: { playerId: string; name: string }[];
-    stats: LatencyState;
-}
-
-export interface DevTools {
-    /** Developer mode is on */
-    enabled: boolean;
-    setEnabled: (on: boolean) => void;
-    open: boolean;
-    setOpen: (open: boolean) => void;
-    consoleRoom: string | null;
-    setConsoleRoom: (roomCode: string | null) => void;
-    simulator: VirtualControllers;
-    latency: LatencyView;
-    /**
-     * Logs the messages of the console page's SDK while developer mode is on.
-     * Returns the function to call when the page drops this SDK.
-     */
-    registerConsole: (sdk: ConsoleDevSource) => () => void;
-}
+import type { DevTools } from './devTools.types';
+import type { MessageLog } from './log/log.types';
 
 export const DevToolsContext = createContext<DevTools | null>(null);
 
