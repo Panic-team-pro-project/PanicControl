@@ -1,5 +1,7 @@
 import eventsCodes from 'common';
 import {
+    BRIDGE_ERROR_MESSAGE_MAX,
+    BRIDGE_ERROR_STACK_MAX,
     BRIDGE_SOURCE,
     BRIDGE_VERSION,
     BridgeEvents,
@@ -8,7 +10,7 @@ import {
     parseBridgeMessage,
     parseBridgeSnapshot,
 } from 'common/bridge';
-import type { BridgeKind, BridgeSnapshot } from 'common/bridge';
+import type { BridgeErrorPayload, BridgeKind, BridgeSnapshot } from 'common/bridge';
 import type { Channel } from './channel.js';
 import { PanicControlError } from './errors.js';
 import { TrafficRecorder, LATENCY_EVENTS } from './traffic.js';
@@ -17,6 +19,8 @@ import type { TrafficListener } from './traffic.js';
 const { ClientEvents } = eventsCodes;
 
 const REQUEST_TIMEOUT_MS = 5000;
+const ERROR_REPORT_LIMIT = 10;
+const ERROR_REPORT_WINDOW_MS = 10_000;
 
 type Handler = (...args: never[]) => void;
 
@@ -31,7 +35,17 @@ type Pending = {
 export interface BridgeWindow {
     parent: { postMessage(message: unknown, targetOrigin: string): void };
     addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
+    addEventListener(type: 'error', listener: (event: ErrorEvent) => void): void;
+    addEventListener(
+        type: 'unhandledrejection',
+        listener: (event: PromiseRejectionEvent) => void,
+    ): void;
     removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
+    removeEventListener(type: 'error', listener: (event: ErrorEvent) => void): void;
+    removeEventListener(
+        type: 'unhandledrejection',
+        listener: (event: PromiseRejectionEvent) => void,
+    ): void;
 }
 
 /** Options of `PostMessageChannel`. */
@@ -57,6 +71,10 @@ export interface PostMessageChannelOptions {
  * The first `bridge:snapshot` connects the channel (`'connect'` fires once). A later snapshot is a
  * full resync: `bridge:snapshot`, `game_started` and `update_players` are dispatched again, without
  * a second `'connect'`. The id is always `undefined`.
+ *
+ * It also answers the platform's `bridge:ping` with `bridge:pong` (liveness check), and reports the
+ * uncaught errors and unhandled promise rejections of the game with `bridge:error`, at most 10 per
+ * 10 seconds. The errors are not swallowed: they still show in the game's devtools.
  */
 export class PostMessageChannel implements Channel {
     private readonly win: BridgeWindow;
@@ -69,6 +87,21 @@ export class PostMessageChannel implements Channel {
     private closed = false;
     private nextRequestId = 0;
     private readonly readyTimer: ReturnType<typeof setTimeout>;
+    private errorReports: number[] = [];
+
+    private readonly onError = (event: ErrorEvent): void => {
+        const stack: unknown = (event.error as { stack?: unknown } | null | undefined)?.stack;
+        this.reportError(event.message, typeof stack === 'string' ? stack : undefined);
+    };
+
+    private readonly onUnhandledRejection = (event: PromiseRejectionEvent): void => {
+        const reason: unknown = event.reason;
+        if (reason instanceof Error) {
+            this.reportError(reason.message, reason.stack);
+        } else {
+            this.reportError(String(reason), undefined);
+        }
+    };
 
     private readonly onMessage = (event: MessageEvent): void => {
         if (event.source !== this.win.parent) {
@@ -97,6 +130,8 @@ export class PostMessageChannel implements Channel {
         this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
 
         this.win.addEventListener('message', this.onMessage);
+        this.win.addEventListener('error', this.onError);
+        this.win.addEventListener('unhandledrejection', this.onUnhandledRejection);
         this.readyTimer = setTimeout(() => this.emit(BridgeEvents.READY), 0);
     }
 
@@ -212,6 +247,8 @@ export class PostMessageChannel implements Channel {
         }
         this.closed = true;
         this.win.removeEventListener('message', this.onMessage);
+        this.win.removeEventListener('error', this.onError);
+        this.win.removeEventListener('unhandledrejection', this.onUnhandledRejection);
         clearTimeout(this.readyTimer);
 
         for (const pending of this.pending.values()) {
@@ -252,7 +289,41 @@ export class PostMessageChannel implements Channel {
         );
     }
 
+    private reportError(rawMessage: unknown, rawStack: string | undefined): void {
+        try {
+            if (this.closed) {
+                return;
+            }
+
+            const now = Date.now();
+            this.errorReports = this.errorReports.filter(
+                (time) => now - time < ERROR_REPORT_WINDOW_MS,
+            );
+            if (this.errorReports.length >= ERROR_REPORT_LIMIT) {
+                return;
+            }
+            this.errorReports.push(now);
+
+            const text = typeof rawMessage === 'string' ? rawMessage : '';
+            const report: BridgeErrorPayload = {
+                message: (text === '' ? 'Unknown error' : text).slice(0, BRIDGE_ERROR_MESSAGE_MAX),
+            };
+            if (rawStack !== undefined && rawStack !== '') {
+                report.stack = rawStack.slice(0, BRIDGE_ERROR_STACK_MAX);
+            }
+
+            this.post('emit', BridgeEvents.ERROR, true, report);
+        } catch {
+            // Reporting must never throw inside an error handler
+        }
+    }
+
     private handleEvent(event: string, payload: unknown): void {
+        if (event === BridgeEvents.PING) {
+            this.post('emit', BridgeEvents.PONG, false);
+            return;
+        }
+
         if (event !== BridgeEvents.SNAPSHOT) {
             this.traffic.record('in', event, payload === undefined ? [] : [payload]);
             this.dispatch(event, payload);

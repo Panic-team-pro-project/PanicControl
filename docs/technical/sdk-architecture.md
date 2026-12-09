@@ -182,13 +182,25 @@ sequenceDiagram
     S-->>C: player action
     C->>S: broadcast, sendToPlayer, setPlayerRole, setPlayerStatus
     S-->>P: game message, player state
-    H->>S: stopGame
-    S-->>C: game stopped (back to lobby)
+    alt the host stops the game
+        H->>S: stopGame
+    else the watchdog sees a failure
+        C->>S: stopGame (reason crashed or timeout)
+    end
+    S-->>C: game stopped { reason } (back to lobby)
+    S-->>P: game stopped { reason }
 ```
 
-The server serves the game page declared by a manifest (`entry.screen`) at `/games/<id>/...`, but the
-web app does not display it yet: the console and the controllers show a waiting panel while a game is
-"running".
+The server serves the game page declared by a manifest (`entry.screen`) at `/games/<id>/...`. The
+console displays it in a sandboxed iframe, and the controllers are rendered by the platform. When the
+game fails (see [Game watchdog](#game-watchdog)), the console removes the iframe, goes back to the
+catalogue and stops the game with a reason.
+
+`STOP_GAME` carries an optional `reason`: `stopped` (default), `crashed` or `timeout`. The room
+console may send any reason; the host (phone) may only send `stopped`. The server broadcasts
+`GAME_STOPPED { reason }`, keeps the room and the players, and puts the room back in the lobby. The
+game itself cannot stop the game: `STOP_GAME` is not in the bridge allowlist (`NOT_ALLOWED`). Both
+SDKs give the reason to `onGameStopped`.
 
 The catalogue, the catalogue selection and `game_started` carry a `GameInfo` (the manifest plus a
 `screenUrl`). The server sends `screenUrl` relative to itself (`/games/<id>/<entry.screen>`).
@@ -196,11 +208,11 @@ The catalogue, the catalogue selection and `game_started` carry a `GameInfo` (th
 `onCatalogue`, `onCatalogueSelection` and `onGameStarted`. Without `serverUrl` (custom `channel`
 option, or inside the game iframe) it stays relative.
 
-## Isolation plan
+## Isolation
 
 The game's screen page runs in `<iframe sandbox="allow-scripts">` on the console and talks to the
 console page through `postMessage`. The controller is not in an iframe: the platform renders it.
-What exists now:
+What exists:
 
 - The `Channel` interface and `PostMessageChannel`, used by `ConsoleSDK` automatically inside an iframe.
 - The bridge format and validator in `common/bridge.ts`, with the allowlist of events a game may use.
@@ -209,18 +221,47 @@ What exists now:
   `npx http-server sdk --cors`, then open `/examples/host.html`. A sandboxed iframe has an opaque
   origin, so the server of the bundle and of the game files must send `Access-Control-Allow-Origin`.
 
-What is left: the platform side of the bridge in the web app (load the iframe, answer
-`bridge:ready`, relay and enforce the allowlist), the platform controller components, and a heartbeat
-(watchdog) that returns the room to the lobby if a game freezes, without losing the room. The server
-already serves `/games/<id>/...` and `/sdk/panic-control-sdk.js`. The decision, the alternatives and the launch flow
-are in [ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md) and
+- The platform side of the bridge in the web app (`client_host/src/lib/gameBridge.ts`,
+  `components/GameFrame.tsx`): it loads the iframe, answers `bridge:ready`, relays events and enforces
+  the allowlist.
+
+The server serves `/games/<id>/...` and `/sdk/panic-control-sdk.js`. The decision, the alternatives
+and the launch flow are in [ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md) and
 [ADR 0001](../adr/0001-game-packages-and-launch.md). For game authors, see the
 [game developer guide](../game-dev/README.md).
 
+## Game watchdog
+
+The console watches the game iframe with a pure watchdog (`client_host/src/lib/gameWatchdog.ts`),
+plugged into `GameFrame.tsx`. Three checks, all stopping the game with a reason:
+
+- **Load timeout**: the game must send `bridge:ready` within 15 s after the iframe `load` event,
+  otherwise the game is stopped with reason `timeout`. The SDK sends `bridge:ready` by itself when the
+  game creates `new ConsoleSDK()`.
+- **Heartbeat**: once ready, the platform sends `bridge:ping` every 5 s and the `PostMessageChannel`
+  answers `bridge:pong` by itself (game code does nothing). If 3 pings are still unanswered at the
+  next tick, the game is stopped with reason `crashed`: a frozen game is detected in about 15 to 20 s.
+  The heartbeat pauses while the console tab is hidden (`visibilitychange`, browsers throttle timers)
+  and restarts with a fresh count.
+- **Errors**: `PostMessageChannel` reports the game page's `error` and `unhandledrejection` events as
+  `bridge:error { message, stack? }` (message at most 500 characters, stack at most 4000, at most 10
+  reports per 10 s). The platform logs them in the browser console (`[PanicControl] Erreur du jeu`).
+  An error alone does not stop the game. An error thrown before the SDK is loaded cannot be
+  reported: it shows up as a `timeout`.
+
+On failure the console removes the iframe, goes back to the catalogue and calls
+`ConsoleSDK.stopGame(reason)`. The console and the controllers show and announce a message per reason
+(a visible notice for `crashed` and `timeout`, and a screen-reader live region). Test games are in
+`server/tests/fixtures/watchdog-games/` (see
+[testing without phones](../game-dev/testing-without-phones.md#testing-the-watchdog)).
+
+Limit: a sandboxed iframe without `allow-same-origin` has an opaque origin, but browsers do not
+guarantee it runs in a separate process. If it shares the console's process, an infinite loop also
+freezes the console, no timer runs and the watchdog cannot fire until the loop ends. See
+[Process isolation limit](../adr/0002-game-iframes-and-postmessage-bridge.md#process-isolation-limit).
+
 ## Not yet available
 
-- The platform side of the postMessage bridge, and game screen pages displayed in iframes.
-- The watchdog (heartbeat).
 - The controller description (platform-rendered controller components enabled by the game, step 5),
   vibration and other sensor helpers.
 - Automatic state reset on disconnect.

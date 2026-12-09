@@ -2,7 +2,12 @@ import type { Server, Socket } from 'socket.io';
 import { RoomManager } from './roomManager.js';
 import { generatePlayerId } from '../core/utils.js';
 import { Player } from './player.js';
-import eventsCodes, { type ErrorCode } from 'common';
+import eventsCodes, {
+    isGameStopReason,
+    type ErrorCode,
+    type GameStopReason,
+    type GameStoppedPayload,
+} from 'common';
 import { checkControllerAction, parseControllerLayout } from 'common/controllerLayout';
 import { validatePlayerName } from '../core/pseudoFilter.js';
 import type { Room } from './room.js';
@@ -263,26 +268,49 @@ export class SocketManager {
     }
 
     private handleStopGame(socket: Socket): void {
-        socket.on(ServerEvents.STOP_GAME, (_payload: unknown, ack?: unknown) => {
+        socket.on(ServerEvents.STOP_GAME, (payload: unknown, ack?: unknown) => {
             const sender = this.identify(socket);
             if (!sender) {
                 return this.reply(ack, ErrorCodes.NOT_IN_ROOM, 'You are not in a room');
             }
 
             const { room, roomCode } = sender;
-            if (!sender.player?.isHost) {
-                return this.reply(ack, ErrorCodes.NOT_HOST, 'Only the host can stop the game');
+            if (!sender.isConsole && !sender.player?.isHost) {
+                return this.reply(
+                    ack,
+                    ErrorCodes.NOT_HOST,
+                    'Only the host or the console can stop the game',
+                );
+            }
+
+            const reason = this.parseStopReason(payload);
+            if (!reason || (!sender.isConsole && reason !== 'stopped')) {
+                return this.reply(ack, ErrorCodes.INVALID_PAYLOAD, 'Invalid stop reason');
             }
             if (room.phase !== 'playing') {
                 return this.reply(ack, ErrorCodes.NO_GAME_RUNNING, 'No game is running');
             }
 
             room.stopGame();
-            console.log(`🛑 Partie arrêtée dans le salon ${roomCode}`);
-            this.io.to(roomCode).emit(ClientEvents.GAME_STOPPED);
+            console.log(`🛑 Partie arrêtée dans le salon ${roomCode} (${reason})`);
+            const stopped: GameStoppedPayload = { reason };
+            this.io.to(roomCode).emit(ClientEvents.GAME_STOPPED, stopped);
             this.emitPlayers(room);
             this.reply(ack);
         });
+    }
+
+    private parseStopReason(payload: unknown): GameStopReason | null {
+        if (payload === undefined || payload === null) {
+            return 'stopped';
+        }
+        if (!isPlainObject(payload)) {
+            return null;
+        }
+        if (payload.reason === undefined) {
+            return 'stopped';
+        }
+        return isGameStopReason(payload.reason) ? payload.reason : null;
     }
 
     private handleSendAction(socket: Socket): void {

@@ -1,8 +1,10 @@
 import { io } from 'socket.io-client';
 import eventsCodes from 'common';
+import type { GameStopReason } from 'common';
 import type { Direction, GameInfo } from 'common/gameManifest';
 import { parseControllerLayout } from 'common/controllerLayout';
 import type { ControllerLayout } from 'common/controllerLayout';
+import { readStopReason } from './gameStop.js';
 import { SocketChannel } from './socketChannel.js';
 import type { Channel } from './channel.js';
 import { resolveGameUrl, resolveOptionalGameUrl } from './gameUrls.js';
@@ -249,9 +251,14 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
         );
     }
 
-    /** Called when the game is stopped and the room goes back to the lobby. */
-    onGameStopped(callback: () => void): () => void {
-        return this.channel.on(ClientEvents.GAME_STOPPED, () => callback());
+    /**
+     * Called when the game is stopped and the room goes back to the lobby, with why it stopped
+     * (`'stopped'`, `'crashed'` or `'timeout'`).
+     */
+    onGameStopped(callback: (reason: GameStopReason) => void): () => void {
+        return this.channel.on(ClientEvents.GAME_STOPPED, (payload?: unknown) =>
+            callback(readStopReason(payload)),
+        );
     }
 
     /** Called when the screen changes this player's role or status, and on (re)joining. */

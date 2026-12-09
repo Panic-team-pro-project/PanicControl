@@ -5,6 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Catalogue, loadCatalogue } from '../../src/games/catalogue.js';
 
 const realGames = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../games');
+const watchdogFixtures = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../fixtures/watchdog-games',
+);
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/games');
 
 afterEach(() => {
@@ -42,6 +46,23 @@ describe('loadCatalogue', () => {
 
         expect(catalogue.list()).toEqual([]);
         expect(warn).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('watchdog test games', () => {
+    it('lists the frozen and the never-ready games as valid, without warning', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const catalogue = await loadCatalogue(watchdogFixtures);
+
+        expect(
+            catalogue
+                .list()
+                .map((game) => game.id)
+                .sort(),
+        ).toEqual(['frozen-game', 'no-ready-game']);
+        expect(catalogue.get('frozen-game')?.screenUrl).toBe('/games/frozen-game/screen.html');
+        expect(warn).not.toHaveBeenCalled();
     });
 });
 

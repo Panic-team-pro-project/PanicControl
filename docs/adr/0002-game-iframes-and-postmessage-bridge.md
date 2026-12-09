@@ -43,6 +43,10 @@ only the screen page needs isolation.
 - A game screen page has no socket. The SDK inside it talks to the console page through
   `postMessage`, and the platform relays to the server. The format lives in `common/bridge.ts`, shared by the SDK and the
   web app: `{ source: 'panic-control', version: 1, kind, id?, event, payload?, error? }`.
+- Besides the game events, the bridge has three control events (`BridgeEvents`): `bridge:ready`
+  (game to platform), `bridge:ping` (platform to game) and `bridge:pong` (game to platform, the
+  answer to a ping), plus `bridge:error` (game to platform, an error report, see
+  [Heartbeat and watchdog](#heartbeat-and-watchdog)).
 - Four kinds: `emit` (game to platform, fire-and-forget), `event` (platform to game), `request`
   (game to platform, waits for an answer) and `response` (platform to game, same `id` and `event`
   as the request, with an `error` on failure). `id` is required on requests and responses only.
@@ -58,10 +62,11 @@ only the screen page needs isolation.
 ### Allowlist enforced by the platform
 
 - A game screen page may only use: `broadcast_message`, `send_private_message`,
-  `set_player_role`, `set_player_status`, `ping_server`, `ping_player` and `bridge:ready`.
-  `send_action` and `answer_ping` are controller-only and not allowed. Everything else (room and
-  flow events such as `create_room`, `reconnect_to_room`, and all controller events) is refused
-  with the bridge error code `NOT_ALLOWED`.
+  `set_player_role`, `set_player_status`, `ping_server`, `ping_player`, `bridge:ready`,
+  `bridge:pong` and `bridge:error`. `send_action` and `answer_ping` are controller-only and not
+  allowed. Everything else (room and flow events such as `create_room`, `reconnect_to_room`,
+  `stop_game`, and all controller events) is refused with the bridge error code `NOT_ALLOWED`: a
+  game cannot stop the game itself.
 - The platform side of the bridge enforces the list, because the iframe is untrusted and can call
   `postMessage` without the SDK. The SDK checks it too, only to fail fast with a clear error.
 
@@ -88,6 +93,41 @@ as the accessibility rules require.
   manifest constants and screen-side types), no `ControllerSDK`. A game screen page loads it with `<script type="module">`. Whatever serves
   it must send CORS headers, because module scripts of an opaque-origin iframe are fetched in CORS
   mode.
+
+### Heartbeat and watchdog
+
+Added on 2026-12-09. The console runs a pure watchdog (`client_host/src/lib/gameWatchdog.ts`,
+plugged into `GameFrame.tsx`):
+
+- If the game does not send `bridge:ready` within 15 s after the iframe `load` event, it is stopped
+  with reason `timeout`.
+- Once ready, the platform sends `bridge:ping` every 5 s and the SDK answers `bridge:pong` by itself.
+  With 3 pings unanswered at the next tick, the game is stopped with reason `crashed` (a frozen game
+  is detected in about 15 to 20 s). The heartbeat pauses while the tab is hidden and restarts with a
+  fresh count.
+- The SDK reports `error` and `unhandledrejection` of the game page as `bridge:error { message,
+stack? }` (message at most 500 characters, stack at most 4000, 10 reports per 10 s). The platform
+  logs them; an error alone does not stop the game.
+- On failure the console removes the iframe, goes back to the catalogue and calls
+  `ConsoleSDK.stopGame(reason)`. `STOP_GAME` takes an optional reason (`stopped`, `crashed`,
+  `timeout`); only the room console may send `crashed` or `timeout`, the host may only send
+  `stopped`. The server broadcasts `GAME_STOPPED { reason }` and keeps the room and the players.
+
+### Process isolation limit
+
+A sandboxed iframe without `allow-same-origin` has an opaque origin, but browsers do not guarantee
+that it runs in a separate process. If the game shares the console's renderer process, an infinite
+loop also freezes the console page: no JavaScript timer runs, so the watchdog cannot fire until the
+loop ends (the browser may show its own "page unresponsive" dialog).
+
+- Chrome desktop usually isolates sandboxed iframes in their own process (recent versions). Chrome
+  Android, Firefox and Safari do not guarantee it.
+- The console (`:8080` or `:5173`) and the game server (`:3000`) are on the same site (site
+  isolation ignores the port), so site isolation does not separate them either.
+- Possible mitigation, not done: serve the games from a different site or domain.
+
+For now the limit is documented. The behaviour is checked manually in Chromium; Firefox and Safari
+are to be verified by the team.
 
 ## Alternatives considered
 
@@ -124,13 +164,14 @@ as the accessibility rules require.
   `/sdk/panic-control-sdk.js`, with CORS, `nosniff` and a strict CSP (no inline scripts, no
   external network: everything ships in the package). The catalogue carries a server-built
   `screenUrl` for each game.
-- Not built yet: the platform-side bridge and iframe display in the web app, the controller
-  description and platform components (step 5), and the heartbeat that stops a frozen game. Until
-  then, game screen pages cannot run end to end.
+- A game that freezes or never loads is stopped by the watchdog and the room goes back to the
+  lobby (see [Heartbeat and watchdog](#heartbeat-and-watchdog)), within the limit described in
+  [Process isolation limit](#process-isolation-limit).
 
 ## What is left
 
-Done: controller layouts. A game sets the controller with `ConsoleSDK.setControllerLayout`
+Done: the platform-side bridge and iframe display, the heartbeat and watchdog (2026-12-09), and
+controller layouts. A game sets the controller with `ConsoleSDK.setControllerLayout`
 (`SET_CONTROLLER_LAYOUT` is in the bridge allowlist), the server validates it against the manifest
 and the platform renders it with its own components.
 
@@ -141,3 +182,4 @@ Still to do:
 - Server rate limiting of continuous actions (joystick, touch, motion).
 - Per-player accessibility options readable by games.
 - Text filtering of texts and answers typed in controller components (decided out of scope for now).
+- Serving games from a different site, to isolate their process (see the limit above).

@@ -45,6 +45,9 @@ export type {
     TouchSpec,
 } from 'common/controllerLayout';
 
+export { GAME_STOP_REASONS, isGameStopReason } from 'common';
+export type { GameStopReason } from 'common';
+
 // Bridge protocol, for the platform page that hosts a game iframe
 export {
     BRIDGE_SOURCE,
@@ -52,9 +55,15 @@ export {
     BridgeEvents,
     BridgeErrorCodes,
     parseBridgeMessage,
+    parseBridgeError,
     isGameAllowedEvent,
 } from 'common/bridge';
-export type { BridgeMessage, BridgeSnapshot, BridgePlayer } from 'common/bridge';
+export type {
+    BridgeMessage,
+    BridgeSnapshot,
+    BridgePlayer,
+    BridgeErrorPayload,
+} from 'common/bridge';
 const { ClientEvents, ServerEvents } = eventsCodes;
 export { ClientEvents, ServerEvents };
 export type { PlayerListInfo } from './Types/consoleTypes.js';

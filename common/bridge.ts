@@ -10,6 +10,9 @@ export const BRIDGE_VERSION = 1 as const;
 export const BridgeEvents = {
     READY: 'bridge:ready',
     SNAPSHOT: 'bridge:snapshot',
+    PING: 'bridge:ping',
+    PONG: 'bridge:pong',
+    ERROR: 'bridge:error',
 } as const;
 
 export type BridgeEvent = (typeof BridgeEvents)[keyof typeof BridgeEvents];
@@ -70,7 +73,7 @@ const KNOWN_ERROR_CODES: ReadonlySet<string> = new Set<string>([
     ...Object.values(BridgeErrorCodes),
 ]);
 
-function parseBridgeError(value: unknown): BridgeError | null {
+function parseResponseError(value: unknown): BridgeError | null {
     if (!isPlainObject(value)) {
         return null;
     }
@@ -134,7 +137,7 @@ export function parseBridgeMessage(data: unknown): BridgeMessage | null {
             return { ...base, kind, id: data.id };
         }
 
-        const error = parseBridgeError(data.error);
+        const error = parseResponseError(data.error);
         if (!error) {
             return null;
         }
@@ -183,6 +186,35 @@ export function parseBridgeSnapshot(payload: unknown): BridgeSnapshot | null {
     };
 }
 
+export const BRIDGE_ERROR_MESSAGE_MAX = 500;
+export const BRIDGE_ERROR_STACK_MAX = 4000;
+
+export interface BridgeErrorPayload {
+    message: string;
+    stack?: string;
+}
+
+export function parseBridgeError(payload: unknown): BridgeErrorPayload | null {
+    if (!isPlainObject(payload)) {
+        return null;
+    }
+
+    const { message, stack } = payload;
+    if (!isNonEmptyString(message)) {
+        return null;
+    }
+
+    const result: BridgeErrorPayload = { message: message.slice(0, BRIDGE_ERROR_MESSAGE_MAX) };
+    if (stack !== undefined) {
+        if (typeof stack !== 'string') {
+            return null;
+        }
+        result.stack = stack.slice(0, BRIDGE_ERROR_STACK_MAX);
+    }
+
+    return result;
+}
+
 export const GAME_ALLOWED_EVENTS: ReadonlySet<string> = new Set<string>([
     ServerEvents.BROADCAST_MESSAGE,
     ServerEvents.SEND_PRIVATE_MESSAGE,
@@ -192,6 +224,8 @@ export const GAME_ALLOWED_EVENTS: ReadonlySet<string> = new Set<string>([
     ServerEvents.PING_SERVER,
     ServerEvents.PING_PLAYER,
     BridgeEvents.READY,
+    BridgeEvents.PONG,
+    BridgeEvents.ERROR,
 ]);
 
 export function isGameAllowedEvent(event: string): boolean {

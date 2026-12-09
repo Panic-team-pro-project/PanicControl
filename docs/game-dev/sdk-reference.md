@@ -95,7 +95,7 @@ yours, so a callback always reads the new state. State is not reset on disconnec
 | `onConnect(cb: () => void)`                                                            | Socket connected.                                                                                                          |
 | `onDisconnect(cb: (reason: string) => void)`                                           | Socket disconnected.                                                                                                       |
 | `onGameStarted(cb: (game: GameInfo) => void)`                                          | A game started.                                                                                                            |
-| `onGameStopped(cb: () => void)`                                                        | The game stopped (back to the catalogue).                                                                                  |
+| `onGameStopped(cb: (reason: GameStopReason) => void)`                                  | The game stopped (back to the catalogue), with the reason.                                                                 |
 | `onUpdatePlayers(cb: (players: PlayerListInfo[]) => void)`                             | Player list changed (join, leave, status, host).                                                                           |
 | `onDisconnectedUser(cb: (playerId: string) => void)`                                   | A player lost their connection.                                                                                            |
 | `onAction<K>(type: K, cb: (playerId: string, data: A[K]) => void)`                     | An action of exactly that type arrived. `playerId` is set by the server.                                                   |
@@ -117,6 +117,9 @@ Details:
   in the manifest `controllerComponents`), `PLAYER_NOT_FOUND`, `NOT_ALLOWED` or `TIMEOUT`. The
   platform resends the layout on reconnection and late join, and clears it when the game stops.
   Formats, actions and examples: [controller layouts](controller-layouts.md).
+- `onGameStopped` receives a `GameStopReason`: `stopped` (the host stopped it), `crashed` (the
+  watchdog saw the game freeze) or `timeout` (the game never became ready). It falls back to
+  `stopped` for a missing or invalid payload. A callback that ignores the argument keeps working.
 - `broadcast` is ignored by the server outside a running game or when the message is invalid. It
   never throws.
 - `sendToPlayer` arrives on the controller with `isPrivate: true`. It rejects with
@@ -139,6 +142,11 @@ sdk.onGameStarted(async () => {
 
 Used by the platform console page, not by games.
 
+- `stopGame(reason: GameStopReason = 'stopped'): Promise<void>`: stops the running game for the
+  whole room, with a reason (the watchdog uses `crashed` and `timeout`). The room and the players
+  are kept and the room goes back to the lobby. Rejects with `NOT_IN_ROOM`, `NO_GAME_RUNNING`,
+  `INVALID_PAYLOAD` (unknown reason) or `TIMEOUT`. From a game's screen page it is
+  refused with `NOT_ALLOWED`.
 - `createRoom(): Promise<string>`: creates a room and resolves the room code.
 - `reconnectToRoom(roomCode: string): Promise<string>`: takes the room back after a reload.
   Rejects with a plain `Error` carrying the server message (`Room not found for reconnection`,
@@ -180,7 +188,7 @@ Details of the latency methods:
 | `get role(): string \| null`, `get status(): string \| null`         | Current private role and status (shared with the screen).                  |
 | `onConnect`, `onDisconnect`, `disconnect`                            | Same as on the console.                                                    |
 | `onGameStarted(cb: (game: GameInfo) => void)`                        | A game started.                                                            |
-| `onGameStopped(cb: () => void)`                                      | The game stopped.                                                          |
+| `onGameStopped(cb: (reason: GameStopReason) => void)`                | The game stopped, with the reason (`stopped` if missing or invalid).       |
 | `onPlayerStateChanged(cb: (state: PlayerState) => void)`             | The screen changed this player's role or status.                           |
 | `onPromoteToHost(cb: () => void)`                                    | This player became the host.                                               |
 | `onConsoleDisconnected(cb: (message: string) => void)`               | The console lost its connection.                                           |
@@ -215,7 +223,8 @@ controller page, not by game pages.
   `right` the next. Fire-and-forget.
 - `startGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST`, `GAME_ALREADY_RUNNING`,
   `NO_GAME_SELECTED`, `NOT_ENOUGH_PLAYERS` or `TOO_MANY_PLAYERS`.
-- `stopGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST` or `NO_GAME_RUNNING`.
+- `stopGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST` or `NO_GAME_RUNNING`. The
+  host always stops with the reason `stopped`.
 
 ### Platform
 
@@ -313,6 +322,7 @@ type GameInfo = GameManifest & { screenUrl: string };
 type CatalogueState = { games: GameInfo[]; selectedGameId: string | null };
 type PlayerState = { role: string | null; status: string | null };
 type MessageMeta = { isPrivate: boolean };
+type GameStopReason = 'stopped' | 'crashed' | 'timeout';
 type TrafficEntry = {
   direction: 'in' | 'out' | 'system';
   event: string;
@@ -350,7 +360,7 @@ type PlayerListInfo = {
 `ConsoleSDK<ControllerActionMap>`) are described in [controller layouts](controller-layouts.md).
 
 Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerComponent`,
-`Direction`, `GameEntry`, `GameInfo`, `GameManifest`, `ConsoleSDKOptions`, `ControllerSDKOptions`,
+`Direction`, `GameEntry`, `GameInfo`, `GameStopReason`, `GameManifest`, `ConsoleSDKOptions`, `ControllerSDKOptions`,
 `TrafficDirection`.
 `GameManifest` mirrors the [manifest](manifest.md). `GameInfo` is the manifest plus `screenUrl`, the
 URL of the game's screen page. The server builds it (`/games/<id>/<entry.screen>`, relative to the
@@ -401,6 +411,8 @@ relative.
 - `ACCESSIBILITY_FEATURES`: `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`,
   `noFlashing`, `noVibration`.
 - `DIRECTIONS`: `up`, `down`, `left`, `right`.
+- `GAME_STOP_REASONS`: `stopped`, `crashed`, `timeout`. `isGameStopReason(value)` is the type guard
+  for `GameStopReason`.
 - `LAYOUT_COMPONENT_TYPES`: the component types a layout accepts (`drawing` is not in it yet).
 - `LAYOUT_LIMITS`: the limits of a layout (components, labels, options...).
 - `parseControllerLayout(value)` (the layout or `null`) and

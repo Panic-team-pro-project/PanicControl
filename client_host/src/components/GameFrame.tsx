@@ -1,38 +1,58 @@
 import { useEffect, useRef } from 'react';
 import type { ConsoleSDK, GameInfo, PlayerListInfo } from 'sdk';
 import { createGameBridge } from '../lib/gameBridge';
+import { createGameWatchdog } from '../lib/gameWatchdog';
+import type { GameFailureReason, GameWatchdog } from '../lib/gameWatchdog';
 import '../css/game_frame.css';
 
 interface GameFrameProps {
     sdk: ConsoleSDK;
     game: GameInfo;
     getPlayers: () => PlayerListInfo[];
+    onFailure: (reason: GameFailureReason) => void;
 }
 
-export default function GameFrame({ sdk, game, getPlayers }: GameFrameProps) {
+export default function GameFrame({ sdk, game, getPlayers, onFailure }: GameFrameProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const getPlayersRef = useRef(getPlayers);
     const gameRef = useRef(game);
+    const onFailureRef = useRef(onFailure);
+    const watchdogRef = useRef<GameWatchdog | null>(null);
 
     useEffect(() => {
         getPlayersRef.current = getPlayers;
         gameRef.current = game;
-    }, [getPlayers, game]);
+        onFailureRef.current = onFailure;
+    }, [getPlayers, game, onFailure]);
 
     const { id: gameId, screenUrl } = game;
 
     useEffect(() => {
+        const watchdog = createGameWatchdog({
+            sendPing: () => bridge.ping(),
+            onFailure: (reason) => onFailureRef.current(reason),
+        });
+        watchdogRef.current = watchdog;
         const bridge = createGameBridge({
             sdk,
             getGame: () => gameRef.current,
             getPlayers: () => getPlayersRef.current(),
             getTarget: () => iframeRef.current?.contentWindow ?? null,
+            onReady: () => watchdog.ready(),
+            onPong: () => watchdog.pong(),
+            onGameError: (error) =>
+                console.error('[PanicControl] Erreur du jeu :', error.message, error.stack ?? ''),
         });
         const listener = (event: MessageEvent) => bridge.handleMessage(event);
+        const onVisibility = () => (document.hidden ? watchdog.pause() : watchdog.resume());
         window.addEventListener('message', listener);
+        document.addEventListener('visibilitychange', onVisibility);
 
         return () => {
             window.removeEventListener('message', listener);
+            document.removeEventListener('visibilitychange', onVisibility);
+            watchdog.dispose();
+            watchdogRef.current = null;
             bridge.dispose();
         };
     }, [sdk, gameId, screenUrl]);
@@ -45,7 +65,10 @@ export default function GameFrame({ sdk, game, getPlayers }: GameFrameProps) {
             title={game.name}
             className="game-frame"
             referrerPolicy="no-referrer"
-            onLoad={() => iframeRef.current?.focus()}
+            onLoad={() => {
+                iframeRef.current?.focus();
+                watchdogRef.current?.frameLoaded();
+            }}
         />
     );
 }

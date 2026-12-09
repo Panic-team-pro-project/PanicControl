@@ -5,23 +5,34 @@ import { ConsoleSDK, ControllerSDK, PanicControlError } from '../src/index.js';
 import type { ControllerSDKOptions, TrafficEntry } from '../src/index.js';
 
 type Handler = (event: MessageEvent) => void;
+type AnyHandler = (event: never) => void;
 
 function createFakeWindow() {
-    let handler: Handler | null = null;
+    const handlers = new Map<string, AnyHandler>();
     const parent = { postMessage: vi.fn() };
     const win = {
         parent,
-        addEventListener: vi.fn((_type: 'message', fn: Handler) => {
-            handler = fn;
+        addEventListener: vi.fn((type: string, fn: AnyHandler) => {
+            handlers.set(type, fn);
         }),
-        removeEventListener: vi.fn((_type: 'message', fn: Handler) => {
-            if (handler === fn) handler = null;
+        removeEventListener: vi.fn((type: string, fn: AnyHandler) => {
+            if (handlers.get(type) === fn) handlers.delete(type);
         }),
     };
     const deliver = (data: unknown, source: unknown = parent): void => {
-        handler?.({ data, source } as MessageEvent);
+        (handlers.get('message') as Handler | undefined)?.({ data, source } as MessageEvent);
     };
-    return { win, parent, deliver, hasHandler: () => handler !== null };
+    const dispatchWindowEvent = (type: 'error' | 'unhandledrejection', event: object): void => {
+        (handlers.get(type) as ((e: object) => void) | undefined)?.(event);
+    };
+    return {
+        win,
+        parent,
+        deliver,
+        dispatchWindowEvent,
+        hasHandler: () => handlers.has('message'),
+        hasWindowHandler: (type: string) => handlers.has(type),
+    };
 }
 
 const envelope = (extra: Record<string, unknown>) => ({
@@ -491,5 +502,141 @@ describe('SDK without window', () => {
         expect(() => new ControllerSDK({} as ControllerSDKOptions)).toThrow(
             'ControllerSDK needs either serverUrl or channel',
         );
+    });
+});
+
+describe('PostMessageChannel watchdog', () => {
+    let fake: ReturnType<typeof createFakeWindow>;
+
+    const create = () => new PostMessageChannel({ window: fake.win as unknown as BridgeWindow });
+    const posted = (event: string) =>
+        fake.parent.postMessage.mock.calls
+            .map(([message]) => message as { event: string; payload?: unknown })
+            .filter((message) => message.event === event);
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        fake = createFakeWindow();
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('answers bridge:ping from the parent with bridge:pong', () => {
+        create();
+
+        fake.deliver(envelope({ kind: 'event', event: 'bridge:ping' }));
+
+        expect(fake.parent.postMessage).toHaveBeenCalledWith(
+            { source: 'panic-control', version: 1, kind: 'emit', event: 'bridge:pong' },
+            '*',
+        );
+    });
+
+    it('ignores a ping from another source', () => {
+        create();
+
+        fake.deliver(envelope({ kind: 'event', event: 'bridge:ping' }), {});
+
+        expect(posted('bridge:pong')).toHaveLength(0);
+    });
+
+    it('does not forward the ping to listeners', () => {
+        const channel = create();
+        const listener = vi.fn();
+        channel.on('bridge:ping', listener);
+
+        fake.deliver(envelope({ kind: 'event', event: 'bridge:ping' }));
+
+        expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('reports an uncaught error with its message and stack', () => {
+        create();
+
+        fake.dispatchWindowEvent('error', {
+            message: 'boom',
+            error: new Error('boom', { cause: 1 }),
+        });
+
+        const [report] = posted('bridge:error');
+        expect(report?.payload).toMatchObject({ message: 'boom' });
+        expect((report?.payload as { stack: string }).stack).toContain('Error: boom');
+    });
+
+    it('reports an error without a stack without a stack key', () => {
+        create();
+
+        fake.dispatchWindowEvent('error', { message: 'Script error.', error: null });
+
+        const [report] = posted('bridge:error');
+        expect(report?.payload).toEqual({ message: 'Script error.' });
+    });
+
+    it('uses a default message when the error has none', () => {
+        create();
+
+        fake.dispatchWindowEvent('error', { message: '' });
+
+        expect(posted('bridge:error')[0]?.payload).toEqual({ message: 'Unknown error' });
+    });
+
+    it('reports an unhandled rejection with an Error', () => {
+        create();
+
+        fake.dispatchWindowEvent('unhandledrejection', { reason: new TypeError('nope') });
+
+        const [report] = posted('bridge:error');
+        expect(report?.payload).toMatchObject({ message: 'nope' });
+        expect((report?.payload as { stack: string }).stack).toContain('nope');
+    });
+
+    it('reports an unhandled rejection with a non-Error reason', () => {
+        create();
+
+        fake.dispatchWindowEvent('unhandledrejection', { reason: 'plain text' });
+
+        expect(posted('bridge:error')[0]?.payload).toEqual({ message: 'plain text' });
+    });
+
+    it('truncates a long message and stack', () => {
+        create();
+        const error = new Error('x');
+        error.stack = 's'.repeat(10_000);
+
+        fake.dispatchWindowEvent('error', { message: 'm'.repeat(2000), error });
+
+        const payload = posted('bridge:error')[0]?.payload as { message: string; stack: string };
+        expect(payload.message).toHaveLength(500);
+        expect(payload.stack).toHaveLength(4000);
+    });
+
+    it('sends at most 10 reports per 10 seconds', () => {
+        create();
+
+        for (let i = 0; i < 11; i++) {
+            fake.dispatchWindowEvent('error', { message: `e${i}` });
+        }
+        expect(posted('bridge:error')).toHaveLength(10);
+
+        vi.advanceTimersByTime(10_000);
+        fake.dispatchWindowEvent('error', { message: 'later' });
+
+        expect(posted('bridge:error')).toHaveLength(11);
+        expect(posted('bridge:error')[10]?.payload).toEqual({ message: 'later' });
+    });
+
+    it('stops reporting and answering after disconnect', () => {
+        const channel = create();
+
+        channel.disconnect();
+        fake.dispatchWindowEvent('error', { message: 'late' });
+        fake.dispatchWindowEvent('unhandledrejection', { reason: 'late' });
+        fake.deliver(envelope({ kind: 'event', event: 'bridge:ping' }));
+
+        expect(fake.hasWindowHandler('error')).toBe(false);
+        expect(fake.hasWindowHandler('unhandledrejection')).toBe(false);
+        expect(posted('bridge:error')).toHaveLength(0);
+        expect(posted('bridge:pong')).toHaveLength(0);
     });
 });

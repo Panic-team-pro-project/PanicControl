@@ -1728,3 +1728,128 @@ describe('latency', () => {
         expect(console.warn).not.toHaveBeenCalled();
     });
 });
+
+describe('stopping a game with a reason', () => {
+    type Ack = { ok: true } | { ok: false; error: { code: string } };
+
+    // Same outcome as `codeOf`, for a raw emit with an acknowledgement
+    function ackCode(response: Ack): string {
+        return response.ok ? 'RESOLVED' : response.error.code;
+    }
+
+    // The payload slot always comes before the acknowledgement, even when nothing is sent
+    function emitStop(socket: RawSocket, payload?: unknown): Promise<string> {
+        return new Promise((resolve) => {
+            socket.emit(ServerEvents.STOP_GAME, payload, (response: Ack) =>
+                resolve(ackCode(response)),
+            );
+        });
+    }
+
+    // A raw console and two raw players (the first one is the host) with a game running
+    async function runningGame() {
+        const console_ = rawIo(url);
+        clients.push(console_);
+        const roomCode = await new Promise<string>((resolve) => {
+            console_.once(ClientEvents.ROOM_CREATED, (data: { roomCode: string }) =>
+                resolve(data.roomCode),
+            );
+            console_.emit(ServerEvents.CREATE_ROOM);
+        });
+        const players: number[] = [];
+        console_.on(ClientEvents.UPDATE_PLAYERS, (list: unknown[]) => players.push(list.length));
+
+        const host = (await joinRaw(roomCode, 'Player1')).socket;
+        const other = (await joinRaw(roomCode, 'Player2')).socket;
+        const stopped: unknown[] = [];
+        other.on(ClientEvents.GAME_STOPPED, (payload: unknown) => stopped.push(payload));
+
+        const start = () =>
+            new Promise<string>((resolve) =>
+                host.emit(ServerEvents.START_GAME, null, (response: Ack) =>
+                    resolve(ackCode(response)),
+                ),
+            );
+        expect(await start()).toBe('RESOLVED');
+        return { console_, host, other, stopped, players, start };
+    }
+
+    it('the console stops the game with a reason, everybody goes back to the lobby', async () => {
+        const { console_, stopped, players, start } = await runningGame();
+
+        expect(await emitStop(console_, { reason: 'crashed' })).toBe('RESOLVED');
+
+        await vi.waitFor(() => expect(stopped).toEqual([{ reason: 'crashed' }]));
+        expect(players.at(-1)).toBe(2);
+        expect(await start()).toBe('RESOLVED');
+    });
+
+    it('the console stops the game without a payload, the reason is "stopped"', async () => {
+        const { console_, stopped } = await runningGame();
+
+        expect(await emitStop(console_)).toBe('RESOLVED');
+
+        await vi.waitFor(() => expect(stopped).toEqual([{ reason: 'stopped' }]));
+    });
+
+    it('the console stops the game with an empty object, the reason is "stopped"', async () => {
+        const { console_, stopped } = await runningGame();
+
+        expect(await emitStop(console_, {})).toBe('RESOLVED');
+
+        await vi.waitFor(() => expect(stopped).toEqual([{ reason: 'stopped' }]));
+    });
+
+    it('an invalid reason from the console is refused and the game keeps running', async () => {
+        const { console_, stopped } = await runningGame();
+
+        for (const payload of ['boom', 42, { reason: 'x' }, 'stopped', { reason: 42 }]) {
+            expect(await emitStop(console_, payload)).toBe('INVALID_PAYLOAD');
+        }
+        expect(stopped).toEqual([]);
+
+        expect(await emitStop(console_, { reason: 'timeout' })).toBe('RESOLVED');
+        await vi.waitFor(() => expect(stopped).toEqual([{ reason: 'timeout' }]));
+    });
+
+    it('the host stops the game without a payload, the reason is "stopped"', async () => {
+        const { host, stopped } = await runningGame();
+
+        expect(await emitStop(host)).toBe('RESOLVED');
+
+        await vi.waitFor(() => expect(stopped).toEqual([{ reason: 'stopped' }]));
+    });
+
+    it('the host cannot choose another reason than "stopped"', async () => {
+        const { host, stopped } = await runningGame();
+
+        expect(await emitStop(host, { reason: 'crashed' })).toBe('INVALID_PAYLOAD');
+        expect(stopped).toEqual([]);
+
+        expect(await emitStop(host, { reason: 'stopped' })).toBe('RESOLVED');
+    });
+
+    it('a player who is not the host cannot stop the game, whatever the payload', async () => {
+        const { other, stopped } = await runningGame();
+
+        expect(await emitStop(other)).toBe('NOT_HOST');
+        expect(await emitStop(other, { reason: 'crashed' })).toBe('NOT_HOST');
+        expect(stopped).toEqual([]);
+    });
+
+    it('the console cannot stop a game in the lobby', async () => {
+        const { consoleSdk } = await lobby(2);
+        const raw = rawIo(url);
+        clients.push(raw);
+        const roomCode = await new Promise<string>((resolve) => {
+            raw.once(ClientEvents.ROOM_CREATED, (data: { roomCode: string }) =>
+                resolve(data.roomCode),
+            );
+            raw.emit(ServerEvents.CREATE_ROOM);
+        });
+        await joinRaw(roomCode, 'Player1');
+
+        expect(await emitStop(raw, { reason: 'crashed' })).toBe('NO_GAME_RUNNING');
+        expect(consoleSdk.game).toBeNull();
+    });
+});

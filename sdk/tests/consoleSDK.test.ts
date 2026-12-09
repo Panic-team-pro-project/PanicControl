@@ -470,3 +470,63 @@ describe('ConsoleSDK game URLs', () => {
         expect(sdk.catalogue?.games).toEqual([GAME]);
     });
 });
+
+describe('ConsoleSDK stopGame and stop reason', () => {
+    it('stopGame sends a normal stop by default', async () => {
+        const sdk = create();
+
+        await expect(sdk.stopGame()).resolves.toBeUndefined();
+
+        expect(socket.requests).toEqual([['stop_game', { reason: 'stopped' }]]);
+    });
+
+    it('stopGame sends the given reason', async () => {
+        const sdk = create();
+
+        await sdk.stopGame('crashed');
+
+        expect(socket.requests).toEqual([['stop_game', { reason: 'crashed' }]]);
+    });
+
+    it('stopGame rejects with the code of a refusal', async () => {
+        const sdk = create();
+        socket.ack = { ok: false, error: { code: 'NO_GAME_RUNNING', message: 'No game' } };
+
+        await expect(sdk.stopGame()).rejects.toMatchObject({ code: 'NO_GAME_RUNNING' });
+    });
+
+    it('onGameStopped receives the reason', () => {
+        const sdk = create();
+        const seen: string[] = [];
+        sdk.onGameStopped((reason) => seen.push(reason));
+
+        socket.receive('game_stopped', { reason: 'crashed' });
+        socket.receive('game_stopped', { reason: 'timeout' });
+
+        expect(seen).toEqual(['crashed', 'timeout']);
+    });
+
+    it('onGameStopped falls back to stopped on an invalid payload', () => {
+        const sdk = create();
+        const seen: string[] = [];
+        sdk.onGameStopped((reason) => seen.push(reason));
+
+        socket.receive('game_stopped');
+        socket.receive('game_stopped', { reason: 'boom' });
+        socket.receive('game_stopped', 'crashed');
+        socket.receive('game_stopped', null);
+
+        expect(seen).toEqual(['stopped', 'stopped', 'stopped', 'stopped']);
+    });
+
+    it('onGameStopped stops calling once unsubscribed', () => {
+        const sdk = create();
+        const seen: string[] = [];
+        const unsubscribe = sdk.onGameStopped((reason) => seen.push(reason));
+
+        unsubscribe();
+        socket.receive('game_stopped', { reason: 'crashed' });
+
+        expect(seen).toEqual([]);
+    });
+});

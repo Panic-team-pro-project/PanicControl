@@ -67,6 +67,22 @@ const ErrorCodes = {
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
 
+export const GAME_STOP_REASONS = ['stopped', 'crashed', 'timeout'] as const;
+
+export type GameStopReason = (typeof GAME_STOP_REASONS)[number];
+
+export function isGameStopReason(value: unknown): value is GameStopReason {
+    return GAME_STOP_REASONS.some((reason) => reason === value);
+}
+
+export interface StopGamePayload {
+    reason?: GameStopReason;
+}
+
+export interface GameStoppedPayload {
+    reason: GameStopReason;
+}
+
 const eventsCodes = {
     ClientEvents,
     ServerEvents,

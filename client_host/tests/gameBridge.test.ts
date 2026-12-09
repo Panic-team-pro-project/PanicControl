@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GameManifest, PlayerListInfo } from 'sdk';
 import { createGameBridge } from '../src/lib/gameBridge';
-import type { BridgeConsole } from '../src/lib/gameBridge';
+import type { BridgeConsole, GameBridgeOptions } from '../src/lib/gameBridge';
 
 const game = { id: 'demo', name: 'Demo' } as unknown as GameManifest;
 const players: PlayerListInfo[] = [
@@ -12,7 +12,7 @@ function envelope(kind: string, event: string, extra: Record<string, unknown> = 
     return { source: 'panic-control', version: 1, kind, event, ...extra };
 }
 
-function setup() {
+function setup(callbacksOptions: Partial<GameBridgeOptions> = {}) {
     const target = { postMessage: vi.fn() };
     const unsubs = [vi.fn(), vi.fn(), vi.fn()];
     const callbacks: {
@@ -48,6 +48,7 @@ function setup() {
         getTarget: () => currentTarget,
         getGame: () => game,
         getPlayers,
+        ...callbacksOptions,
     });
     const send = (data: unknown, source: unknown = target) =>
         bridge.handleMessage({ source, data });
@@ -410,5 +411,100 @@ describe('game bridge', () => {
         t.callbacks.update?.(players);
         t.callbacks.disconnected?.('p1');
         expect(t.target.postMessage).not.toHaveBeenCalled();
+    });
+});
+
+describe('game bridge watchdog support', () => {
+    const notAllowed = (t: ReturnType<typeof setup>) =>
+        t.target.postMessage.mock.calls.some(([m]) => JSON.stringify(m).includes('NOT_ALLOWED'));
+
+    it('posts bridge:ping as an event to the game, nothing after dispose', () => {
+        const t = setup();
+        t.bridge.ping();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ kind: 'event', event: 'bridge:ping' }),
+            '*',
+        );
+        t.target.postMessage.mockClear();
+        t.bridge.dispose();
+        t.bridge.ping();
+        expect(t.target.postMessage).not.toHaveBeenCalled();
+    });
+
+    it('does nothing on ping without a target', () => {
+        const t = setup();
+        t.setTarget(null);
+        t.bridge.ping();
+        expect(t.target.postMessage).not.toHaveBeenCalled();
+    });
+
+    it('calls onReady after the snapshot is posted', async () => {
+        const order: string[] = [];
+        const onReady = vi.fn(() => order.push('ready'));
+        const t = setup({ onReady });
+        t.target.postMessage.mockImplementation(() => order.push('post'));
+        t.send(envelope('emit', 'bridge:ready'));
+        await t.flush();
+        expect(onReady).toHaveBeenCalledTimes(1);
+        expect(order).toEqual(['post', 'ready']);
+    });
+
+    it('calls onPong without answering', async () => {
+        const onPong = vi.fn();
+        const t = setup({ onPong });
+        t.send(envelope('emit', 'bridge:pong'));
+        await t.flush();
+        expect(onPong).toHaveBeenCalledTimes(1);
+        expect(t.target.postMessage).not.toHaveBeenCalled();
+    });
+
+    it('forwards a valid bridge:error with the parsed payload', async () => {
+        const onGameError = vi.fn();
+        const t = setup({ onGameError });
+        t.send(
+            envelope('emit', 'bridge:error', {
+                payload: { message: 'x'.repeat(5000), stack: 'at foo' },
+            }),
+        );
+        await t.flush();
+        expect(onGameError).toHaveBeenCalledTimes(1);
+        const arg = onGameError.mock.calls[0]?.[0];
+        expect(arg.stack).toBe('at foo');
+        expect(arg.message.length).toBeLessThan(5000);
+        expect(arg.message.startsWith('xxx')).toBe(true);
+    });
+
+    it('ignores an invalid bridge:error without answering', async () => {
+        const onGameError = vi.fn();
+        const t = setup({ onGameError });
+        t.send(envelope('emit', 'bridge:error', { payload: { message: '' } }));
+        t.send(envelope('emit', 'bridge:error', { payload: 'boom' }));
+        t.send(envelope('emit', 'bridge:error'));
+        await t.flush();
+        expect(onGameError).not.toHaveBeenCalled();
+        expect(notAllowed(t)).toBe(false);
+        expect(t.target.postMessage).not.toHaveBeenCalled();
+    });
+
+    it('ignores pong and error from another source', async () => {
+        const onPong = vi.fn();
+        const onGameError = vi.fn();
+        const t = setup({ onPong, onGameError });
+        t.send(envelope('emit', 'bridge:pong'), {});
+        t.send(envelope('emit', 'bridge:error', { payload: { message: 'x' } }), {});
+        await t.flush();
+        expect(onPong).not.toHaveBeenCalled();
+        expect(onGameError).not.toHaveBeenCalled();
+    });
+
+    it('still refuses stop_game from a game', async () => {
+        const t = setup();
+        t.send(envelope('emit', 'stop_game'));
+        t.send(envelope('request', 'stop_game', { id: '1' }));
+        await t.flush();
+        const codes = t.target.postMessage.mock.calls.filter(([m]) =>
+            JSON.stringify(m).includes('NOT_ALLOWED'),
+        );
+        expect(codes).toHaveLength(2);
     });
 });

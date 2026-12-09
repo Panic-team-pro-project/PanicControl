@@ -5,6 +5,8 @@ import { ConsoleSDK } from 'sdk';
 import type { AccessibilityFeature, GameInfo, GameManifest, PlayerListInfo } from 'sdk';
 import { PUBLIC_URL, SDK_DEBUG, SERVER_URL } from '../config';
 import GameFrame from '../components/GameFrame';
+import { gameStopMessage, isGameFailure } from '../lib/gameStopMessages';
+import type { GameFailureReason } from '../lib/gameWatchdog';
 import { useConsoleRoom, useDevTools } from '../devtools/devToolsContext';
 import '../css/client_host.css';
 
@@ -36,6 +38,7 @@ export default function Console() {
     const [isReconnecting, setIsReconnecting] = useState(false);
     const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
     const [announcement, setAnnouncement] = useState('');
+    const [stopNotice, setStopNotice] = useState<string | null>(null);
 
     const sdkRef = useRef<ConsoleSDK | null>(null);
     const playersRef = useRef<PlayerListInfo[]>([]);
@@ -102,7 +105,6 @@ export default function Console() {
         });
 
         sdk.onDisconnect((reason) => {
-            // Announced once through the live region; the toolbar shows the status.
             setConnected(false);
             setAnnouncement(`Connexion au serveur perdue (${reason}), reconnexion en cours`);
         });
@@ -123,16 +125,17 @@ export default function Console() {
 
         sdk.onGameStarted((game) => {
             setRunning({ sdk, game });
+            setStopNotice(null);
             setAnnouncement(`Partie lancée : ${game.name}`);
         });
 
-        sdk.onGameStopped(() => {
+        sdk.onGameStopped((reason) => {
             setRunning(null);
-            setAnnouncement('Partie terminée, retour au catalogue');
+            setAnnouncement(gameStopMessage(reason));
+            setStopNotice(isGameFailure(reason) ? gameStopMessage(reason) : null);
         });
 
         sdk.onRoomClosed((message) => {
-            // Shown (and announced) once by the error alert of the console view.
             setRunning(null);
             setError(`Salon fermé : ${message}`);
             setRoomCode('');
@@ -187,6 +190,16 @@ export default function Console() {
     const hasPlayers = connectedPlayers.length > 0;
     const controllerUrl = `${PUBLIC_URL}/controller?roomCode=${encodeURIComponent(roomCode)}`;
 
+    function handleGameFailure(reason: GameFailureReason) {
+        const message = gameStopMessage(reason);
+        setRunning(null);
+        setAnnouncement(message);
+        setStopNotice(message);
+        sdkRef.current?.stopGame(reason).catch((err: unknown) => {
+            console.warn('[PanicControl] Arrêt du jeu refusé :', err);
+        });
+    }
+
     return (
         // App.tsx already provides the page <main> landmark.
         <div className="console-screen">
@@ -200,6 +213,7 @@ export default function Console() {
                         sdk={running.sdk}
                         game={running.game}
                         getPlayers={() => playersRef.current}
+                        onFailure={handleGameFailure}
                     />
                     {!connected && (
                         <p className="game-frame-alert">
@@ -373,6 +387,8 @@ export default function Console() {
                             <h2 id="catalogue-title" tabIndex={-1} ref={catalogueTitleRef}>
                                 Catalogue des jeux
                             </h2>
+
+                            {stopNotice && <p className="console-error">{stopNotice}</p>}
 
                             {games.length === 0 ? (
                                 <p className="catalogue-empty">

@@ -2,7 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
     BRIDGE_SOURCE,
     BRIDGE_VERSION,
+    BRIDGE_ERROR_MESSAGE_MAX,
+    BRIDGE_ERROR_STACK_MAX,
+    BridgeEvents,
     isGameAllowedEvent,
+    parseBridgeError,
     parseBridgeMessage,
     parseBridgeSnapshot,
 } from '../bridge.js';
@@ -134,5 +138,57 @@ describe('isGameAllowedEvent', () => {
             'answer_ping',
         ];
         for (const e of refused) expect(isGameAllowedEvent(e)).toBe(false);
+    });
+});
+
+describe('bridge watchdog events', () => {
+    it('lets the game answer pings and report errors', () => {
+        expect(isGameAllowedEvent(BridgeEvents.PONG)).toBe(true);
+        expect(isGameAllowedEvent(BridgeEvents.ERROR)).toBe(true);
+    });
+
+    it('does not let the game send pings or stop itself', () => {
+        expect(isGameAllowedEvent(BridgeEvents.PING)).toBe(false);
+        expect(isGameAllowedEvent(eventsCodes.ServerEvents.STOP_GAME)).toBe(false);
+    });
+});
+
+describe('parseBridgeError', () => {
+    it('accepts a message alone, without a stack key', () => {
+        const parsed = parseBridgeError({ message: 'boom' });
+        expect(parsed).toEqual({ message: 'boom' });
+        expect(parsed).not.toHaveProperty('stack');
+    });
+
+    it('accepts a message with a stack', () => {
+        expect(parseBridgeError({ message: 'boom', stack: 'at a:1' })).toEqual({
+            message: 'boom',
+            stack: 'at a:1',
+        });
+    });
+
+    it('truncates long messages and stacks', () => {
+        const parsed = parseBridgeError({
+            message: 'm'.repeat(BRIDGE_ERROR_MESSAGE_MAX + 10),
+            stack: 's'.repeat(BRIDGE_ERROR_STACK_MAX + 10),
+        });
+        expect(parsed?.message).toHaveLength(BRIDGE_ERROR_MESSAGE_MAX);
+        expect(parsed?.stack).toHaveLength(BRIDGE_ERROR_STACK_MAX);
+    });
+
+    it('rejects invalid payloads', () => {
+        for (const payload of [
+            null,
+            'boom',
+            42,
+            [],
+            {},
+            { message: '' },
+            { message: 42 },
+            { message: 'boom', stack: 42 },
+            { message: 'boom', stack: null },
+        ]) {
+            expect(parseBridgeError(payload)).toBeNull();
+        }
     });
 });

@@ -145,6 +145,33 @@ then `↓ game_message` on every box.
 Your game can read the same messages from its own SDK with `onTraffic`: see the
 [SDK reference](sdk-reference.md#debugging).
 
+## Testing the watchdog
+
+The console stops a game that never loads or that freezes (see
+[the life of a game](README.md#the-life-of-a-game)). Two test games in
+`server/tests/fixtures/watchdog-games/` trigger it on purpose:
+
+- `no-ready-game` throws before creating the SDK, so the game never sends `bridge:ready`: the
+  console stops it after 15 seconds with the reason `timeout`.
+- `frozen-game` throws an uncaught error after 1 second (logged in the browser console as
+  `[PanicControl] Erreur du jeu`, the game goes on), then loops forever after 5 seconds: the
+  console stops it after about 15 to 20 seconds with the reason `crashed`.
+
+Start the server with `GAMES_DIR` pointing to that folder (it is resolved from the server's working
+directory), then the web app:
+
+```
+cd server && GAMES_DIR=tests/fixtures/watchdog-games npm run dev
+cd client_host && npm run dev
+```
+
+Create a room, join with a virtual controller, select the game and start it. The console goes back
+to the catalogue with a message, and the controllers get the same message.
+
+The watchdog cannot fire if the browser runs the game in the console's own process: an infinite loop
+then freezes the console too. See
+[process isolation limit](../adr/0002-game-iframes-and-postmessage-bridge.md#process-isolation-limit).
+
 ## Latency
 
 The overlay's **Latence** tab measures how long messages take between the screen and each phone, to

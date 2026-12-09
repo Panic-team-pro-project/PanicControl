@@ -1,5 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react';
-import type { ControllerLayout, ControllerSDK, GameManifest } from 'sdk';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import type { ControllerLayout, ControllerSDK, GameManifest, GameStopReason } from 'sdk';
 
 export interface ControllerState {
     isHost: boolean;
@@ -8,9 +8,12 @@ export interface ControllerState {
     role: string | null;
     status: string | null;
     layout: ControllerLayout | null;
+    lastStopReason: GameStopReason | null;
 }
 
 export function useControllerState(sdk: ControllerSDK): ControllerState {
+    const [lastStopReason, setLastStopReason] = useState<GameStopReason | null>(null);
+
     const subscribe = useCallback(
         (notify: () => void) => {
             const offs = [
@@ -26,6 +29,15 @@ export function useControllerState(sdk: ControllerSDK): ControllerState {
         [sdk],
     );
 
+    useEffect(() => {
+        const offs = [
+            sdk.onGameStopped(setLastStopReason),
+            sdk.onGameStarted(() => setLastStopReason(null)),
+            sdk.onCatalogueSelection(() => setLastStopReason(null)),
+        ];
+        return () => offs.forEach((off) => off());
+    }, [sdk]);
+
     return {
         isHost: useSyncExternalStore(subscribe, () => sdk.isHost),
         selectedGame: useSyncExternalStore(subscribe, () => sdk.selectedGame),
@@ -33,5 +45,6 @@ export function useControllerState(sdk: ControllerSDK): ControllerState {
         role: useSyncExternalStore(subscribe, () => sdk.role),
         status: useSyncExternalStore(subscribe, () => sdk.status),
         layout: useSyncExternalStore(subscribe, () => sdk.controllerLayout),
+        lastStopReason,
     };
 }

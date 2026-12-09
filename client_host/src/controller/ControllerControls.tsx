@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { ControllerSDK, Direction } from 'sdk';
+import { controllerAnnouncement, gameStopMessage, isGameFailure } from '../lib/gameStopMessages';
 import { DPAD, actionErrorMessage } from './controllerUi';
 import ControllerLayoutView from './ControllerLayoutView';
 import { useControllerState } from './useControllerState';
 
 export default function ControllerControls({ sdk }: { sdk: ControllerSDK }) {
-    const { isHost, selectedGame, game, layout } = useControllerState(sdk);
+    const { isHost, selectedGame, game, layout, lastStopReason } = useControllerState(sdk);
     const [actionError, setActionError] = useState('');
     const [pending, setPending] = useState(false);
 
@@ -33,14 +34,19 @@ export default function ControllerControls({ sdk }: { sdk: ControllerSDK }) {
         }
     }
 
+    // The stop message is kept until the host browses the catalogue or starts a game, and takes
+    // precedence over the (still set) selection. The visible notice is not a live region, to
+    // avoid a double announcement.
+    const stopMessage = lastStopReason ? gameStopMessage(lastStopReason) : '';
+
     return (
         <>
             <p className="sr-only" aria-live="polite">
-                {game
-                    ? `Partie lancée : ${game.name}`
-                    : selectedGame
-                      ? `Jeu sélectionné : ${selectedGame.name}`
-                      : ''}
+                {controllerAnnouncement({
+                    runningGameName: game?.name ?? null,
+                    stopReason: lastStopReason,
+                    selectedGameName: selectedGame?.name ?? null,
+                })}
             </p>
             {game ? (
                 <>
@@ -59,6 +65,9 @@ export default function ControllerControls({ sdk }: { sdk: ControllerSDK }) {
                 </>
             ) : isHost ? (
                 <>
+                    {lastStopReason && isGameFailure(lastStopReason) && (
+                        <p className="error">{stopMessage}</p>
+                    )}
                     <p className="selected-game">
                         {selectedGame
                             ? `Jeu sélectionné : ${selectedGame.name}`
@@ -87,10 +96,15 @@ export default function ControllerControls({ sdk }: { sdk: ControllerSDK }) {
                     </button>
                 </>
             ) : (
-                <p className="selected-game">
-                    L'hôte choisit un jeu…
-                    {selectedGame ? ` Jeu sélectionné : ${selectedGame.name}` : ''}
-                </p>
+                <>
+                    {lastStopReason && isGameFailure(lastStopReason) && (
+                        <p className="error">{stopMessage}</p>
+                    )}
+                    <p className="selected-game">
+                        L'hôte choisit un jeu…
+                        {selectedGame ? ` Jeu sélectionné : ${selectedGame.name}` : ''}
+                    </p>
+                </>
             )}
 
             <p role="alert" className="error">

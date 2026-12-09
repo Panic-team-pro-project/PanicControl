@@ -1,10 +1,12 @@
 import eventsCodes from 'common';
+import type { GameStopReason, StopGamePayload } from 'common';
 import type { ControllerLayout } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
 import { selectChannel } from './channelFactory.js';
 import type { Channel } from './channel.js';
 import type { SocketFactory } from './channelFactory.js';
 import { PanicControlError } from './errors.js';
+import { readStopReason } from './gameStop.js';
 import { resolveCatalogueUrls, resolveGameUrl, resolveOptionalGameUrl } from './gameUrls.js';
 import type { ConsoleSDKOptions, PlayerListInfo } from './Types/consoleTypes.js';
 import type {
@@ -294,9 +296,25 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
         );
     }
 
-    /** Called when the host stops the game and the room goes back to the lobby. */
-    onGameStopped(callback: () => void): () => void {
-        return this.channel.on(ClientEvents.GAME_STOPPED, () => callback());
+    /**
+     * Stops the running game and sends the room back to the lobby. Console only: from inside a game
+     * iframe (`PostMessageChannel`) the platform refuses it with `NOT_ALLOWED`. Rejects with
+     * `NO_GAME_RUNNING` when no game runs.
+     *
+     * @param reason Why the game stops; `'stopped'` (default) is a normal stop.
+     */
+    stopGame(reason: GameStopReason = 'stopped'): Promise<void> {
+        return this.channel.request(ServerEvents.STOP_GAME, { reason } satisfies StopGamePayload);
+    }
+
+    /**
+     * Called when the game is stopped and the room goes back to the lobby, with why it stopped
+     * (`'stopped'`, `'crashed'` or `'timeout'`).
+     */
+    onGameStopped(callback: (reason: GameStopReason) => void): () => void {
+        return this.channel.on(ClientEvents.GAME_STOPPED, (payload?: unknown) =>
+            callback(readStopReason(payload)),
+        );
     }
 
     /**

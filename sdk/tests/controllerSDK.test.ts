@@ -476,3 +476,27 @@ describe('ControllerSDK game URLs', () => {
         expect(sdk.selectedGame).toEqual(GAME);
     });
 });
+
+describe('ControllerSDK stop reason', () => {
+    it('onGameStopped receives the reason', () => {
+        const sdk = create();
+        const seen: string[] = [];
+        sdk.onGameStopped((reason) => seen.push(reason));
+
+        socket.receive('game_stopped', { reason: 'timeout' });
+
+        expect(seen).toEqual(['timeout']);
+    });
+
+    it('onGameStopped falls back to stopped on an invalid payload', () => {
+        const sdk = create();
+        const seen: string[] = [];
+        sdk.onGameStopped((reason) => seen.push(reason));
+
+        socket.receive('game_stopped');
+        socket.receive('game_stopped', { reason: 'boom' });
+        socket.receive('game_stopped', 42);
+
+        expect(seen).toEqual(['stopped', 'stopped', 'stopped']);
+    });
+});

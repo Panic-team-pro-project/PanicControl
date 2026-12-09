@@ -6,10 +6,17 @@ import {
     ClientEvents,
     ServerEvents,
     isGameAllowedEvent,
+    parseBridgeError,
     parseBridgeMessage,
     parseControllerLayout,
 } from 'sdk';
-import type { BridgeMessage, ControllerLayout, GameManifest, PlayerListInfo } from 'sdk';
+import type {
+    BridgeErrorPayload,
+    BridgeMessage,
+    ControllerLayout,
+    GameManifest,
+    PlayerListInfo,
+} from 'sdk';
 
 export interface BridgeConsole {
     broadcast(type: string, data?: unknown): void;
@@ -33,10 +40,14 @@ export interface GameBridgeOptions {
     getTarget: () => BridgeTarget | null;
     getGame: () => GameManifest;
     getPlayers: () => PlayerListInfo[];
+    onReady?: () => void;
+    onPong?: () => void;
+    onGameError?: (error: BridgeErrorPayload) => void;
 }
 
 export interface GameBridge {
     handleMessage(event: { source: unknown; data: unknown }): void;
+    ping(): void;
     dispose(): void;
 }
 
@@ -61,7 +72,7 @@ function toErrorBody(err: unknown): ErrorBody {
 }
 
 export function createGameBridge(options: GameBridgeOptions): GameBridge {
-    const { sdk, getTarget, getGame, getPlayers } = options;
+    const { sdk, getTarget, getGame, getPlayers, onReady, onPong, onGameError } = options;
     let disposed = false;
 
     function post(message: Record<string, unknown>): void {
@@ -175,6 +186,20 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
         if (message.event === BridgeEvents.READY) {
             sendEvent(BridgeEvents.SNAPSHOT, { game: getGame(), players: getPlayers() });
             succeed(message);
+            onReady?.();
+            return;
+        }
+
+        if (message.event === BridgeEvents.PONG) {
+            onPong?.();
+            return;
+        }
+
+        if (message.event === BridgeEvents.ERROR) {
+            const error = parseBridgeError(message.payload);
+            if (error !== null) {
+                onGameError?.(error);
+            }
             return;
         }
 
@@ -242,5 +267,9 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
         unsubscribes.forEach((unsubscribe) => unsubscribe());
     }
 
-    return { handleMessage, dispose };
+    function ping(): void {
+        sendEvent(BridgeEvents.PING);
+    }
+
+    return { handleMessage, ping, dispose };
 }
