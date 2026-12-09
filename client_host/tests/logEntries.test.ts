@@ -7,6 +7,7 @@ import {
     formatPayload,
     formatPayloadFull,
     formatTime,
+    isGameError,
     receivedMessages,
     sourcesOf,
 } from '../src/devtools/log/logEntries';
@@ -192,5 +193,27 @@ describe('countNewSince', () => {
 
     it('is zero when the log is empty', () => {
         expect(countNewSince([], 42)).toBe(0);
+    });
+});
+
+describe('isGameError', () => {
+    const base = {
+        sourceId: 'game',
+        source: 'Jeu',
+        direction: 'in',
+        event: 'bridge:error',
+    } as const;
+
+    it('is true for a bridge:error received from the game', () => {
+        expect(isGameError(entry(base))).toBe(true);
+    });
+
+    it('is false for another game event', () => {
+        expect(isGameError(entry({ ...base, event: 'broadcast_message' }))).toBe(false);
+    });
+
+    it('is false for a bridge:error from another source or sent by the platform', () => {
+        expect(isGameError(entry({ ...base, sourceId: 'console', source: 'Console' }))).toBe(false);
+        expect(isGameError(entry({ ...base, direction: 'out' }))).toBe(false);
     });
 });

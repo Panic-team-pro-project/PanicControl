@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect } from 'react';
-import type { ConsoleSDK } from 'sdk';
+import type { ConsoleSDK, TrafficEntry } from 'sdk';
 import type { LatencyState } from './latency/useLatencyMonitor';
 import type { MessageLog } from './log/useMessageLog';
 import type { VirtualControllers } from './simulator/useVirtualControllers';
@@ -29,6 +29,7 @@ export interface DevTools {
      * Returns the function to call when the page drops this SDK.
      */
     registerConsole: (sdk: ConsoleDevSource) => () => void;
+    logGameTraffic: (entry: TrafficEntry) => void;
 }
 
 export const DevToolsContext = createContext<DevTools | null>(null);

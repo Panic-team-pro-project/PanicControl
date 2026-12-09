@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GameManifest, PlayerListInfo } from 'sdk';
+import type { GameManifest, PlayerListInfo, TrafficEntry } from 'sdk';
 import { createGameBridge } from '../src/lib/gameBridge';
 import type { BridgeConsole, GameBridgeOptions } from '../src/lib/gameBridge';
 
@@ -506,5 +506,133 @@ describe('game bridge watchdog support', () => {
             JSON.stringify(m).includes('NOT_ALLOWED'),
         );
         expect(codes).toHaveLength(2);
+    });
+
+    describe('traffic journal', () => {
+        function traced(opts: Partial<GameBridgeOptions> = {}) {
+            const entries: TrafficEntry[] = [];
+            const t = setup({ onTraffic: (e) => entries.push(e), ...opts });
+            return { t, entries };
+        }
+
+        it('logs a valid emit and a request as incoming entries', async () => {
+            const { t, entries } = traced();
+            t.send(envelope('emit', 'broadcast_message', { payload: { type: 'x' } }));
+            t.send(
+                envelope('request', 'set_player_role', {
+                    id: '7',
+                    payload: { playerId: 'p1', role: null },
+                }),
+            );
+            await t.flush();
+            const incoming = entries.filter((e) => e.direction === 'in');
+            expect(incoming[0]).toMatchObject({
+                event: 'broadcast_message',
+                data: { kind: 'emit', payload: { type: 'x' } },
+            });
+            expect(incoming[1]).toMatchObject({
+                event: 'set_player_role',
+                data: { kind: 'request', id: '7' },
+            });
+        });
+
+        it('logs the response and the forwarded player actions as outgoing entries', async () => {
+            const { t, entries } = traced();
+            t.send(envelope('request', 'broadcast_message', { id: '3', payload: { type: 'x' } }));
+            await t.flush();
+            t.callbacks.action?.('p1', 'jump', { power: 2 });
+            const out = entries.filter((e) => e.direction === 'out');
+            expect(out[0]).toMatchObject({
+                event: 'broadcast_message',
+                data: { kind: 'response', id: '3' },
+            });
+            expect(out[1]).toMatchObject({
+                event: 'player_action',
+                data: { kind: 'event', payload: { playerId: 'p1', type: 'jump' } },
+            });
+        });
+
+        it('logs a game error as an incoming entry', async () => {
+            const { t, entries } = traced();
+            t.send(envelope('emit', 'bridge:error', { payload: { message: 'boom' } }));
+            await t.flush();
+            expect(entries).toHaveLength(1);
+            expect(entries[0]).toMatchObject({ direction: 'in', event: 'bridge:error' });
+        });
+
+        it('logs a refused event and the error sent back', () => {
+            const { t, entries } = traced();
+            t.send(envelope('emit', 'stop_game'));
+            expect(entries.map((e) => [e.direction, e.event])).toEqual([
+                ['in', 'stop_game'],
+                ['out', 'error'],
+            ]);
+        });
+
+        it('logs nothing for an invalid envelope, another source, a missing target or after dispose', () => {
+            const { t, entries } = traced();
+            t.send({ nope: true });
+            t.send(envelope('emit', 'broadcast_message', { payload: { type: 'x' } }), {});
+            t.setTarget(null);
+            t.send(envelope('emit', 'broadcast_message', { payload: { type: 'x' } }));
+            t.bridge.ping();
+            expect(entries).toHaveLength(0);
+            t.setTarget(t.target);
+            t.bridge.dispose();
+            t.send(envelope('emit', 'broadcast_message', { payload: { type: 'x' } }));
+            t.callbacks.action?.('p1', 'jump', undefined);
+            expect(entries).toHaveLength(0);
+        });
+
+        it('excludes ping and pong traffic while the relay still works', async () => {
+            const { t, entries } = traced();
+            t.send(envelope('request', 'ping_server', { id: '1' }));
+            t.send(
+                envelope('request', 'ping_player', {
+                    id: '2',
+                    payload: { playerId: 'p1', pingId: 4 },
+                }),
+            );
+            t.send(envelope('emit', 'bridge:pong'));
+            t.bridge.ping();
+            await t.flush();
+            expect(t.sdk.measureServerLatency).toHaveBeenCalled();
+            expect(t.sdk.measureLatency).toHaveBeenCalledWith('p1');
+            expect(t.target.postMessage).toHaveBeenCalled();
+            const events = entries.map((e) => e.event);
+            for (const ignored of [
+                'ping_server',
+                'ping_player',
+                'latency_pong',
+                'bridge:ping',
+                'bridge:pong',
+            ]) {
+                expect(events).not.toContain(ignored);
+            }
+            expect(entries).toHaveLength(0);
+        });
+
+        it('rate-limits a burst of identical player actions', () => {
+            vi.useFakeTimers();
+            try {
+                vi.setSystemTime(1_000_000);
+                const { t, entries } = traced();
+                for (let i = 0; i < 20; i++) t.callbacks.action?.('p1', 'jump', i);
+                expect(entries).toHaveLength(10);
+                expect(t.target.postMessage).toHaveBeenCalledTimes(20);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('keeps relaying when the journal callback throws', () => {
+            const { t } = traced({
+                onTraffic: () => {
+                    throw new Error('journal bug');
+                },
+            });
+            expect(() => t.callbacks.action?.('p1', 'jump', 1)).not.toThrow();
+            expect(t.target.postMessage).toHaveBeenCalledTimes(1);
+        });
     });
 });

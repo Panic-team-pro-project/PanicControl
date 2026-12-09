@@ -33,11 +33,35 @@ All the code is in `client_host/src/devtools/`.
   `InWindow`). The latency tab cannot.
 - **Virtual controllers** (`simulator/`): each one is a real `ControllerSDK` that joins a room, so
   the server applies the same rules as for a phone. They send their traffic to the log, under their
-  own name.
+  own name. Each one renders the controller layout chosen by the game, like a phone
+  (`simulator/VirtualGameControls.tsx` renders `ControllerControls`); the server sends the current
+  layout to a player who joins later or reconnects. `ActionForm` (free type + JSON) stays as a
+  fallback for raw actions: the server drops an action that does not match the player's layout.
 - **Message log** (`log/`): lines come from the SDK's `onTraffic`. The SDK limits each source to
   `MAX_RECORDS_PER_SECOND` (100) records per second (`sdk/src/traffic.ts`); the log keeps the last
   500 entries (`MAX_LOG_ENTRIES`). Latency events are not reported by `onTraffic`, so the
   measures never fill the log or use this budget.
+- **Game bridge traffic.** The log also shows the console to game iframe traffic (postMessage)
+  under the source "Jeu" (`GAME_SOURCE_ID` = `game`, `GAME_SOURCE_NAME`, in `log/logEntries.ts`).
+  `createGameBridge` (`lib/gameBridge.ts`) has an optional `onTraffic(entry: TrafficEntry)` option
+  (same `TrafficEntry` shape as the SDK). It traces in `post()` (direction out, platform to game)
+  and in `handleMessage()` (direction in, game to platform) after the envelope parsing and the
+  source check, so messages refused with `NOT_ALLOWED` are logged too. A throwing listener never
+  breaks the bridge. `GameFrame` takes an optional `onTraffic` prop; `Console.tsx` passes
+  `logGameTraffic` from the context (`DevTools.logGameTraffic`), which records only while developer
+  mode is on. The entry `data` is the envelope without `source`, `version` and `event`:
+  `{ kind, id?, payload?, error? }`. A game action relayed to the server shows twice on purpose, as
+  "Jeu" (bridge) and as "Console" (socket), to see where a message gets lost.
+  - Filtering and limiting are pure logic in `lib/bridgeTraffic.ts`. `BRIDGE_IGNORED_EVENTS` keeps
+    ping and pong out, like the SDK's `onTraffic`: `ping_server`, `ping_player`, `latency_pong` and
+    the watchdog heartbeat `bridge:ping` / `bridge:pong`. `createBridgeTrafficLimiter` allows at
+    most 10 entries per second per key and 100 per second overall (same global cap as the SDK).
+    `trafficKey` is direction + event, plus the player and the action type for `player_action`, so
+    a chatty component (gyroscope, free touch zone) is capped on its own. Entries over the limit
+    are dropped silently: the game still gets every message, only the log skips them.
+  - A game error reported with `bridge:error` (payload `{ message, stack? }`, sent by the SDK when
+    the game throws) is recognised by `isGameError(entry)`. `log/LogLine.tsx` shows it highlighted
+    (class `devtools-log-error`) with a visible "Erreur du jeu" label.
 - **Latency monitor** (`latency/useLatencyMonitor.ts`) and **statistics**
   (`latency/latencyStats.ts`), described below.
 
@@ -135,10 +159,15 @@ hidden={tab !== '<id>'}>` with the panel component. All panels stay mounted, so 
 | `devMode.ts`                                   | URL flag, `sessionStorage`, shortcut test                    |
 | `overlay/`                                     | Dialog, tabs, drag and keyboard move, pop-out windows        |
 | `simulator/`                                   | Virtual controllers (real `ControllerSDK`) and their boxes   |
-| `log/`                                         | Message log, filter, pause, export                           |
+| `log/`                                         | Message log, filter, pause, export, game error line          |
+| `simulator/VirtualGameControls.tsx`            | Game-chosen controller layout in a virtual controller        |
 | `latency/useLatencyMonitor.ts`                 | Measure loop (1 s tick, timeout, rotation)                   |
 | `latency/latencyStats.ts`                      | Window, average, estimate, status, worst player              |
 | `latency/LatencyPanel.tsx`, `LatencyBadge.tsx` | Table and header badge                                       |
+
+Outside `devtools/`: `client_host/src/lib/gameBridge.ts` (`onTraffic` hook on `createGameBridge`),
+`client_host/src/lib/bridgeTraffic.ts` (ignored events, `trafficKey`, rate limiter) and
+`client_host/src/components/GameFrame.tsx` (`onTraffic` prop, passed by `pages/Console.tsx`).
 
 Server side: `handleLatency` in `server/src/realtime/socketManager.ts` and
 `server/src/core/rateLimiter.ts`. SDK side: `sdk/src/consoleSDK.ts`, `sdk/src/controllerSDK.ts`,

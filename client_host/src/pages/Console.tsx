@@ -48,7 +48,7 @@ export default function Console() {
 
     // Developer mode
     useConsoleRoom(roomCode);
-    const { registerConsole } = useDevTools();
+    const { registerConsole, logGameTraffic } = useDevTools();
 
     useEffect(() => {
         playersRef.current = players;
@@ -201,7 +201,6 @@ export default function Console() {
     }
 
     return (
-        // App.tsx already provides the page <main> landmark.
         <div className="console-screen">
             <p className="sr-only" aria-live="polite">
                 {announcement}
@@ -214,6 +213,7 @@ export default function Console() {
                         game={running.game}
                         getPlayers={() => playersRef.current}
                         onFailure={handleGameFailure}
+                        onTraffic={logGameTraffic}
                     />
                     {!connected && (
                         <p className="game-frame-alert">

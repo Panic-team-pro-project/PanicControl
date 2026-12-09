@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { TrafficEntry } from 'sdk';
 import { useLocation } from 'react-router-dom';
 import '../css/devtools_style.css';
 import DevOverlay from './overlay/DevOverlay';
 import { DevToolsContext, MessageLogContext } from './devToolsContext';
 import type { ConsoleDevSource, DevTools, LatencyView } from './devToolsContext';
 import { isDevShortcut, readDevMode, storeDevMode, tabStorage } from './devMode';
+import { GAME_SOURCE_ID, GAME_SOURCE_NAME } from './log/logEntries';
 import { useMessageLog } from './log/useMessageLog';
 import { useLatencyMonitor } from './latency/useLatencyMonitor';
 import { useVirtualControllers } from './simulator/useVirtualControllers';
@@ -47,6 +49,13 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
         setConsoleSdk(sdk);
         return () => setConsoleSdk((current) => (current === sdk ? null : current));
     }, []);
+
+    const logGameTraffic = useCallback(
+        (entry: TrafficEntry) => {
+            if (enabled) record(GAME_SOURCE_ID, GAME_SOURCE_NAME, entry);
+        },
+        [enabled, record],
+    );
 
     // Log the console page's messages while developer mode is on
     useEffect(() => {
@@ -104,8 +113,18 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
             simulator,
             latency,
             registerConsole,
+            logGameTraffic,
         }),
-        [enabled, setEnabled, open, consoleRoom, simulator, latency, registerConsole],
+        [
+            enabled,
+            setEnabled,
+            open,
+            consoleRoom,
+            simulator,
+            latency,
+            registerConsole,
+            logGameTraffic,
+        ],
     );
 
     return (

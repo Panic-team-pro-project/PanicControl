@@ -75,7 +75,10 @@ Virtual controllers live in the browser tab: they disappear when you reload the 
 ## Driving the game
 
 Once a controller has joined, its box shows **the same controls as the phone controller page**,
-from the same component, so they behave exactly the same:
+from the same component, so they behave exactly the same. In a running game, that includes the
+controller layout your game chose with `ConsoleSDK.setControllerLayout`. A virtual controller that
+joins later or reconnects gets the current layout, like a phone. You can play a whole game, for
+example Coucou Panique with 3 virtual controllers, without any phone.
 
 | Room phase   | Host                                                                            | Other players                                  |
 | ------------ | ------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -97,10 +100,11 @@ in `server/.env`. The server skips the sample packages that are broken on purpos
 Two helpers exist only in the boxes, for developers:
 
 - **Role and status**: the player's secret role and status, when the screen sets them.
-- **Sending an action**, while a game runs: type an action name, such as `jump`, and optional JSON
-  data, such as `{ "x": 1 }`, then "Envoyer l'action". The screen receives it with
-  `onAction('jump', ...)`, from this player. The last 5 action names stay as buttons, to send them
-  again without data.
+- **Sending an action**, while a game runs, as a fallback to the layout's controls: type an action
+  name, such as `jump`, and optional JSON data, such as `{ "x": 1 }`, then "Envoyer l'action". The
+  screen receives it with `onAction('jump', ...)`, from this player. The last 5 action names stay as
+  buttons, to send them again without data. The server drops an action that does not match the
+  player's layout, so use it for raw actions your layout allows.
 
 Each box also lists the **last 5 game messages it received**: 🔒 for a message sent to this player
 only (`sendToPlayer`), 📢 for a message sent to everyone (`broadcast`).
@@ -110,10 +114,18 @@ only (`sendToPlayer`), 📢 for a message sent to everyone (`broadcast`).
 The overlay's **Journal** tab lists the messages sent and received by:
 
 - the console page (source "Console"), while it's open in this tab;
-- each virtual controller (source: its name).
+- each virtual controller (source: its name);
+- the game itself (source "Jeu"): the messages between the console and the game's iframe
+  (postMessage), while a game runs.
 
 Real phones aren't in the log from their side: you see their actions as `player_action` received by
 the console. The log is in the browser tab, not on the server.
+
+For "Jeu" lines, **Reçu** (↓) is a message from the game to the platform and **Envoyé** (↑) is a
+message from the platform to the game. The data is `{ kind, id?, payload?, error? }`. A game action
+sent to the server appears twice on purpose: once as "Jeu" and once as "Console", which helps you
+see where a message gets lost. If the game throws an error, the log shows a highlighted line with
+the label "Erreur du jeu" (message and stack in the data).
 
 Each line shows the time, the direction, the source, the socket event and the start of its data.
 Click a line to see the full data.
@@ -132,13 +144,18 @@ For example, a box sending `jump` shows `↑ send_action` from that box, then
 `↓ player_action` from the console. A `broadcast` shows `↑ broadcast_message` from the console,
 then `↓ game_message` on every box.
 
-- **Filter** by source, direction, or part of the event name.
+- **Filter** by source (including "Jeu"), direction, or part of the event name.
 - **Pause** freezes the list so you can read or open a line while the game goes on. Recording
   continues behind it: the count of new messages shows, and "Reprendre" shows them.
 - **Vider** empties the log, and **Exporter en JSON**
   downloads the messages currently shown, to attach to a bug report.
 - **⧉ Ouvrir dans une fenêtre** moves the log to its own window, as for the virtual controllers.
 - Each source reports at most 100 messages a second: during a burst, the others are not in the log.
+- "Jeu" lines have extra limits to keep the log readable: pings and pongs are never logged
+  (`ping_server`, `ping_player`, `latency_pong`, and the watchdog's `bridge:ping` / `bridge:pong`),
+  at most 10 lines a second for the same kind of message (a chatty control such as the gyroscope or
+  the free touch zone is limited on its own), and at most 100 a second in all. The game still
+  receives every message: only the log skips the extra ones.
 - The log keeps the last 500 messages and shows the 200 most recent of the filtered ones. It
   survives page changes, and empties when the tab is reloaded.
 

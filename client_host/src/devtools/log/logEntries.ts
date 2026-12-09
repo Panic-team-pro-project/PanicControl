@@ -1,3 +1,4 @@
+import { BridgeEvents } from 'sdk';
 import type { TrafficDirection, TrafficEntry } from 'sdk';
 
 export interface LogEntry extends TrafficEntry {
@@ -6,6 +7,17 @@ export interface LogEntry extends TrafficEntry {
     sourceId: string;
     /** Name shown in the log: "Console" or the controller's name. */
     source: string;
+}
+
+export const GAME_SOURCE_ID = 'game';
+export const GAME_SOURCE_NAME = 'Jeu';
+
+export function isGameError(entry: LogEntry): boolean {
+    return (
+        entry.sourceId === GAME_SOURCE_ID &&
+        entry.event === BridgeEvents.ERROR &&
+        entry.direction === 'in'
+    );
 }
 
 export interface LogFilter {

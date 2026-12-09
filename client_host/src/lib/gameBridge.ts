@@ -16,7 +16,10 @@ import type {
     ControllerLayout,
     GameManifest,
     PlayerListInfo,
+    TrafficDirection,
+    TrafficEntry,
 } from 'sdk';
+import { createBridgeTrafficLimiter } from './bridgeTraffic';
 
 export interface BridgeConsole {
     broadcast(type: string, data?: unknown): void;
@@ -43,6 +46,7 @@ export interface GameBridgeOptions {
     onReady?: () => void;
     onPong?: () => void;
     onGameError?: (error: BridgeErrorPayload) => void;
+    onTraffic?: (entry: TrafficEntry) => void;
 }
 
 export interface GameBridge {
@@ -72,18 +76,45 @@ function toErrorBody(err: unknown): ErrorBody {
 }
 
 export function createGameBridge(options: GameBridgeOptions): GameBridge {
-    const { sdk, getTarget, getGame, getPlayers, onReady, onPong, onGameError } = options;
+    const { sdk, getTarget, getGame, getPlayers, onReady, onPong, onGameError, onTraffic } =
+        options;
     let disposed = false;
+    const limiter = createBridgeTrafficLimiter();
+
+    function trace(direction: TrafficDirection, message: Record<string, unknown>): void {
+        if (onTraffic === undefined) {
+            return;
+        }
+
+        const { source: _source, version: _version, event, ...data } = message;
+        const entry: TrafficEntry = {
+            direction,
+            event: typeof event === 'string' ? event : '',
+            data,
+            time: Date.now(),
+        };
+        try {
+            if (limiter.accept(entry)) {
+                onTraffic(entry);
+            }
+        } catch {
+            // A journal bug must never break the bridge
+        }
+    }
 
     function post(message: Record<string, unknown>): void {
         if (disposed) {
             return;
         }
 
-        getTarget()?.postMessage(
-            { source: BRIDGE_SOURCE, version: BRIDGE_VERSION, ...message },
-            '*',
-        );
+        const target = getTarget();
+        if (target === null) {
+            return;
+        }
+
+        const envelope = { source: BRIDGE_SOURCE, version: BRIDGE_VERSION, ...message };
+        target.postMessage(envelope, '*');
+        trace('out', envelope);
     }
 
     function sendEvent(event: string, payload?: unknown): void {
@@ -232,6 +263,8 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
         if (message === null || (message.kind !== 'emit' && message.kind !== 'request')) {
             return;
         }
+
+        trace('in', message as unknown as Record<string, unknown>);
 
         if (!isGameAllowedEvent(message.event)) {
             fail(message, {

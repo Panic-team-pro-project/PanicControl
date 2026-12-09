@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { ConsoleSDK, GameInfo, PlayerListInfo } from 'sdk';
+import type { ConsoleSDK, GameInfo, PlayerListInfo, TrafficEntry } from 'sdk';
 import { createGameBridge } from '../lib/gameBridge';
 import { createGameWatchdog } from '../lib/gameWatchdog';
 import type { GameFailureReason, GameWatchdog } from '../lib/gameWatchdog';
@@ -10,20 +10,23 @@ interface GameFrameProps {
     game: GameInfo;
     getPlayers: () => PlayerListInfo[];
     onFailure: (reason: GameFailureReason) => void;
+    onTraffic?: (entry: TrafficEntry) => void;
 }
 
-export default function GameFrame({ sdk, game, getPlayers, onFailure }: GameFrameProps) {
+export default function GameFrame({ sdk, game, getPlayers, onFailure, onTraffic }: GameFrameProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const getPlayersRef = useRef(getPlayers);
     const gameRef = useRef(game);
     const onFailureRef = useRef(onFailure);
+    const onTrafficRef = useRef(onTraffic);
     const watchdogRef = useRef<GameWatchdog | null>(null);
 
     useEffect(() => {
         getPlayersRef.current = getPlayers;
         gameRef.current = game;
         onFailureRef.current = onFailure;
-    }, [getPlayers, game, onFailure]);
+        onTrafficRef.current = onTraffic;
+    }, [getPlayers, game, onFailure, onTraffic]);
 
     const { id: gameId, screenUrl } = game;
 
@@ -40,6 +43,7 @@ export default function GameFrame({ sdk, game, getPlayers, onFailure }: GameFram
             getTarget: () => iframeRef.current?.contentWindow ?? null,
             onReady: () => watchdog.ready(),
             onPong: () => watchdog.pong(),
+            onTraffic: (entry) => onTrafficRef.current?.(entry),
             onGameError: (error) =>
                 console.error('[PanicControl] Erreur du jeu :', error.message, error.stack ?? ''),
         });
