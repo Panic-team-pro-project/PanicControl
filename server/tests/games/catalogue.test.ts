@@ -2,7 +2,8 @@ import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Catalogue, loadCatalogue } from '../../src/games/catalogue.js';
+import { Catalogue } from '../../src/games/catalogue.js';
+import { loadCatalogue } from '../../src/games/catalogueLoader.js';
 
 const realGames = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../games');
 const watchdogFixtures = path.join(

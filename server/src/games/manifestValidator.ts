@@ -4,12 +4,16 @@ import {
     type GameEntry,
     type GameManifest,
 } from 'common/gameManifest';
-import { MAX_PLAYERS_PER_ROOM } from '../config.js';
+import { isPlainObject } from 'common/validation';
+import { maxPlayersPerRoom } from '../config.js';
 
 export type ManifestResult = { ok: true; manifest: GameManifest } | { ok: false; reason: string };
 
-const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const idPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const versionPattern = /^\d+\.\d+\.\d+$/;
+const maxEntryLength = 200;
+const maxDurationMinutes = 180;
+const maxDescriptionLength = 200;
 
 function isIntegerInRange(value: unknown, min: number, max: number): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
@@ -23,56 +27,63 @@ function readList<T extends string>(
     if (!Array.isArray(value) || (!allowEmpty && value.length === 0)) {
         return undefined;
     }
+
     const items: T[] = [];
     for (const item of value) {
         const known = allowed.find((candidate) => candidate === item);
         if (known === undefined || items.includes(known)) {
             return undefined;
         }
+
         items.push(known);
     }
+
     return items;
 }
-
-const MAX_ENTRY_LENGTH = 200;
 
 function readEntryPath(value: unknown): string | undefined {
     if (typeof value !== 'string') {
         return undefined;
     }
+
     const path = value.startsWith('./') ? value.slice(2) : value;
     if (
         path.length < 1 ||
-        path.length > MAX_ENTRY_LENGTH ||
+        path.length > maxEntryLength ||
         path.startsWith('/') ||
         /[\\:?#]/.test(path) ||
         !path.endsWith('.html')
     ) {
         return undefined;
     }
+
     const segments = path.split('/');
     if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
         return undefined;
     }
+
     return path;
 }
 
 function readEntry(value: unknown): GameEntry | { error: string } {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    if (!isPlainObject(value)) {
         return { error: 'entry must be an object with screen' };
     }
-    const raw = value as Record<string, unknown>;
+
+    const raw = value;
     for (const key of Object.keys(raw)) {
         if (key !== 'screen') {
             return { error: `entry has an unknown key "${key}"` };
         }
     }
+
     const screen = readEntryPath(raw.screen);
     if (screen === undefined) {
         return {
             error: 'entry.screen must be a relative path to an .html file inside the game folder',
         };
     }
+
     return { screen };
 }
 
@@ -81,11 +92,11 @@ function validateBaseInfos(
     version: unknown,
     name: string,
 ): ManifestResult | { ok: true } {
-    if (typeof id !== 'string' || id.length < 3 || id.length > 40 || !ID_PATTERN.test(id)) {
+    if (typeof id !== 'string' || id.length < 3 || id.length > 40 || !idPattern.test(id)) {
         return { ok: false, reason: 'id must be kebab-case, 3 to 40 characters' };
     }
 
-    if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) {
+    if (typeof version !== 'string' || !versionPattern.test(version)) {
         return { ok: false, reason: 'version must look like 1.0.0' };
     }
 
@@ -122,13 +133,13 @@ function validatePlayers(
 
 export function validateGameManifest(
     input: unknown,
-    maxRoomPlayers: number = MAX_PLAYERS_PER_ROOM,
+    maxRoomPlayers: number = maxPlayersPerRoom,
 ): ManifestResult {
-    if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    if (!isPlainObject(input)) {
         return { ok: false, reason: 'manifest must be an object' };
     }
-    const raw = input as Record<string, unknown>;
 
+    const raw = input;
     const { id, version, description } = raw;
     const name = typeof raw.name === 'string' ? raw.name.trim() : '';
     const baseInfosValidation = validateBaseInfos(id, version, name);
@@ -142,8 +153,11 @@ export function validateGameManifest(
         return playersValidation;
     }
 
-    if (!isIntegerInRange(durationMinutes, 1, 180)) {
-        return { ok: false, reason: 'durationMinutes must be a whole number from 1 to 180' };
+    if (!isIntegerInRange(durationMinutes, 1, maxDurationMinutes)) {
+        return {
+            ok: false,
+            reason: `durationMinutes must be a whole number from 1 to ${maxDurationMinutes}`,
+        };
     }
 
     const components = readList(raw.controllerComponents, controllerComponents, false);
@@ -180,8 +194,11 @@ export function validateGameManifest(
     };
 
     if (description !== undefined) {
-        if (typeof description !== 'string' || description.length > 200) {
-            return { ok: false, reason: 'description must be a string of at most 200 characters' };
+        if (typeof description !== 'string' || description.length > maxDescriptionLength) {
+            return {
+                ok: false,
+                reason: `description must be a string of at most ${maxDescriptionLength} characters`,
+            };
         }
         manifest.description = description;
     }

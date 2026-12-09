@@ -7,21 +7,29 @@ for the data it holds, see [Data model](data-model.md). Setup and scripts are in
 
 ## Module map
 
-| File                            | Role                                                            |
-| ------------------------------- | --------------------------------------------------------------- |
-| `src/server.ts`                 | Entry point: HTTP server, Socket.IO, catalogue loading, startup |
-| `src/api/routes.ts`             | `createApp({ catalogue, sdkBundlePath })`: `GET /` and the rest |
-| `src/api/gameFiles.ts`          | Routes `/games/<id>/...` and `/sdk/panic-control-sdk.js`        |
-| `src/config.ts`                 | Reads and validates environment variables                       |
-| `src/realtime/socketManager.ts` | All socket handlers and the grace-period timers                 |
-| `src/realtime/roomManager.ts`   | Map of rooms, room codes, inactivity cleanup                    |
-| `src/realtime/room.ts`          | `Room`: players, phase, selection, game                         |
-| `src/realtime/player.ts`        | `Player`                                                        |
-| `src/core/pseudoFilter.ts`      | Player name validation and profanity filter                     |
-| `src/core/utils.ts`             | Helpers                                                         |
-| `src/core/gameManifest.ts`      | Manifest validation                                             |
-| `src/core/messagePayload.ts`    | Validation of message `type` and `data`                         |
-| `src/games/catalogue.ts`        | `loadCatalogue` and the `Catalogue`                             |
+Folders by domain: `api/` (HTTP), `games/` (catalogue and manifests), `rooms/` (domain model, no
+socket), `realtime/` (Socket.IO handlers), `moderation/`, `core/` (payload checks, rate limiter).
+
+| File                                 | Role                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server.ts`                      | Entry point: HTTP server, Socket.IO, catalogue loading, startup                                                                     |
+| `src/config.ts`                      | Reads and validates every environment variable (the only file that does)                                                            |
+| `src/api/routes.ts`                  | `createApp({ catalogue, sdkBundlePath })`: `GET /` and the rest                                                                     |
+| `src/api/gameFiles.ts`               | Routes `/games/<id>/...` and `/sdk/panic-control-sdk.js`                                                                            |
+| `src/games/catalogue.ts`             | `Catalogue`                                                                                                                         |
+| `src/games/catalogueLoader.ts`       | `loadCatalogue`: reads the game packages of a folder                                                                                |
+| `src/games/manifestValidator.ts`     | Manifest validation                                                                                                                 |
+| `src/rooms/room.ts`, `room.types.ts` | `Room`: players, phase, selection, game, layouts; `PlayerInfo`                                                                      |
+| `src/rooms/player.ts`                | `Player`                                                                                                                            |
+| `src/rooms/roomManager.ts`           | Map of rooms, unique room codes, inactivity cleanup                                                                                 |
+| `src/rooms/ids.ts`                   | Room code and player id generation                                                                                                  |
+| `src/moderation/pseudoFilter.ts`     | Player name validation and profanity filter                                                                                         |
+| `src/core/messagePayload.ts`         | Validation of message `type`, `data` and labels, `readGameMessage`                                                                  |
+| `src/core/rateLimiter.ts`            | Token bucket                                                                                                                        |
+| `src/realtime/socketManager.ts`      | Registers every handler group on each new socket                                                                                    |
+| `src/realtime/realtimeManager.ts`    | Shared by handlers: `identify`, player list, catalogue, player view                                                                 |
+| `src/realtime/guards.ts`, `acks.ts`  | Shared checks (in a room, console, game running) and acknowledgements                                                               |
+| `src/realtime/handlers/*.ts`         | One file per domain: console, join, disconnect (grace timers), catalogue, game, messages, player labels, controller layout, latency |
 
 ## Startup sequence
 
@@ -30,10 +38,10 @@ for the data it holds, see [Data model](data-model.md). Setup and scripts are in
 2. Create the Express app with `createApp({ catalogue, sdkBundlePath })` and register the routes
    (see [HTTP routes](#http-routes)). If the SDK bundle file is missing, a warning is logged.
 3. Create the HTTP server.
-4. Create the Socket.IO `Server` with CORS open (`origin: '*'`) and
+4. Create the Socket.IO `Server` with CORS `origin: CORS_ORIGIN` (`*` by default) and
    `maxHttpBufferSize = MAX_MESSAGE_BYTES + 4096`.
 5. Create the `SocketManager` with the Socket.IO server and the catalogue.
-6. Listen on `PORT` (`process.env.PORT || 3000`, read in `server.ts` and not validated).
+6. Listen on `PORT`.
 
 ## HTTP routes
 
@@ -76,7 +84,10 @@ or is lower than 1 logs a warning and uses the default. The example file is `ser
 
 | Variable               | Default                            | Validation                                         | Effect                                                                              |
 | ---------------------- | ---------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `PORT`                 | `3000`                             | none                                               | HTTP and Socket.IO port                                                             |
+| `PORT`                 | `3000`                             | positive integer                                   | HTTP and Socket.IO port                                                             |
+| `CORS_ORIGIN`          | `*`                                | none                                               | Origins allowed to open a Socket.IO connection                                      |
+| `RECONNECT_GRACE_MS`   | `30000`                            | positive integer                                   | How long a disconnected console or player keeps its place                           |
+| `ROOM_INACTIVITY_MS`   | `900000` (15 min)                  | positive integer                                   | A room without activity for this long is closed                                     |
 | `MAX_PLAYERS_PER_ROOM` | `8`                                | positive integer                                   | Room capacity, and upper bound for a manifest's `maxPlayers`                        |
 | `MAX_MESSAGE_BYTES`    | `65536`                            | positive integer                                   | Limit for message `data` and base of the Socket.IO buffer size                      |
 | `GAMES_DIR`            | `../games`                         | resolved with `path.resolve(process.cwd(), value)` | Folder scanned for game packages; relative to the working directory                 |
@@ -115,9 +126,10 @@ Setup and the `.env` files are described in the [README](../../README.md). In `s
 | `npm test`      | Run the Vitest tests of the package        |
 
 `npm test` at the repository root runs every package. Tests live in `server/tests/`, mirroring
-`server/src/` (for example `src/realtime/room.ts` is tested in `tests/realtime/room.test.ts`).
-Socket end-to-end tests use the real SDK against a real server:
-`server/tests/realtime/socketManager.test.ts`. Game fixtures for the catalogue are in
+`server/src/` (for example `src/rooms/room.ts` is tested in `tests/rooms/room.test.ts`).
+Socket end-to-end tests use the real SDK against a real server: one file per domain in
+`server/tests/realtime/` (`connection`, `catalogue`, `gameLifecycle`, `messages`, ...), sharing
+`socketHarness.ts`. Game fixtures for the catalogue are in
 `server/tests/fixtures/games`.
 
 ## Known limitations

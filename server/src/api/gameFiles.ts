@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import type { Catalogue } from '../games/catalogue.js';
 
-export const GAME_CSP =
+export const gameCsp =
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
     "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; " +
     "connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; " +
@@ -79,7 +79,7 @@ export function setupGameFileRoutes(
             return;
         }
 
-        res.set('Content-Security-Policy', GAME_CSP);
+        res.set('Content-Security-Policy', gameCsp);
         res.sendFile(
             path.relative(gameDir, file),
             { root: gameDir, dotfiles: 'ignore' },

@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GAME_CSP } from '../../src/api/gameFiles.js';
+import { gameCsp } from '../../src/api/gameFiles.js';
 import { createApp } from '../../src/api/routes.js';
-import { loadCatalogue } from '../../src/games/catalogue.js';
+import { loadCatalogue } from '../../src/games/catalogueLoader.js';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/games');
 
@@ -62,8 +62,8 @@ describe('GET /games/:id/*path', () => {
         expect(res.headers.get('access-control-allow-origin')).toBe('*');
         expect(res.headers.get('x-content-type-options')).toBe('nosniff');
         expect(res.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
-        expect(res.headers.get('content-security-policy')).toBe(GAME_CSP);
-        expect(GAME_CSP).not.toContain('frame-ancestors');
+        expect(res.headers.get('content-security-policy')).toBe(gameCsp);
+        expect(gameCsp).not.toContain('frame-ancestors');
     });
 
     it('serves scripts as text/javascript', async () => {

@@ -1,13 +1,13 @@
 import { randomInt } from 'node:crypto';
 
 // No 0, O, 1 or I: players type the code on a phone, where those are easy to mix up
-export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const ROOM_CODE_LENGTH = 6;
+export const roomCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const roomCodeLength = 6;
 
 export function generateRoomCode(): string {
     let code = '';
-    for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
-        code += ROOM_CODE_ALPHABET.charAt(randomInt(ROOM_CODE_ALPHABET.length));
+    for (let i = 0; i < roomCodeLength; i++) {
+        code += roomCodeAlphabet.charAt(randomInt(roomCodeAlphabet.length));
     }
 
     return code;

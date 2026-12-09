@@ -1,36 +1,29 @@
-import { Room } from './room.js';
-import { generateRoomCode } from '../core/utils.js';
 import type { Server } from 'socket.io';
 import { ClientEvents } from 'common/events';
+import { roomInactivityMs } from '../config.js';
+import { generateRoomCode } from './ids.js';
+import { Room } from './room.js';
+
+// How often inactive rooms are looked for
+const cleanupIntervalMs = 60 * 1000;
 
 export class RoomManager {
-    private rooms: Map<string, Room>;
+    private rooms = new Map<string, Room>();
     private cleanupInterval: NodeJS.Timeout;
-    private readonly ROOM_INACTIVITY_THRESHOLD = 15 * 60 * 1000; // 15 minutes
-    private readonly ROOM_CLEANUP_INTERVAL = 60 * 1000; // 60 seconds
     private io: Server;
 
     constructor(io: Server) {
         this.io = io;
-        this.rooms = new Map<string, Room>();
-
         this.cleanupInterval = setInterval(() => {
-            this.cleanInactiveRooms(this.ROOM_INACTIVITY_THRESHOLD); // Exire après 15 minutes d'inactivité
-        }, 60 * 1000);
-
-        // DEBUG:
-        // this.cleanupInterval = setInterval(() => {
-        // this.cleanInactiveRooms(30 * 1000);
-        // }, 10 * 1000);
+            this.cleanInactiveRooms(roomInactivityMs);
+        }, cleanupIntervalMs);
     }
 
     private cleanInactiveRooms(inactivityThreshold: number): void {
         const now = Date.now();
         for (const [roomCode, room] of this.rooms.entries()) {
             if (now - room.lastActionTimestamp > inactivityThreshold) {
-                console.log(
-                    `Room ${roomCode} has been inactive for more than 15 minutes. Removing it.`,
-                );
+                console.log(`Room ${roomCode} has been inactive for too long. Removing it.`);
 
                 this.rooms.delete(roomCode);
 

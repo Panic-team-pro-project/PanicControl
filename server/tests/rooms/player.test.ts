@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Player } from '../../src/realtime/player.js';
+import { Player } from '../../src/rooms/player.js';
 
 describe('Player', () => {
     beforeEach(() => {

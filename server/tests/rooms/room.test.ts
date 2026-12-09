@@ -1,7 +1,7 @@
 import type { ControllerLayout } from 'common/controllerLayout';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Player } from '../../src/realtime/player.js';
-import { Room } from '../../src/realtime/room.js';
+import { Player } from '../../src/rooms/player.js';
+import { Room } from '../../src/rooms/room.js';
 
 function makePlayer(n: number, isHost = false): Player {
     return new Player(`socket-${n}`, `player-${n}`, `Player ${n}`, isHost);

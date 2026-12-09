@@ -1,12 +1,12 @@
 import type { Server } from 'socket.io';
 import { ClientEvents } from 'common/events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { generateRoomCode } from '../../src/core/utils.js';
-import { RoomManager } from '../../src/realtime/roomManager.js';
+import { generateRoomCode } from '../../src/rooms/ids.js';
+import { RoomManager } from '../../src/rooms/roomManager.js';
 
 // The real generator, wrapped so a test can force the codes it returns
-vi.mock('../../src/core/utils.js', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../../src/core/utils.js')>();
+vi.mock('../../src/rooms/ids.js', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../src/rooms/ids.js')>();
     return { ...actual, generateRoomCode: vi.fn(actual.generateRoomCode) };
 });
 

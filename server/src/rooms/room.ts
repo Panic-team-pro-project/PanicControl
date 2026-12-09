@@ -1,7 +1,8 @@
 import type { ControllerLayout, Direction } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
-import { MAX_PLAYERS_PER_ROOM } from '../config.js';
-import { Player } from './player.js';
+import { maxPlayersPerRoom } from '../config.js';
+import type { Player } from './player.js';
+import type { PlayerInfo, RoomPhase } from './room.types.js';
 
 export class Room {
     roomCode: string;
@@ -11,12 +12,12 @@ export class Room {
     isConnected: boolean = true;
     disconnectTimer?: NodeJS.Timeout | undefined;
     readonly maxPlayers: number;
-    phase: 'lobby' | 'playing' = 'lobby';
+    phase: RoomPhase = 'lobby';
     selectedGameId: string | null = null;
     game: GameInfo | null = null;
     controllerLayout: ControllerLayout | null = null;
 
-    constructor(roomCode: string, roomSocketId: string, maxPlayers: number = MAX_PLAYERS_PER_ROOM) {
+    constructor(roomCode: string, roomSocketId: string, maxPlayers: number = maxPlayersPerRoom) {
         this.roomCode = roomCode;
         this.roomSocketId = roomSocketId;
         this.players = [];
@@ -41,6 +42,7 @@ export class Room {
         }
         this.players.push(player);
         this.updateLastActionTimestamp();
+
         return true;
     }
 
@@ -49,14 +51,7 @@ export class Room {
         this.updateLastActionTimestamp();
     }
 
-    getPlayersInfos(): {
-        name: string;
-        playerId: string;
-        isConnected: boolean;
-        isHost: boolean;
-        role: string | null;
-        status: string | null;
-    }[] {
+    getPlayersInfos(): PlayerInfo[] {
         return this.players.map((player) => ({
             name: player.name,
             playerId: player.playerId,
@@ -90,6 +85,7 @@ export class Room {
         }
 
         this.selectedGameId = next;
+
         return true;
     }
 
@@ -122,12 +118,12 @@ export class Room {
 
     migrateHost(): Player | undefined {
         const newHost = this.players[0];
-        if (newHost) {
-            newHost.isHost = true;
-
-            return newHost;
-        } else {
+        if (!newHost) {
             console.log(`⚠️ Aucun joueur restant pour devenir l'hôte du salon ${this.roomCode}.`);
+            return undefined;
         }
+        newHost.isHost = true;
+
+        return newHost;
     }
 }

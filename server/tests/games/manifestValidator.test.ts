@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateGameManifest } from '../../src/core/gameManifest.js';
+import { validateGameManifest } from '../../src/games/manifestValidator.js';
 
 const valid = {
     id: 'color-rush',

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { generatePlayerId, generateRoomCode } from '../../src/core/utils.js';
+import { generatePlayerId, generateRoomCode } from '../../src/rooms/ids.js';
 
 afterEach(() => {
     vi.restoreAllMocks();
