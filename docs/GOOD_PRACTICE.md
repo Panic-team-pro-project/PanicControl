@@ -14,8 +14,9 @@ some of them automatically; the rest rely on review.
   not merged. No half-finished feature on `develop`.
 - **The server is the source of truth.** Clients display and request; the server decides identities,
   room state and game rules.
-- **One place for each thing.** Shared types and event names live in `common/`, configuration in
-  environment variables, decisions in ADRs. Nothing is copied between packages.
+- **One place for each thing.** Shared types, event names and protocol constants live in `common/`,
+  deployment settings in environment variables, decisions in ADRs. Nothing is copied between
+  packages.
 - **No dead code.** Don't commit commented-out code, unused imports or debug logs. Git keeps the
   history.
 - **No magic values.** Durations, limits and URLs go in named constants or configuration:
@@ -25,30 +26,65 @@ some of them automatically; the rest rely on review.
   if (this.players.length >= 2) {
 
   // Good
-  const MAX_PLAYERS_PER_ROOM = 8;
-  if (this.players.length >= MAX_PLAYERS_PER_ROOM) {
+  const maxPlayersPerRoom = 8;
+  if (this.players.length >= maxPlayersPerRoom) {
   ```
 
 - **Comments explain why, not what.** If a comment and the code disagree (`>= 2 // 8 players limit`),
   one of them is wrong: fix it.
 
-## 2. Naming
+## 2. Code style
 
-| Element                         | Convention         | Example                     |
-| ------------------------------- | ------------------ | --------------------------- |
-| Variables, functions, methods   | `camelCase`        | `generateRoomCode`          |
-| Classes, types, interfaces      | `PascalCase`       | `RoomManager`, `PlayerInfo` |
-| React components and their file | `PascalCase`       | `GameFrame.tsx`             |
-| Other TypeScript files          | `camelCase`        | `roomManager.ts`            |
-| Constants                       | `UPPER_SNAKE_CASE` | `ROOM_INACTIVITY_THRESHOLD` |
-| Socket event values             | `snake_case`       | `'player_joined'`           |
-| Booleans                        | `is`/`has`/`can`   | `isConnected`, `hasJoined`  |
-| Documentation files             | `UPPER_SNAKE_CASE` | `COMMIT_RULES.md`           |
-| ADR files                       | `NNNN-kebab-case`  | `0001-use-socket-io.md`     |
+ESLint enforces the rules marked ✓ (`eslint.codeRules.js`). They are errors in the packages already
+cleaned up and are reported everywhere by `npm run lint:cleanup`.
 
-Names describe what something is, not how it's implemented: `players`, not `playerArray`.
+### Naming
+
+| Element                              | Convention                 | Example                     |
+| ------------------------------------ | -------------------------- | --------------------------- |
+| Variables, functions, methods ✓      | `camelCase`                | `generateRoomCode`          |
+| Constants ✓                          | `camelCase`                | `roomInactivityThresholdMs` |
+| Enum-like objects ✓ and their keys ✓ | `PascalCase` / `camelCase` | `ServerEvents.joinRoom`     |
+| Classes, types, interfaces ✓         | `PascalCase`               | `RoomManager`, `PlayerInfo` |
+| React components and their file      | `PascalCase`               | `GameFrame.tsx`             |
+| Other TypeScript files               | `camelCase`                | `roomManager.ts`            |
+| Folders                              | `camelCase`                | `realtime/`, `types/`       |
+| Environment variables                | `UPPER_SNAKE_CASE`         | `MAX_PLAYERS_PER_ROOM`      |
+| Socket event values (on the wire)    | `snake_case`               | `'player_joined'`           |
+| Booleans                             | `is`/`has`/`can`           | `isConnected`, `hasJoined`  |
+| Documentation files                  | `UPPER_SNAKE_CASE`         | `COMMIT_RULES.md`           |
+| ADR files                            | `NNNN-kebab-case`          | `0001-use-socket-io.md`     |
+
+Names describe what something is, not how it's implemented: `players`, not `playerArray`. A name
+quoted in the code because something else imposes it (an HTTP header, a payload field) is exempt.
 
 Branch, commit and scope names follow [COMMIT_RULES.md](COMMIT_RULES.md).
+
+### Files and functions
+
+- **At most 300 lines per file** ✓ (blank lines and comments not counted, tests excluded). A bigger
+  file is split by responsibility, for example one socket handler file per domain.
+- **At most 75 lines per function** ✓, 100 in React components (`.tsx`).
+- **One class per file** ✓. The file is named after the class.
+- **Types apart from the code.** Types and interfaces used by several files go in a
+  `<module>.types.ts` file next to the module, or in the folder's `types/`. A small type used by a
+  single file may stay in it.
+- **Explicit types at module boundaries** ✓: exported functions declare their parameter and return
+  types. No `any` ✓.
+- **React components display; logic lives elsewhere.** State machines, parsing and computations go
+  in a hook (`hooks/`) or a plain module (`lib/`), where they can be unit-tested.
+- **No duplicates.** Before writing a constant, a type or a helper, look for it in `common/` and in
+  the package. Something needed by two packages moves to `common/`.
+
+### Configuration and constants
+
+- **Environment variables hold what changes between deployments**: ports, URLs, folders, limits an
+  operator may tune. They are documented in `.env.example`.
+- **Each package reads them in one place**, its `src/config.ts` ✓, which applies the defaults and
+  validates the values at startup. The rest of the code imports from `config.ts`.
+- **Protocol constants are not configuration.** Values both sides must agree on (bridge version,
+  timeouts, controller limits) are constants in `common/`. In `client_host`, remember that `VITE_*`
+  values are written into the bundle at build time: they are public and fixed until the next build.
 
 ## 3. Branching and pull requests
 
