@@ -1,27 +1,30 @@
+import type { JSX } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { TrafficEntry } from 'sdk';
 import { useLocation } from 'react-router-dom';
-import '../css/devtools_style.css';
+import './devtools.css';
 import DevOverlay from './overlay/DevOverlay';
 import { DevToolsContext, MessageLogContext } from './devToolsContext';
-import type { ConsoleDevSource, DevTools, LatencyView } from './devToolsContext';
-import { isDevShortcut, readDevMode, storeDevMode, tabStorage } from './devMode';
-import { GAME_SOURCE_ID, GAME_SOURCE_NAME } from './log/logEntries';
+import type { DevTools, LatencyView } from './devTools.types';
+import DevLauncher from './DevLauncher';
+import { useConsoleLink } from './useConsoleLink';
+import { useDevShortcut } from './useDevShortcut';
+import { readDevMode, storeDevMode, tabStorage } from './devMode';
+import { gameSourceId, gameSourceName } from './log/logEntries';
 import { useMessageLog } from './log/useMessageLog';
 import { useLatencyMonitor } from './latency/useLatencyMonitor';
 import { useVirtualControllers } from './simulator/useVirtualControllers';
 
-export default function DevToolsProvider({ children }: { children: ReactNode }) {
+export default function DevToolsProvider({ children }: { children: ReactNode }): JSX.Element {
     const { search } = useLocation();
     const [enabled, setEnabledState] = useState(() => readDevMode(search, tabStorage()));
     const [open, setOpen] = useState(false);
     const [consoleRoom, setConsoleRoom] = useState<string | null>(null);
     const [seenSearch, setSeenSearch] = useState(search);
-    const [consoleSdk, setConsoleSdk] = useState<ConsoleDevSource | null>(null);
-    const [connectedPlayers, setConnectedPlayers] = useState<LatencyView['players']>([]);
     const { record, ...log } = useMessageLog();
     const simulator = useVirtualControllers(record);
+    const { consoleSdk, connectedPlayers, registerConsole } = useConsoleLink(enabled, record);
 
     // Option to turn on developer mode
     if (search !== seenSearch) {
@@ -45,38 +48,14 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
         [removeAll],
     );
 
-    const registerConsole = useCallback((sdk: ConsoleDevSource) => {
-        setConsoleSdk(sdk);
-        return () => setConsoleSdk((current) => (current === sdk ? null : current));
-    }, []);
-
     const logGameTraffic = useCallback(
         (entry: TrafficEntry) => {
-            if (enabled) record(GAME_SOURCE_ID, GAME_SOURCE_NAME, entry);
+            if (enabled) {
+                record(gameSourceId, gameSourceName, entry);
+            }
         },
         [enabled, record],
     );
-
-    // Log the console page's messages while developer mode is on
-    useEffect(() => {
-        if (!enabled || !consoleSdk) return;
-        return consoleSdk.onTraffic((entry) => record('console', 'Console', entry));
-    }, [enabled, consoleSdk, record]);
-
-    useEffect(() => {
-        if (!enabled || !consoleSdk) return;
-        const stop = consoleSdk.onUpdatePlayers((players) =>
-            setConnectedPlayers(
-                players
-                    .filter((p) => p.isConnected)
-                    .map(({ playerId, name }) => ({ playerId, name })),
-            ),
-        );
-        return () => {
-            stop();
-            setConnectedPlayers([]);
-        };
-    }, [enabled, consoleSdk]);
 
     const playerIds = useMemo(() => connectedPlayers.map((p) => p.playerId), [connectedPlayers]);
     const stats = useLatencyMonitor(enabled ? consoleSdk : null, playerIds, open);
@@ -91,16 +70,7 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
         [entries, pause, setPaused, clear],
     );
 
-    // Command shortcut to toggle developer mode (Ctrl+Shift+D on Windows/Linux, Cmd+Shift+D on Mac)
-    useEffect(() => {
-        function onKeyDown(event: KeyboardEvent) {
-            if (!isDevShortcut(event)) return;
-            event.preventDefault();
-            setEnabled(!enabled);
-        }
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [enabled, setEnabled]);
+    useDevShortcut(enabled, setEnabled);
 
     const value = useMemo<DevTools>(
         () => ({
@@ -133,21 +103,11 @@ export default function DevToolsProvider({ children }: { children: ReactNode }) 
             {enabled && (
                 <MessageLogContext.Provider value={logView}>
                     <div className="devtools">
-                        <button
-                            type="button"
-                            className="devtools-launcher"
-                            aria-haspopup="dialog"
-                            aria-expanded={open}
-                            onClick={() => setOpen(true)}
-                        >
-                            🛠 Dev
-                            {simulator.controllers.length > 0 && (
-                                <span className="devtools-count">
-                                    {simulator.controllers.length}
-                                    <span className="devtools-sr-only"> manettes virtuelles</span>
-                                </span>
-                            )}
-                        </button>
+                        <DevLauncher
+                            open={open}
+                            controllerCount={simulator.controllers.length}
+                            onOpen={() => setOpen(true)}
+                        />
                         <DevOverlay />
                     </div>
                 </MessageLogContext.Provider>

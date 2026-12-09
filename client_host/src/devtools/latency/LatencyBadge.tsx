@@ -1,10 +1,11 @@
+import type { JSX } from 'react';
 import { useDevTools } from '../devToolsContext';
-import { EMPTY_STATS, formatAttempt, statusLabel, summarize, worst } from './latencyStats';
+import { emptyStats, formatAttempt, statusLabel, summarize, worst } from './latencyStats';
 
-export function LatencyBadge() {
+export function LatencyBadge(): JSX.Element {
     const { latency } = useDevTools();
     const summary = worst(
-        latency.players.map((p) => summarize(latency.stats[p.playerId] ?? EMPTY_STATS)),
+        latency.players.map((p) => summarize(latency.stats[p.playerId] ?? emptyStats)),
     );
     if (!summary) {
         return (

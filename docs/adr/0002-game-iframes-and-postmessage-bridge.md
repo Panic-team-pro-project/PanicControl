@@ -96,7 +96,7 @@ as the accessibility rules require.
 
 ### Heartbeat and watchdog
 
-Added on 2026-12-09. The console runs a pure watchdog (`client_host/src/lib/gameWatchdog.ts`,
+Added on 2026-12-09. The console runs a pure watchdog (`client_host/src/console/logic/gameWatchdog.ts`,
 plugged into `GameFrame.tsx`):
 
 - If the game does not send `bridge:ready` within 15 s after the iframe `load` event, it is stopped

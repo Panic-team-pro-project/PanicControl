@@ -24,8 +24,8 @@ All the code is in `client_host/src/devtools/`.
   `DevToolsContext` (`useDevTools()`). It renders the launcher button and `DevOverlay` only when the
   mode is on.
 - **Console registration.** The console page calls `registerConsole(sdk)` with its `ConsoleSDK` and
-  calls the returned function when it drops it (see `pages/Console.tsx`). The provider uses
-  that SDK to feed the log (`onTraffic`), to follow the connected players (`onUpdatePlayers`) and to
+  calls the returned function when it drops it (see `console/hooks/useConsoleSdk.ts`). The provider uses
+  that SDK (`useConsoleLink.ts`) to feed the log (`onTraffic`), to follow the connected players (`onUpdatePlayers`) and to
   measure latency. The context only asks for the four methods it needs (`ConsoleDevSource`). The
   console page also calls `useConsoleRoom(roomCode)` so the simulator can fill in the room code.
 - **Overlay** (`overlay/DevOverlay.tsx`): a draggable, non-modal `<dialog>` with three tabs. The
@@ -43,16 +43,16 @@ All the code is in `client_host/src/devtools/`.
   measures never fill the log or use this budget.
 - **Game bridge traffic.** The log also shows the console to game iframe traffic (postMessage)
   under the source "Jeu" (`GAME_SOURCE_ID` = `game`, `GAME_SOURCE_NAME`, in `log/logEntries.ts`).
-  `createGameBridge` (`lib/gameBridge.ts`) has an optional `onTraffic(entry: TrafficEntry)` option
+  `createGameBridge` (`console/logic/gameBridge/`) has an optional `onTraffic(entry: TrafficEntry)` option
   (same `TrafficEntry` shape as the SDK). It traces in `post()` (direction out, platform to game)
   and in `handleMessage()` (direction in, game to platform) after the envelope parsing and the
   source check, so messages refused with `NOT_ALLOWED` are logged too. A throwing listener never
-  breaks the bridge. `GameFrame` takes an optional `onTraffic` prop; `Console.tsx` passes
+  breaks the bridge. `GameFrame` takes an optional `onTraffic` prop; `ConsolePage.tsx` passes
   `logGameTraffic` from the context (`DevTools.logGameTraffic`), which records only while developer
   mode is on. The entry `data` is the envelope without `source`, `version` and `event`:
   `{ kind, id?, payload?, error? }`. A game action relayed to the server shows twice on purpose, as
   "Jeu" (bridge) and as "Console" (socket), to see where a message gets lost.
-  - Filtering and limiting are pure logic in `lib/bridgeTraffic.ts`. `BRIDGE_IGNORED_EVENTS` keeps
+  - Filtering and limiting are pure logic in `console/logic/bridgeTraffic.ts`. `BRIDGE_IGNORED_EVENTS` keeps
     ping and pong out, like the SDK's `onTraffic`: `ping_server`, `ping_player`, `latency_pong` and
     the watchdog heartbeat `bridge:ping` / `bridge:pong`. `createBridgeTrafficLimiter` allows at
     most 10 entries per second per key and 100 per second overall (same global cap as the SDK).
@@ -138,11 +138,11 @@ How to read it:
 
 ## Adding a tab
 
-1. Add an entry to `TABS` in `overlay/DevOverlay.tsx` (`id`, `label`). Arrow keys, Home and End
-   already move between tabs, whatever the number of entries.
-2. Add a `<section id="devtools-panel-<id>" role="tabpanel" aria-labelledby="devtools-tab-<id>"
-hidden={tab !== '<id>'}>` with the panel component. All panels stay mounted, so keep their
-   effects cheap or tied to `open`.
+1. Add the id to `DevTabId` (`overlay/overlay.types.ts`) and an entry to `devTabs` in
+   `overlay/tabNavigation.ts` (`id`, `label`). Arrow keys, Home and End already move between tabs,
+   whatever the number of entries.
+2. Add a `<TabPanel id="<id>" tab={tab}>` with the panel component in `overlay/DevPanels.tsx`. All
+   panels stay mounted, so keep their effects cheap or tied to `open`.
 3. Get the data from `useDevTools()`. If the tab needs state that must survive closing the overlay,
    put it in `DevToolsProvider`, not in the panel.
 4. Accessibility: touch targets of at least 44 x 44 px, keyboard access for everything, a text
@@ -152,22 +152,24 @@ hidden={tab !== '<id>'}>` with the panel component. All panels stay mounted, so 
 
 ## File map
 
-| Path (in `client_host/src/devtools/`)          | Role                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| `DevToolsProvider.tsx`                         | State, shortcut, console registration, launcher, overlay     |
-| `devToolsContext.ts`                           | Context, `useDevTools`, `useConsoleRoom`, `ConsoleDevSource` |
-| `devMode.ts`                                   | URL flag, `sessionStorage`, shortcut test                    |
-| `overlay/`                                     | Dialog, tabs, drag and keyboard move, pop-out windows        |
-| `simulator/`                                   | Virtual controllers (real `ControllerSDK`) and their boxes   |
-| `log/`                                         | Message log, filter, pause, export, game error line          |
-| `simulator/VirtualGameControls.tsx`            | Game-chosen controller layout in a virtual controller        |
-| `latency/useLatencyMonitor.ts`                 | Measure loop (1 s tick, timeout, rotation)                   |
-| `latency/latencyStats.ts`                      | Window, average, estimate, status, worst player              |
-| `latency/LatencyPanel.tsx`, `LatencyBadge.tsx` | Table and header badge                                       |
+| Path (in `client_host/src/devtools/`)          | Role                                                                                            |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DevToolsProvider.tsx`                         | State, launcher (`DevLauncher.tsx`), overlay                                                    |
+| `useConsoleLink.ts`, `useDevShortcut.ts`       | Console registration and its log/players; Ctrl+Shift+D                                          |
+| `devToolsContext.ts`, `devTools.types.ts`      | Context, `useDevTools`, `useConsoleRoom`; `ConsoleDevSource`                                    |
+| `devMode.ts`                                   | URL flag, `sessionStorage`, shortcut test                                                       |
+| `overlay/`                                     | Dialog, tabs (`DevTabs`, `DevPanels`), drag (`useOverlayDrag`), pop-out windows                 |
+| `simulator/`                                   | Virtual controllers (`useControllerConnections`: one real `ControllerSDK` each) and their boxes |
+| `log/`                                         | Message log, filters (`LogFilters`), pause, export, game error line                             |
+| `simulator/VirtualGameControls.tsx`            | Game-chosen controller layout in a virtual controller                                           |
+| `latency/useLatencyMonitor.ts`                 | Measure loop (1 s tick, timeout, rotation)                                                      |
+| `latency/latencyStats.ts`                      | Window, average, estimate, status, worst player                                                 |
+| `latency/LatencyPanel.tsx`, `LatencyBadge.tsx` | Table and header badge                                                                          |
 
-Outside `devtools/`: `client_host/src/lib/gameBridge.ts` (`onTraffic` hook on `createGameBridge`),
-`client_host/src/lib/bridgeTraffic.ts` (ignored events, `trafficKey`, rate limiter) and
-`client_host/src/components/GameFrame.tsx` (`onTraffic` prop, passed by `pages/Console.tsx`).
+Outside `devtools/`: `client_host/src/console/logic/gameBridge/` (`onTraffic` hook on `createGameBridge`,
+traced in `bridgePoster.ts`),
+`client_host/src/console/logic/bridgeTraffic.ts` (ignored events, `trafficKey`, rate limiter) and
+`client_host/src/console/components/GameFrame.tsx` (`onTraffic` prop, passed by `console/ConsolePage.tsx`).
 
 Server side: `handleLatency` in `server/src/realtime/socketManager.ts` and
 `server/src/core/rateLimiter.ts`. SDK side: `sdk/src/console/latencyMeter.ts`, `sdk/src/controller/controllerSDK.ts`,

@@ -80,8 +80,8 @@ Event details, payloads and sequence diagrams are in [Real-time protocol](realti
 
 ## Game iframe and bridge
 
-When the host starts a game, the console page (`client_host/src/pages/Console.tsx`) renders
-`GameFrame` (`client_host/src/components/GameFrame.tsx`): a full-screen
+When the host starts a game, the console page (`client_host/src/console/ConsolePage.tsx`, state in `client_host/src/console/`) renders
+`GameFrame` (`client_host/src/console/components/GameFrame.tsx`): a full-screen
 `<iframe sandbox="allow-scripts">` titled with the game name, loading `GameInfo.screenUrl`
 (`/games/<id>/screen.html`, served by the server). There is no `allow-same-origin`, so the page has
 an opaque origin: no access to the platform's cookies, `localStorage` or DOM. Focus moves into the
@@ -89,7 +89,7 @@ iframe when it loads. On `game_stopped` the iframe is removed, focus returns to 
 jeux" heading, and an `aria-live` region announces the start ("Partie lancée : X") and the stop
 ("Partie terminée, retour au catalogue").
 
-The bridge (`client_host/src/lib/gameBridge.ts`) is pure logic. It only handles messages whose
+The bridge (`client_host/src/console/logic/gameBridge/`: `createGameBridge`, request checks in `gameRequests.ts`) is pure logic. It only handles messages whose
 `event.source` is the iframe's window and that pass `parseBridgeMessage` (`common/bridge/bridgeParsers.ts`). It
 relays the allowlisted game events (`gameAllowedEvents`: `broadcast_message`,
 `send_private_message`, `set_player_role`, `set_player_status`, `ping_server`, `ping_player`) to the
@@ -161,7 +161,7 @@ server, the SDK and the web app, in that order.
 | `compose.dev.yaml` (develop) | `server` with `tsx watch`, `web` with the Vite dev server               | `${SERVER_PORT:-3000}`, `${VITE_PORT:-5173}` |
 
 - `web` waits for the `server` healthcheck. The server container reads an optional `server/.env`.
-- The `VITE_SERVER_URL`, `VITE_PUBLIC_URL` and `VITE_SDK_DEBUG` variables are build arguments of the
+- The `VITE_SERVER_URL`, `VITE_PUBLIC_URL`, `VITE_SDK_DEBUG` and `VITE_GAME_LOAD_TIMEOUT_MS` variables are build arguments of the
   web image, written into the JavaScript at build time. Change them, then rebuild.
 - `server/Dockerfile` has a build stage and a runtime stage. It copies `common/` and `games/`, runs
   as the unprivileged user `node`, exposes 3000 and starts `node dist/server.mjs`.

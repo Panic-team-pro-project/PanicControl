@@ -3,7 +3,7 @@
 // eslint.cleanup.config.js reports them as warnings everywhere (`npm run lint:cleanup`).
 
 /** Packages already cleaned up: the code rules are errors there. Add each package once it is done. */
-export const cleanedPackages = ['common', 'server', 'sdk'];
+export const cleanedPackages = ['common', 'server', 'sdk', 'client_host'];
 
 /** Source files of a package (tests and config files excluded). */
 export function sourceFiles(pkg) {
@@ -73,7 +73,11 @@ export function codeRulesConfigs(packages, level) {
         return [];
     }
     return [
-        { files: packages.flatMap(sourceFiles), ignores: ['**/tests/**'], rules: codeRules(level) },
+        {
+            files: packages.flatMap(sourceFiles),
+            ignores: ['**/tests/**', '**/*.d.ts'],
+            rules: codeRules(level),
+        },
         { files: packages.map((pkg) => `${pkg}/src/**/*.tsx`), rules: componentRules(level) },
         {
             files: configFiles,

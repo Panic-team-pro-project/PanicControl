@@ -15,7 +15,7 @@ developers who add a new type.
    again after `PLAYER_STATE` on reconnection or late join, and clears everything when the game
    stops or another one starts.
 4. `ControllerSDK` exposes `controllerLayout` and `onControllerLayout(cb)`.
-5. `client_host/src/controller/ControllerLayoutView.tsx` renders the layout through the registry
+5. `client_host/src/controller/components/ControllerLayoutView.tsx` renders the layout through the registry
    (`controllerRegistry.tsx`, `type` to component) and announces changes in an `aria-live` region.
 6. The registry builds each component's own props from the spec. The component sends its action,
    either itself with `sdk.sendAction(<type>, { id, ... })` or through a callback.
@@ -37,13 +37,14 @@ developers who add a new type.
    validators, so the new type is checked as soon as step 1 is done.
 4. **SDK**: types are re-exported in `sdk/src/index.ts`; add the new exports if any, then rebuild
    (`cd sdk && npm run build`).
-5. **Component**: create it in `client_host/src/components/controller/` with its own props. It may
-   take the `ControllerSDK` and call `sdk.sendAction(<type>, { id, ... })` itself, or expose
-   callbacks. Put its CSS in `client_host/src/css/`.
-6. **Registry**: add a per-type render function in `client_host/src/controller/controllerRegistry.tsx`
+5. **Component**: create a folder `client_host/src/controller/widgets/<type>/` holding the
+   component, its hooks, its pure logic and its CSS (no sub-folders). It may take the
+   `ControllerSDK` and call `sdk.sendAction(<type>, { id, ... })` itself, or expose callbacks.
+   Continuous inputs go through `createRateLimiter` (`controller/logic/rateLimiter.ts`).
+6. **Registry**: add a per-type render function in `client_host/src/controller/logic/controllerRegistry.tsx`
    receiving `{ spec, sdk, disabled }` and building the component's props (the map is
    typed to be exhaustive: it does not compile while a type is missing) and add its label in
-   `client_host/src/controller/controllerLayoutUi.ts`, with a test.
+   `client_host/src/controller/logic/controllerLayoutUi.ts`, with a test.
 7. **Docs**: document it in [controller layouts](../game-dev/controller-layouts.md) (format and
    action tables), the [SDK reference](../game-dev/sdk-reference.md) if needed, and the CHANGELOG.
 

@@ -54,6 +54,7 @@ services:
     environment:
       # Vite also reads VITE_ variables from the process environment
       VITE_SDK_DEBUG: ${VITE_SDK_DEBUG:-}
+      VITE_GAME_LOAD_TIMEOUT_MS: ${VITE_GAME_LOAD_TIMEOUT_MS:-}
     ports:
       - '${VITE_PORT:-5173}:5173'
     healthcheck:

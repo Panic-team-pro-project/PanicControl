@@ -222,8 +222,8 @@ What exists:
   `npx http-server sdk --cors`, then open `/examples/host.html`. A sandboxed iframe has an opaque
   origin, so the server of the bundle and of the game files must send `Access-Control-Allow-Origin`.
 
-- The platform side of the bridge in the web app (`client_host/src/lib/gameBridge.ts`,
-  `components/GameFrame.tsx`): it loads the iframe, answers `bridge:ready`, relays events and enforces
+- The platform side of the bridge in the web app (`client_host/src/console/logic/gameBridge/`,
+  `console/components/GameFrame.tsx`): it loads the iframe, answers `bridge:ready`, relays events and enforces
   the allowlist.
 
 The server serves `/games/<id>/...` and `/sdk/panic-control-sdk.js`. The decision, the alternatives
@@ -233,10 +233,10 @@ and the launch flow are in [ADR 0002](../adr/0002-game-iframes-and-postmessage-b
 
 ## Game watchdog
 
-The console watches the game iframe with a pure watchdog (`client_host/src/lib/gameWatchdog.ts`),
+The console watches the game iframe with a pure watchdog (`client_host/src/console/logic/gameWatchdog.ts`),
 plugged into `GameFrame.tsx`. Three checks, all stopping the game with a reason:
 
-- **Load timeout**: the game must send `bridge:ready` within 15 s after the iframe `load` event,
+- **Load timeout**: the game must send `bridge:ready` within 15 s (`VITE_GAME_LOAD_TIMEOUT_MS`) after the iframe `load` event,
   otherwise the game is stopped with reason `timeout`. The SDK sends `bridge:ready` by itself when the
   game creates `new ConsoleSDK()`.
 - **Heartbeat**: once ready, the platform sends `bridge:ping` every 5 s and the `PostMessageChannel`

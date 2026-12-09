@@ -1,10 +1,11 @@
+import type { JSX } from 'react';
 import { Routes, Route, Link } from 'react-router-dom';
-import Home from './pages/Home';
-import Console from './pages/Console';
-import Controller from './pages/Controller';
+import Home from './home/HomePage';
+import Console from './console/ConsolePage';
+import Controller from './controller/ControllerPage';
 import DevToolsProvider from './devtools/DevToolsProvider';
 
-export default function App() {
+export default function App(): JSX.Element {
     return (
         <DevToolsProvider>
             <header className="navbar">

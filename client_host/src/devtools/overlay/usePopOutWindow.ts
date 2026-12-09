@@ -1,17 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-
-export interface PopOut {
-    win: Window;
-    /** Where to render*/
-    container: HTMLElement;
-}
-
-export interface PopOutWindow {
-    popOut: PopOut | null;
-    blocked: boolean;
-    open: () => void;
-    close: () => void;
-}
+import type { PopOut, PopOutWindow } from './overlay.types';
 
 export function usePopOutWindow(name: string, title: string): PopOutWindow {
     const [popOut, setPopOut] = useState<PopOut | null>(null);

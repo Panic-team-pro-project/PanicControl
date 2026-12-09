@@ -1,11 +1,8 @@
 import type { Server } from 'socket.io';
 import { ClientEvents } from 'common/events';
-import { roomInactivityMs } from '../config.js';
+import { roomCleanupIntervalMs, roomInactivityMs } from '../config.js';
 import { generateRoomCode } from './ids.js';
 import { Room } from './room.js';
-
-// How often inactive rooms are looked for
-const cleanupIntervalMs = 60 * 1000;
 
 export class RoomManager {
     private rooms = new Map<string, Room>();
@@ -16,7 +13,7 @@ export class RoomManager {
         this.io = io;
         this.cleanupInterval = setInterval(() => {
             this.cleanInactiveRooms(roomInactivityMs);
-        }, cleanupIntervalMs);
+        }, roomCleanupIntervalMs);
     }
 
     private cleanInactiveRooms(inactivityThreshold: number): void {

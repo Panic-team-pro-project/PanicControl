@@ -1,6 +1,6 @@
-import type { LogEntry } from './logEntries';
+import type { LogEntry } from './log.types';
 
-export function exportEntries(entries: LogEntry[], doc: Document) {
+export function exportEntries(entries: LogEntry[], doc: Document): void {
     const json = JSON.stringify(
         entries.map(({ time, source, direction, event, data }) => ({
             time: new Date(time).toISOString(),

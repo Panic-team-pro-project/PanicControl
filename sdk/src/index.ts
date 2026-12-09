@@ -58,6 +58,8 @@ export {
     parseBridgeError,
     parseBridgeMessage,
 } from 'common/bridge';
+// Payload checks, for the platform page that validates what a game sends over the bridge.
+export { isNonEmptyString, isPlainObject, isStringOrNull } from 'common/validation';
 export { ClientEvents, ServerEvents };
 export type { PlayerListInfo } from './console/console.types.js';
 export type { ConsoleSDKOptions, ControllerSDKOptions };

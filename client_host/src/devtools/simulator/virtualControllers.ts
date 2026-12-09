@@ -1,21 +1,6 @@
-import type { ControllerSDK } from 'sdk';
+import type { ControllerPhase, VirtualController } from './simulator.types';
 
-export type ControllerPhase = 'joining' | 'joined' | 'offline' | 'failed';
-
-export interface VirtualController {
-    id: number;
-    name: string;
-    roomCode: string;
-    playerId: string | null;
-    phase: ControllerPhase;
-    connected: boolean;
-    isHost: boolean;
-    consoleOnline: boolean;
-    error: string;
-    sdk: ControllerSDK | null;
-}
-
-export const PHASE_LABELS: Record<ControllerPhase, string> = {
+export const phaseLabels: Record<ControllerPhase, string> = {
     joining: 'Connexion…',
     joined: 'En ligne',
     offline: 'Connexion coupée',

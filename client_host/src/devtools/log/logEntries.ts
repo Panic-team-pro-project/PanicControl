@@ -1,52 +1,35 @@
 import { BridgeEvents } from 'sdk';
-import type { TrafficDirection, TrafficEntry } from 'sdk';
+import type { TrafficDirection } from 'sdk';
+import type { LogEntry, LogFilter, LogSource, ReceivedMessage } from './log.types';
 
-export interface LogEntry extends TrafficEntry {
-    id: number;
-    /** Stable key of the SDK that saw it: `console`, or `controller-<id>` for a virtual one. */
-    sourceId: string;
-    /** Name shown in the log: "Console" or the controller's name. */
-    source: string;
-}
-
-export const GAME_SOURCE_ID = 'game';
-export const GAME_SOURCE_NAME = 'Jeu';
+export const gameSourceId = 'game';
+export const gameSourceName = 'Jeu';
 
 export function isGameError(entry: LogEntry): boolean {
     return (
-        entry.sourceId === GAME_SOURCE_ID &&
+        entry.sourceId === gameSourceId &&
         entry.event === BridgeEvents.error &&
         entry.direction === 'in'
     );
 }
 
-export interface LogFilter {
-    sourceId: string;
-    direction: TrafficDirection | '';
-    event: string;
-}
+export const maxLogEntries = 500;
 
-export const MAX_LOG_ENTRIES = 500;
+export const noFilter: LogFilter = { sourceId: '', direction: '', event: '' };
 
-export const NO_FILTER: LogFilter = { sourceId: '', direction: '', event: '' };
-
-export const DIRECTION_SYMBOLS: Record<TrafficDirection, string> = {
+export const directionSymbols: Record<TrafficDirection, string> = {
     in: '↓',
     out: '↑',
     system: '●',
 };
 
-export const DIRECTION_LABELS: Record<TrafficDirection, string> = {
+export const directionLabels: Record<TrafficDirection, string> = {
     in: 'Reçu',
     out: 'Envoyé',
     system: 'Connexion',
 };
 
-export function appendEntry(
-    entries: LogEntry[],
-    entry: LogEntry,
-    max = MAX_LOG_ENTRIES,
-): LogEntry[] {
+export function appendEntry(entries: LogEntry[], entry: LogEntry, max = maxLogEntries): LogEntry[] {
     const next = [...entries, entry];
     return next.length > max ? next.slice(next.length - max) : next;
 }
@@ -66,7 +49,7 @@ export function filterEntries(entries: LogEntry[], filter: LogFilter): LogEntry[
     );
 }
 
-export function sourcesOf(entries: LogEntry[]): { sourceId: string; source: string }[] {
+export function sourcesOf(entries: LogEntry[]): LogSource[] {
     const names = new Map<string, string>();
     for (const entry of entries) names.set(entry.sourceId, entry.source);
     return [...names].map(([sourceId, source]) => ({ sourceId, source }));
@@ -87,13 +70,6 @@ export function formatTime(time: number): string {
     const date = new Date(time);
     const pad = (value: number, size = 2) => String(value).padStart(size, '0');
     return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
-}
-
-export interface ReceivedMessage {
-    id: number;
-    type: string;
-    data: unknown;
-    isPrivate: boolean;
 }
 
 export function receivedMessages(

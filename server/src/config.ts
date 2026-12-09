@@ -48,6 +48,8 @@ export const reconnectGraceMs = readInteger('RECONNECT_GRACE_MS', 30_000);
 
 export const roomInactivityMs = readInteger('ROOM_INACTIVITY_MS', 15 * 60 * 1000);
 
+export const roomCleanupIntervalMs = readInteger('ROOM_CLEANUP_INTERVAL_MS', 60 * 1000);
+
 export const gamesDir = readPath('GAMES_DIR', '../games');
 
 export const sdkBundlePath = readPath('SDK_BUNDLE_PATH', '../sdk/dist/panic-control-sdk.js');

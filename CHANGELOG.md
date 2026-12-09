@@ -9,8 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Web app: code organised by domain (`home/`, `console/`, `controller/`, `devtools/`, `shared/`), each split into `components/`, `hooks/` and `logic/`, with one folder per controller widget (`controller/widgets/<type>/`, CSS included) and tests mirroring `src/`; types in `*.types.ts`; the controls share one send rate limiter (`controller/logic/rateLimiter.ts`). No behaviour change. Unused template assets, unused CSS files and the unused `@use-gesture/react` dependency removed.
+- SDK: re-exports `isPlainObject`, `isNonEmptyString` and `isStringOrNull` from `common/validation` for the platform page (the web app no longer keeps its own copies).
+- Code rules: `client_host` now follows the code rules as errors.
 - SDK: code split into `channels/`, `console/`, `controller/` and `shared/` with a common `BaseSDK`; no public API change. `PlayerListInfo` is now the shared `PlayerInfo` type of `common/players` (same shape), also used by the server and the bridge.
 - Server: new optional settings `CORS_ORIGIN` (default `*`), `RECONNECT_GRACE_MS` (default 30000) and `ROOM_INACTIVITY_MS` (default 900000) in `server/.env`; `PORT` is now validated like the other numbers.
+- Settings: new optional `ROOM_CLEANUP_INTERVAL_MS` in `server/.env` (default 60000) and `VITE_GAME_LOAD_TIMEOUT_MS` for the web app (default 15000, build time); `SDK_BUNDLE_PATH`, `VITE_PORT` and `VITE_SDK_DEBUG` are now documented in the `.env.example` files.
 - Server: code split by domain (`games/`, `rooms/`, `moderation/`, `realtime/handlers/`), no behaviour change.
 - SDK (breaking): exported constants and enum-like keys are now camelCase, the protocol values do not change. `ServerEvents.JOIN_ROOM` → `ServerEvents.joinRoom`, `ErrorCodes.NOT_HOST` → `ErrorCodes.notHost` (value still `'NOT_HOST'`), `BridgeEvents.READY` → `BridgeEvents.ready`, `GAME_STOP_REASONS` → `gameStopReasons`, `CONTROLLER_COMPONENTS` → `controllerComponents`, `ACCESSIBILITY_FEATURES` → `accessibilityFeatures`, `DIRECTIONS` → `directions`, `LAYOUT_COMPONENT_TYPES` → `layoutComponentTypes`, `LAYOUT_LIMITS` → `layoutLimits`, `BRIDGE_SOURCE` / `BRIDGE_VERSION` → `bridgeSource` / `bridgeVersion`.
 - Common: one folder per module (`events`, `gameStop`, `gameManifest`, `bridge`, `controllerLayout`, `validation`), each with an `index.ts` public API and its types in `*.types.ts` files; imports become `common/<module>` (`import { ServerEvents } from 'common/events'`).

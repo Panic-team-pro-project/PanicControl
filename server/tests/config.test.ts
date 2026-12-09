@@ -114,9 +114,15 @@ describe('SDK_BUNDLE_PATH', () => {
     });
 });
 
-describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS and ROOM_INACTIVITY_MS', () => {
+describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS, ROOM_INACTIVITY_MS and ROOM_CLEANUP_INTERVAL_MS', () => {
     it('use their defaults when the variables are not set', async () => {
-        for (const name of ['PORT', 'CORS_ORIGIN', 'RECONNECT_GRACE_MS', 'ROOM_INACTIVITY_MS']) {
+        for (const name of [
+            'PORT',
+            'CORS_ORIGIN',
+            'RECONNECT_GRACE_MS',
+            'ROOM_INACTIVITY_MS',
+            'ROOM_CLEANUP_INTERVAL_MS',
+        ]) {
             vi.stubEnv(name, '');
         }
 
@@ -126,6 +132,7 @@ describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS and ROOM_INACTIVITY_MS', () => {
         expect(config.corsOrigin).toBe('*');
         expect(config.reconnectGraceMs).toBe(30_000);
         expect(config.roomInactivityMs).toBe(15 * 60 * 1000);
+        expect(config.roomCleanupIntervalMs).toBe(60 * 1000);
     });
 
     it('come from the environment', async () => {
@@ -133,6 +140,7 @@ describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS and ROOM_INACTIVITY_MS', () => {
         vi.stubEnv('CORS_ORIGIN', ' http://192.168.1.20:8080 ');
         vi.stubEnv('RECONNECT_GRACE_MS', '5000');
         vi.stubEnv('ROOM_INACTIVITY_MS', '60000');
+        vi.stubEnv('ROOM_CLEANUP_INTERVAL_MS', '10000');
 
         const config = await import('../src/config.js');
 
@@ -140,5 +148,6 @@ describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS and ROOM_INACTIVITY_MS', () => {
         expect(config.corsOrigin).toBe('http://192.168.1.20:8080');
         expect(config.reconnectGraceMs).toBe(5000);
         expect(config.roomInactivityMs).toBe(60000);
+        expect(config.roomCleanupIntervalMs).toBe(10000);
     });
 });

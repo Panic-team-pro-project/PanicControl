@@ -74,7 +74,8 @@ Branch, commit and scope names follow [COMMIT_RULES.md](COMMIT_RULES.md).
 - **Explicit types at module boundaries** ✓: exported functions declare their parameter and return
   types. No `any` ✓.
 - **React components display; logic lives elsewhere.** State machines, parsing and computations go
-  in a hook (`hooks/`) or a plain module (`lib/`), where they can be unit-tested.
+  in a hook (`useXxx.ts`, next to the component or in `hooks/`) or a plain module (`lib/`), where
+  they can be unit-tested. A page is a short component that composes hooks and smaller components.
 - **No duplicates.** Before writing a constant, a type or a helper, look for it in `common/` and in
   the package. Something needed by two packages moves to `common/`.
 
