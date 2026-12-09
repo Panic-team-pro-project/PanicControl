@@ -1,6 +1,7 @@
 import type { BridgeErrorCode, bridgeSource, bridgeVersion } from './bridge.js';
 import type { ErrorCode } from '../events/index.js';
 import type { GameManifest } from '../gameManifest/index.js';
+import type { PlayerInfo } from '../players/index.js';
 
 export type BridgeError = {
     code: ErrorCode | BridgeErrorCode;
@@ -21,14 +22,8 @@ export type BridgeMessage =
     | (BridgeBase & { kind: 'request'; id: string })
     | (BridgeBase & { kind: 'response'; id: string; error?: BridgeError });
 
-export type BridgePlayer = {
-    name: string;
-    playerId: string;
-    isConnected: boolean;
-    isHost: boolean;
-    role: string | null;
-    status: string | null;
-};
+/** A player in a bridge snapshot: the same shape as the console's player list. */
+export type BridgePlayer = PlayerInfo;
 
 export type BridgeSnapshot = {
     game: GameManifest;

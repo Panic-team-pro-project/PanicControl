@@ -79,15 +79,15 @@ classDiagram
     PostMessageChannel --> WindowParent : postMessage
 ```
 
-`Channel` (`sdk/src/channel.ts`) is the transport interface, exported from the SDK. Each
-implementation has its own file, and `sdk/src/channelFactory.ts` holds `selectChannel`, which picks
+`Channel` (`sdk/src/channels/channel.ts`) is the transport interface, exported from the SDK. Each
+implementation has its own file, and `sdk/src/channels/channelFactory.ts` holds `selectChannel`, which picks
 the channel of `ConsoleSDK`. Passing a
 `channel` option to a constructor plugs another transport; `disconnect()` also closes it. It is
 called a channel, not a transport, because "transport" already means WebSocket or polling in
 Socket.IO. Two implementations exist, both internal and not exported:
 
-- `SocketChannel` (`sdk/src/socketChannel.ts`) wraps the socket.io-client socket. It is used when `serverUrl` is given.
-- `PostMessageChannel` (`sdk/src/postMessageChannel.ts`) talks to `window.parent` with `postMessage`
+- `SocketChannel` (`sdk/src/channels/socketChannel.ts`) wraps the socket.io-client socket. It is used when `serverUrl` is given.
+- `PostMessageChannel` (`sdk/src/channels/postMessageChannel.ts`) talks to `window.parent` with `postMessage`
   and the envelope of `common/bridge/bridge.types.ts`. It is used by `ConsoleSDK` only, inside a game's screen page; its `id` is always `undefined`. It
   accepts only
   messages sent by the parent that pass `parseBridgeMessage`, refuses events a game may not use
@@ -97,7 +97,7 @@ Socket.IO. Two implementations exist, both internal and not exported:
   `connect`). See the [postMessage bridge](realtime-protocol.md#postmessage-bridge).
 
 The latency filtering and the 100 entries per second limit of `onTraffic` are shared by both in
-`sdk/src/traffic.ts`.
+`sdk/src/channels/trafficRecorder.ts`.
 
 `ConsoleSDKCore` holds the console logic and does not import Socket.IO. The npm entry (`index.ts`)
 exports `ConsoleSDK`, a subclass that adds the Socket.IO factory, and `ControllerSDK` (Socket.IO

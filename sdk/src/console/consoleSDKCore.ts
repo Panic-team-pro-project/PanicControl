@@ -1,21 +1,14 @@
 import { ClientEvents, ServerEvents } from 'common/events';
-import type { GameStopReason, StopGamePayload } from 'common/gameStop';
 import type { ControllerLayout } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
-import { selectChannel } from './channelFactory.js';
-import type { Channel } from './channel.js';
-import type { SocketFactory } from './channelFactory.js';
-import { PanicControlError } from './errors.js';
-import { readStopReason } from './gameStop.js';
-import { resolveCatalogueUrls, resolveGameUrl, resolveOptionalGameUrl } from './gameUrls.js';
-import type { ConsoleSDKOptions, PlayerListInfo } from './Types/consoleTypes.js';
-import type {
-    CatalogueState,
-    DataArgs,
-    EventKey,
-    MessageMap,
-    TrafficEntry,
-} from './Types/sharedTypes.js';
+import type { GameStopReason, StopGamePayload } from 'common/gameStop';
+import { selectChannel, type SocketFactory } from '../channels/channelFactory.js';
+import { BaseSDK } from '../shared/baseSDK.js';
+import { resolveCatalogueUrls } from '../shared/gameUrls.js';
+import { messagePayload } from '../shared/messagePayload.js';
+import type { CatalogueState, DataArgs, EventKey, MessageMap } from '../shared/shared.types.js';
+import type { ConsoleSDKOptions, PlayerListInfo } from './console.types.js';
+import { LatencyMeter } from './latencyMeter.js';
 
 /**
  * Screen side of a game: creates the room, sees the players, receives their actions and talks
@@ -24,34 +17,24 @@ import type {
  * @typeParam A Actions the controllers send, as `{ eventName: dataType }` (`void` for no data).
  * @typeParam M Messages the screen sends to the controllers, same shape.
  */
-export class ConsoleSDKCore<A extends object = MessageMap, M extends object = MessageMap> {
-    private readonly channel: Channel;
-    private readonly debug: boolean;
-    private readonly serverUrl: string | undefined;
-    private currentGame: GameInfo | null = null;
+export class ConsoleSDKCore<
+    A extends object = MessageMap,
+    M extends object = MessageMap,
+> extends BaseSDK {
+    private readonly latency: LatencyMeter;
     private currentCatalogue: CatalogueState | null = null;
-
-    private nextPingId = 0;
-    private readonly pendingPings = new Map<
-        number,
-        { playerId: string; startedAt: number; resolve: (ms: number) => void }
-    >();
-    private readonly cancels = new Set<(error: PanicControlError) => void>();
-    private disconnected = false;
 
     public roomCode: string | null = null;
 
     constructor(options: ConsoleSDKOptions = {}, socketFactory: SocketFactory | null = null) {
-        this.debug = options.debug ?? false;
-        this.serverUrl = options.channel === undefined ? options.serverUrl : undefined;
-        this.channel = selectChannel(options, socketFactory);
+        super(
+            selectChannel(options, socketFactory),
+            options.channel === undefined ? options.serverUrl : undefined,
+            options.debug ?? false,
+            'console',
+        );
+        this.latency = new LatencyMeter(this.channel);
 
-        this.channel.on('connect', () => {
-            this.log(`console connected (id: ${this.channel.id})`);
-        });
-        this.channel.on('disconnect', (reason: string) => {
-            this.warn(`console disconnected: ${reason}`);
-        });
         this.channel.on(ClientEvents.catalogue, (state: CatalogueState) => {
             this.currentCatalogue = resolveCatalogueUrls(state, this.serverUrl);
         });
@@ -66,69 +49,11 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
                 }
             },
         );
-        this.channel.on(ClientEvents.gameStarted, (game: GameInfo) => {
-            this.currentGame = resolveGameUrl(game, this.serverUrl);
-        });
-        this.channel.on(ClientEvents.gameStopped, () => {
-            this.currentGame = null;
-        });
-        this.channel.on(
-            ClientEvents.latencyPong,
-            (data: { playerId?: unknown; pingId?: unknown }) => {
-                if (typeof data?.pingId !== 'number') {
-                    return;
-                }
-
-                const pending = this.pendingPings.get(data.pingId);
-                if (!pending || pending.playerId !== data.playerId) {
-                    return;
-                }
-
-                this.pendingPings.delete(data.pingId);
-                pending.resolve(performance.now() - pending.startedAt);
-            },
-        );
-    }
-
-    /** The game currently running in the room, `null` in the lobby. */
-    get game(): GameInfo | null {
-        return this.currentGame;
     }
 
     /** The games available and the one selected, `null` until the server sent them. */
     get catalogue(): CatalogueState | null {
         return this.currentCatalogue;
-    }
-
-    private log(message: string): void {
-        if (this.debug) {
-            console.log(`[PanicControl] ${message}`);
-        }
-    }
-
-    private warn(message: string): void {
-        if (this.debug) {
-            console.warn(`[PanicControl] ${message}`);
-        }
-    }
-
-    /** Called when the connection to the server is established. Returns the unsubscribe function. */
-    onConnect(callback: () => void): () => void {
-        return this.channel.on('connect', () => callback());
-    }
-
-    /** Called when the connection to the server is lost. Returns the unsubscribe function. */
-    onDisconnect(callback: (reason: string) => void): () => void {
-        return this.channel.on('disconnect', (reason: string) => callback(reason));
-    }
-
-    /**
-     * Called with every message this console sends and receives, and with connection changes.
-     * For debugging tools, such as the developer mode message log: games should use the typed
-     * methods. Returns the unsubscribe function.
-     */
-    onTraffic(callback: (entry: TrafficEntry) => void): () => void {
-        return this.channel.onTraffic(callback);
     }
 
     /**
@@ -140,29 +65,8 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      * `PLAYER_NOT_FOUND`, `PLAYER_DISCONNECTED`), `BAD_RESPONSE` for a malformed answer, or
      * `DISCONNECTED` when `disconnect()` was called (before or during the measure).
      */
-    async measureLatency(playerId: string, timeoutMs = 2000): Promise<number> {
-        this.assertConnected();
-        const pingId = this.nextPingId++;
-        const startedAt = performance.now();
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const pong = new Promise<number>((resolve, reject) => {
-            this.pendingPings.set(pingId, { playerId, startedAt, resolve });
-            timer = setTimeout(() => {
-                reject(new PanicControlError('TIMEOUT', `No answer from player ${playerId}`));
-            }, timeoutMs);
-        });
-        pong.catch(() => {});
-
-        try {
-            return await this.cancellable(
-                this.channel
-                    .request(ServerEvents.pingPlayer, { playerId, pingId }, timeoutMs)
-                    .then(() => pong),
-            );
-        } finally {
-            clearTimeout(timer);
-            this.pendingPings.delete(pingId);
-        }
+    measureLatency(playerId: string, timeoutMs = 2000): Promise<number> {
+        return this.latency.measurePlayer(playerId, timeoutMs);
     }
 
     /**
@@ -170,71 +74,53 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      * Rejects with a `PanicControlError`: `TIMEOUT` when the server does not answer in time, or
      * `DISCONNECTED` when `disconnect()` was called (before or during the measure).
      */
-    async measureServerLatency(timeoutMs = 2000): Promise<number> {
-        this.assertConnected();
-        const startedAt = performance.now();
-        await this.cancellable(this.channel.request(ServerEvents.pingServer, {}, timeoutMs));
-
-        return performance.now() - startedAt;
+    measureServerLatency(timeoutMs = 2000): Promise<number> {
+        return this.latency.measureServer(timeoutMs);
     }
 
     /**
      * Closes the connection to the server. Latency measures still waiting for an answer reject
      * at once with a `PanicControlError` `DISCONNECTED`, and so do the ones started afterwards.
      */
-    disconnect(): void {
-        this.disconnected = true;
-        const error = new PanicControlError('DISCONNECTED', 'The SDK was disconnected');
-        for (const cancel of [...this.cancels]) {
-            cancel(error);
-        }
-        this.cancels.clear();
-        this.channel.disconnect();
-    }
-
-    private assertConnected(): void {
-        if (this.disconnected) {
-            throw new PanicControlError('DISCONNECTED', 'The SDK was disconnected');
-        }
-    }
-
-    private cancellable<T>(work: Promise<T>): Promise<T> {
-        let cancel: (error: PanicControlError) => void = () => {};
-        const cancelled = new Promise<never>((_, reject) => {
-            cancel = reject;
-        });
-        this.cancels.add(cancel);
-
-        return Promise.race([work, cancelled]).finally(() => this.cancels.delete(cancel));
+    override disconnect(): void {
+        this.latency.cancelAll();
+        super.disconnect();
     }
 
     /**
      * Creates a room and resolves with its code.
      * Rejects when the server answers with an error or does not answer within 5 seconds.
      */
-    async createRoom(): Promise<string> {
-        const data = await this.channel.waitFor<{ roomCode: string }>(
+    createRoom(): Promise<string> {
+        return this.openRoom(
             ClientEvents.roomCreated,
             () => this.channel.emit(ServerEvents.createRoom),
             'Timed out while creating the room.',
         );
-
-        this.roomCode = data.roomCode;
-
-        return data.roomCode;
     }
 
     /**
      * Takes back a room after the screen was reloaded, within the server grace time.
      * Rejects when the room is unknown, already has a console, or after 5 seconds.
      */
-    async reconnectToRoom(roomCode: string): Promise<string> {
-        const data = await this.channel.waitFor<{ roomCode: string }>(
+    reconnectToRoom(roomCode: string): Promise<string> {
+        return this.openRoom(
             ClientEvents.reconnectedToRoom,
             () => this.channel.emit(ServerEvents.reconnectToRoom, roomCode),
             'Timed out while reconnecting to the room.',
         );
+    }
 
+    private async openRoom(
+        successEvent: string,
+        send: () => void,
+        timeoutMessage: string,
+    ): Promise<string> {
+        const data = await this.channel.waitFor<{ roomCode: string }>(
+            successEvent,
+            send,
+            timeoutMessage,
+        );
         this.roomCode = data.roomCode;
 
         return data.roomCode;
@@ -278,22 +164,6 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
         );
     }
 
-    /** Called when the host moves the selection in the catalogue. */
-    onCatalogueSelection(callback: (selectedGame: GameInfo | null) => void): () => void {
-        return this.channel.on(
-            ClientEvents.catalogueSelection,
-            (data: { selectedGame: GameInfo | null }) =>
-                callback(resolveOptionalGameUrl(data.selectedGame, this.serverUrl)),
-        );
-    }
-
-    /** Called when the host starts the selected game. */
-    onGameStarted(callback: (game: GameInfo) => void): () => void {
-        return this.channel.on(ClientEvents.gameStarted, (game: GameInfo) =>
-            callback(resolveGameUrl(game, this.serverUrl)),
-        );
-    }
-
     /**
      * Stops the running game and sends the room back to the lobby. Console only: from inside a game
      * iframe (`PostMessageChannel`) the platform refuses it with `NOT_ALLOWED`. Rejects with
@@ -303,16 +173,6 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      */
     stopGame(reason: GameStopReason = 'stopped'): Promise<void> {
         return this.channel.request(ServerEvents.stopGame, { reason } satisfies StopGamePayload);
-    }
-
-    /**
-     * Called when the game is stopped and the room goes back to the lobby, with why it stopped
-     * (`'stopped'`, `'crashed'` or `'timeout'`).
-     */
-    onGameStopped(callback: (reason: GameStopReason) => void): () => void {
-        return this.channel.on(ClientEvents.gameStopped, (payload?: unknown) =>
-            callback(readStopReason(payload)),
-        );
     }
 
     /**
@@ -398,8 +258,4 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
             playerId === undefined ? { layout } : { layout, playerId },
         );
     }
-}
-
-function messagePayload(type: string, data: unknown[]): { type: string; data?: unknown } {
-    return data[0] === undefined ? { type } : { type, data: data[0] };
 }

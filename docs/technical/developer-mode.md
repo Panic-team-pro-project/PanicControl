@@ -38,7 +38,7 @@ All the code is in `client_host/src/devtools/`.
   layout to a player who joins later or reconnects. `ActionForm` (free type + JSON) stays as a
   fallback for raw actions: the server drops an action that does not match the player's layout.
 - **Message log** (`log/`): lines come from the SDK's `onTraffic`. The SDK limits each source to
-  `MAX_RECORDS_PER_SECOND` (100) records per second (`sdk/src/traffic.ts`); the log keeps the last
+  `maxRecordsPerSecond` (100) records per second (`sdk/src/channels/trafficRecorder.ts`); the log keeps the last
   500 entries (`MAX_LOG_ENTRIES`). Latency events are not reported by `onTraffic`, so the
   measures never fill the log or use this budget.
 - **Game bridge traffic.** The log also shows the console to game iframe traffic (postMessage)
@@ -170,5 +170,5 @@ Outside `devtools/`: `client_host/src/lib/gameBridge.ts` (`onTraffic` hook on `c
 `client_host/src/components/GameFrame.tsx` (`onTraffic` prop, passed by `pages/Console.tsx`).
 
 Server side: `handleLatency` in `server/src/realtime/socketManager.ts` and
-`server/src/core/rateLimiter.ts`. SDK side: `sdk/src/consoleSDK.ts`, `sdk/src/controllerSDK.ts`,
-`sdk/src/traffic.ts` (latency events left out of the traffic log).
+`server/src/core/rateLimiter.ts`. SDK side: `sdk/src/console/latencyMeter.ts`, `sdk/src/controller/controllerSDK.ts`,
+`sdk/src/channels/trafficRecorder.ts` (latency events left out of the traffic log).

@@ -1,14 +1,14 @@
 import { ClientEvents, ServerEvents } from 'common/events';
 import { io } from 'socket.io-client';
-import { SocketChannel } from './socketChannel.js';
-import type { SocketFactory } from './channelFactory.js';
-import { ConsoleSDKCore } from './consoleSDK.js';
-import type { ConsoleSDKOptions } from './Types/consoleTypes.js';
-import type { ControllerSDKOptions } from './Types/controllerTypes.js';
-import type { MessageMap } from './Types/sharedTypes.js';
+import { SocketChannel } from './channels/socketChannel.js';
+import type { SocketFactory } from './channels/channelFactory.js';
+import { ConsoleSDKCore } from './console/consoleSDKCore.js';
+import type { ConsoleSDKOptions } from './console/console.types.js';
+import type { ControllerSDKOptions } from './controller/controller.types.js';
+import type { MessageMap } from './shared/shared.types.js';
 
-export type { Channel } from './channel.js';
-export { ControllerSDK } from './controllerSDK.js';
+export type { Channel } from './channels/channel.js';
+export { ControllerSDK } from './controller/controllerSDK.js';
 export { PanicControlError } from './errors.js';
 export type { SdkErrorCode } from './errors.js';
 export type { ErrorCode } from 'common/events';
@@ -43,11 +43,8 @@ export {
     type TouchSpec,
 } from 'common/controllerLayout';
 
-// Controller layout
-
 export { type GameStopReason, gameStopReasons, isGameStopReason } from 'common/gameStop';
 
-// Bridge protocol, for the platform page that hosts a game iframe
 export {
     BridgeErrorCodes,
     type BridgeErrorPayload,
@@ -62,17 +59,11 @@ export {
     parseBridgeMessage,
 } from 'common/bridge';
 export { ClientEvents, ServerEvents };
-export type { PlayerListInfo } from './Types/consoleTypes.js';
+export type { PlayerListInfo } from './console/console.types.js';
 export type { ConsoleSDKOptions, ControllerSDKOptions };
-export type {
-    CatalogueState,
-    MessageMap,
-    MessageMeta,
-    PlayerState,
-    TrafficDirection,
-    TrafficEntry,
-    TransportOptions,
-} from './Types/sharedTypes.js';
+export type { CatalogueState, MessageMap } from './shared/shared.types.js';
+export type { MessageMeta, PlayerState } from './controller/controller.types.js';
+export type { TrafficDirection, TrafficEntry, TransportOptions } from './channels/channel.types.js';
 
 const createSocketChannel: SocketFactory = (url) => new SocketChannel(io(url));
 

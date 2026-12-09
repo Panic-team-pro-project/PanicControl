@@ -1,8 +1,8 @@
 import { ClientEvents, ServerEvents } from 'common/events';
-import type { TrafficDirection, TrafficEntry } from './Types/sharedTypes.js';
+import type { TrafficDirection, TrafficEntry } from './channel.types.js';
 
 /** Events used to measure latency: never reported by `onTraffic`. */
-export const LATENCY_EVENTS: ReadonlySet<string> = new Set<string>([
+export const latencyEvents: ReadonlySet<string> = new Set<string>([
     ServerEvents.pingServer,
     ServerEvents.pingPlayer,
     ServerEvents.answerPing,
@@ -11,8 +11,8 @@ export const LATENCY_EVENTS: ReadonlySet<string> = new Set<string>([
 ]);
 
 /** Most `onTraffic` entries reported per second and per SDK. */
-export const MAX_RECORDS_PER_SECOND = 100;
-const RECORD_WINDOW_MS = 1000;
+export const maxRecordsPerSecond = 100;
+const recordWindowMs = 1000;
 
 /** Listener of `onTraffic`. */
 export type TrafficListener = (entry: TrafficEntry) => void;
@@ -37,18 +37,18 @@ export class TrafficRecorder {
         };
     }
 
-    /** Reports one message. At most `MAX_RECORDS_PER_SECOND` entries a second: the rest is dropped. */
+    /** Reports one message. At most `maxRecordsPerSecond` entries a second: the rest is dropped. */
     record(direction: TrafficDirection, event: string, args: unknown[]): void {
-        if (this.listeners.size === 0 || LATENCY_EVENTS.has(event)) {
+        if (this.listeners.size === 0 || latencyEvents.has(event)) {
             return;
         }
 
         const now = Date.now();
-        if (now - this.windowStart >= RECORD_WINDOW_MS) {
+        if (now - this.windowStart >= recordWindowMs) {
             this.windowStart = now;
             this.recordsInWindow = 0;
         }
-        if (this.recordsInWindow >= MAX_RECORDS_PER_SECOND) {
+        if (this.recordsInWindow >= maxRecordsPerSecond) {
             return;
         }
 
@@ -60,6 +60,8 @@ export class TrafficRecorder {
             data: args.length > 1 ? args : args[0],
             time: now,
         };
-        for (const listener of [...this.listeners]) listener(entry);
+        for (const listener of [...this.listeners]) {
+            listener(entry);
+        }
     }
 }

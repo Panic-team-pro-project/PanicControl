@@ -1,5 +1,5 @@
 import type { GameInfo } from 'common/gameManifest';
-import type { CatalogueState } from './Types/sharedTypes.js';
+import type { CatalogueState } from './shared.types.js';
 
 /**
  * Returns a copy of `game` whose `screenUrl` is absolute, resolved against `serverUrl`.

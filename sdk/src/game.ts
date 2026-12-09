@@ -2,11 +2,11 @@
  * Entry of the game bundle `dist/panic-control-sdk.js`: the single file a game's screen page loads
  * in its PanicControl iframe. `ConsoleSDK` only, no Socket.IO (the platform uses `index.ts`).
  */
-import { ConsoleSDKCore } from './consoleSDK.js';
-import type { ConsoleSDKOptions } from './Types/consoleTypes.js';
-import type { MessageMap } from './Types/sharedTypes.js';
+import { ConsoleSDKCore } from './console/consoleSDKCore.js';
+import type { ConsoleSDKOptions } from './console/console.types.js';
+import type { MessageMap } from './shared/shared.types.js';
 
-export type { Channel } from './channel.js';
+export type { Channel } from './channels/channel.js';
 export { PanicControlError } from './errors.js';
 export type { SdkErrorCode } from './errors.js';
 export type { ErrorCode } from 'common/events';
@@ -20,16 +20,11 @@ export {
     type GameManifest,
 } from 'common/gameManifest';
 export { type Direction, directions } from 'common/controllerLayout';
-export type { PlayerListInfo } from './Types/consoleTypes.js';
+export type { PlayerListInfo } from './console/console.types.js';
 export type { ConsoleSDKOptions };
-export type {
-    CatalogueState,
-    MessageMap,
-    MessageMeta,
-    TrafficDirection,
-    TrafficEntry,
-    TransportOptions,
-} from './Types/sharedTypes.js';
+export type { CatalogueState, MessageMap } from './shared/shared.types.js';
+export type { MessageMeta } from './controller/controller.types.js';
+export type { TrafficDirection, TrafficEntry, TransportOptions } from './channels/channel.types.js';
 
 /**
  * Screen side of a game: creates the room, sees the players, receives their actions and talks

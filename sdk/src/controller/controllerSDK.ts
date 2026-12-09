@@ -1,25 +1,29 @@
 import { io } from 'socket.io-client';
 import { ClientEvents, ServerEvents } from 'common/events';
-import type { GameStopReason } from 'common/gameStop';
 import {
     type ControllerLayout,
     type Direction,
     parseControllerLayout,
 } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
-import { readStopReason } from './gameStop.js';
-import { SocketChannel } from './socketChannel.js';
-import type { Channel } from './channel.js';
-import { resolveGameUrl, resolveOptionalGameUrl } from './gameUrls.js';
-import type { ControllerSDKOptions } from './Types/controllerTypes.js';
-import type {
-    DataArgs,
-    EventKey,
-    MessageMap,
-    MessageMeta,
-    PlayerState,
-    TrafficEntry,
-} from './Types/sharedTypes.js';
+import type { Channel } from '../channels/channel.js';
+import { SocketChannel } from '../channels/socketChannel.js';
+import { BaseSDK } from '../shared/baseSDK.js';
+import { resolveOptionalGameUrl } from '../shared/gameUrls.js';
+import { messagePayload } from '../shared/messagePayload.js';
+import type { DataArgs, EventKey, MessageMap } from '../shared/shared.types.js';
+import type { ControllerSDKOptions, MessageMeta, PlayerState } from './controller.types.js';
+
+function createChannel(options: ControllerSDKOptions): Channel {
+    if (options.serverUrl !== undefined) {
+        return new SocketChannel(io(options.serverUrl));
+    }
+    if (options.channel === undefined) {
+        throw new Error('ControllerSDK needs either serverUrl or channel');
+    }
+
+    return options.channel;
+}
 
 /**
  * Phone side of a game: joins a room, sends the player's actions and receives what the screen
@@ -28,12 +32,11 @@ import type {
  * @typeParam A Actions this controller sends, as `{ eventName: dataType }` (`void` for no data).
  * @typeParam M Messages the screen sends, same shape.
  */
-export class ControllerSDK<A extends object = MessageMap, M extends object = MessageMap> {
-    private readonly channel: Channel;
-    private readonly debug: boolean;
-    private readonly serverUrl: string | undefined;
+export class ControllerSDK<
+    A extends object = MessageMap,
+    M extends object = MessageMap,
+> extends BaseSDK {
     private host = false;
-    private currentGame: GameInfo | null = null;
     private currentSelectedGame: GameInfo | null = null;
     private currentRole: string | null = null;
     private currentStatus: string | null = null;
@@ -45,25 +48,11 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
     public playerId: string | null = null;
 
     constructor(options: ControllerSDKOptions) {
-        this.debug = options.debug ?? false;
-        this.serverUrl = options.serverUrl;
-        if (options.serverUrl === undefined && options.channel === undefined) {
-            throw new Error('ControllerSDK needs either serverUrl or channel');
-        }
-        this.channel =
-            options.serverUrl !== undefined
-                ? new SocketChannel(io(options.serverUrl))
-                : options.channel;
+        super(createChannel(options), options.serverUrl, options.debug ?? false, 'controller');
         if (options.playerId) {
             this.playerId = options.playerId;
         }
 
-        this.channel.on('connect', () => {
-            this.log(`controller connected (id: ${this.channel.id})`);
-        });
-        this.channel.on('disconnect', (reason: string) => {
-            this.warn(`controller disconnected: ${reason}`);
-        });
         this.channel.on(ClientEvents.playerJoined, (data: { isHost: boolean }) => {
             this.host = data.isHost;
         });
@@ -79,21 +68,13 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
                 );
             },
         );
-        this.channel.on(ClientEvents.gameStarted, (game: GameInfo) => {
-            this.currentGame = resolveGameUrl(game, this.serverUrl);
-            this.currentRole = null;
-            this.currentStatus = null;
-            this.currentLayout = null;
-        });
-        this.channel.on(ClientEvents.gameStopped, () => {
-            this.currentGame = null;
-            this.currentRole = null;
-            this.currentStatus = null;
-            this.currentLayout = null;
-        });
+        this.channel.on(ClientEvents.gameStarted, () => this.resetGameState());
+        this.channel.on(ClientEvents.gameStopped, () => this.resetGameState());
         this.channel.on(ClientEvents.controllerLayout, (data: { layout?: unknown }) => {
             const layout = parseControllerLayout(data?.layout);
-            if (layout !== null) this.currentLayout = layout;
+            if (layout !== null) {
+                this.currentLayout = layout;
+            }
         });
         this.channel.on(ClientEvents.latencyPing, (data: { pingId?: unknown }) => {
             if (typeof data?.pingId === 'number') {
@@ -109,11 +90,6 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
     /** Whether this player is the host, who drives the catalogue and starts the game. */
     get isHost(): boolean {
         return this.host;
-    }
-
-    /** The game currently running, `null` in the lobby. */
-    get game(): GameInfo | null {
-        return this.currentGame;
     }
 
     /** The game highlighted in the catalogue, `null` when there is none. */
@@ -136,62 +112,43 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
         return this.currentLayout;
     }
 
-    private log(message: string): void {
-        if (this.debug) console.log(`[PanicControl] ${message}`);
-    }
-
-    private warn(message: string): void {
-        if (this.debug) console.warn(`[PanicControl] ${message}`);
-    }
-
-    /** Called when the connection to the server is established. Returns the unsubscribe function. */
-    onConnect(callback: () => void): () => void {
-        return this.channel.on('connect', () => callback());
-    }
-
-    /** Called when the connection to the server is lost. Returns the unsubscribe function. */
-    onDisconnect(callback: (reason: string) => void): () => void {
-        return this.channel.on('disconnect', (reason: string) => callback(reason));
-    }
-
-    /**
-     * Called with every message this controller sends and receives, and with connection changes.
-     * For debugging tools, such as the developer mode message log: games should use the typed
-     * methods. Returns the unsubscribe function.
-     */
-    onTraffic(callback: (entry: TrafficEntry) => void): () => void {
-        return this.channel.onTraffic(callback);
-    }
-
-    /** Closes the connection to the server. */
-    disconnect(): void {
-        this.channel.disconnect();
+    private resetGameState(): void {
+        this.currentRole = null;
+        this.currentStatus = null;
+        this.currentLayout = null;
     }
 
     /**
      * Joins a room and resolves with the player ID.
      * Rejects when the room is unknown or full, the name is refused, or after 5 seconds.
      */
-    async joinRoom(roomCode: string, playerName: string): Promise<string> {
-        const data = await this.channel.waitFor<{ playerId: string }>(
-            ClientEvents.playerJoined,
-            () => this.channel.emit(ServerEvents.joinRoom, roomCode, playerName),
-            'Timed out while joining the room.',
-        );
-        this.roomCode = roomCode;
-        this.playerId = data.playerId;
-        return data.playerId;
+    joinRoom(roomCode: string, playerName: string): Promise<string> {
+        return this.enterRoom(roomCode, 'Timed out while joining the room.', playerName);
     }
 
     /** Takes back one's place in a room with the ID received earlier, within the grace time. */
-    async reconnectToRoom(roomCode: string, playerName: string, playerId: string): Promise<string> {
+    reconnectToRoom(roomCode: string, playerName: string, playerId: string): Promise<string> {
+        return this.enterRoom(
+            roomCode,
+            'Timed out while reconnecting to the room.',
+            playerName,
+            playerId,
+        );
+    }
+
+    private async enterRoom(
+        roomCode: string,
+        timeoutMessage: string,
+        ...joinArgs: [playerName: string, playerId?: string]
+    ): Promise<string> {
         const data = await this.channel.waitFor<{ playerId: string }>(
             ClientEvents.playerJoined,
-            () => this.channel.emit(ServerEvents.joinRoom, roomCode, playerName, playerId),
-            'Timed out while reconnecting to the room.',
+            () => this.channel.emit(ServerEvents.joinRoom, roomCode, ...joinArgs),
+            timeoutMessage,
         );
         this.roomCode = roomCode;
         this.playerId = data.playerId;
+
         return data.playerId;
     }
 
@@ -236,32 +193,6 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
         return this.channel.request(ServerEvents.stopGame);
     }
 
-    /** Called when the highlighted game changes (also right after joining). */
-    onCatalogueSelection(callback: (selectedGame: GameInfo | null) => void): () => void {
-        return this.channel.on(
-            ClientEvents.catalogueSelection,
-            (data: { selectedGame: GameInfo | null }) =>
-                callback(resolveOptionalGameUrl(data.selectedGame, this.serverUrl)),
-        );
-    }
-
-    /** Called when a game starts (also when joining or coming back while one is running). */
-    onGameStarted(callback: (game: GameInfo) => void): () => void {
-        return this.channel.on(ClientEvents.gameStarted, (game: GameInfo) =>
-            callback(resolveGameUrl(game, this.serverUrl)),
-        );
-    }
-
-    /**
-     * Called when the game is stopped and the room goes back to the lobby, with why it stopped
-     * (`'stopped'`, `'crashed'` or `'timeout'`).
-     */
-    onGameStopped(callback: (reason: GameStopReason) => void): () => void {
-        return this.channel.on(ClientEvents.gameStopped, (payload?: unknown) =>
-            callback(readStopReason(payload)),
-        );
-    }
-
     /** Called when the screen changes this player's role or status, and on (re)joining. */
     onPlayerStateChanged(callback: (state: PlayerState) => void): () => void {
         return this.channel.on(ClientEvents.playerState, (state: PlayerState) =>
@@ -277,17 +208,15 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
     onControllerLayout(callback: (layout: ControllerLayout) => void): () => void {
         return this.channel.on(ClientEvents.controllerLayout, (data: { layout?: unknown }) => {
             const layout = parseControllerLayout(data?.layout);
-            if (layout !== null) callback(layout);
+            if (layout !== null) {
+                callback(layout);
+            }
         });
     }
 
     /** Sends an action to the screen. Only relayed while a game is running. */
     sendAction<K extends EventKey<A>>(type: K, ...data: DataArgs<A[K]>): void {
-        const [payload] = data as unknown[];
-        this.channel.emit(
-            ServerEvents.sendAction,
-            payload === undefined ? { type } : { type, data: payload },
-        );
+        this.channel.emit(ServerEvents.sendAction, messagePayload(type, data));
     }
 
     /** Called with each message of this type, broadcast or sent to this player only. */

@@ -1,9 +1,6 @@
 import { ClientEvents } from 'common/events';
 import {
     BridgeErrorCodes,
-    bridgeErrorMessageMax,
-    type BridgeErrorPayload,
-    bridgeErrorStackMax,
     BridgeEvents,
     type BridgeKind,
     type BridgeSnapshot,
@@ -13,14 +10,12 @@ import {
     parseBridgeMessage,
     parseBridgeSnapshot,
 } from 'common/bridge';
+import { PanicControlError } from '../errors.js';
 import type { Channel } from './channel.js';
-import { PanicControlError } from './errors.js';
-import { TrafficRecorder, LATENCY_EVENTS } from './traffic.js';
-import type { TrafficListener } from './traffic.js';
-
-const REQUEST_TIMEOUT_MS = 5000;
-const ERROR_REPORT_LIMIT = 10;
-const ERROR_REPORT_WINDOW_MS = 10_000;
+import { GameErrorReporter } from './gameErrorReporter.js';
+import type { BridgeWindow, PostMessageChannelOptions } from './postMessageChannel.types.js';
+import { latencyEvents, TrafficRecorder, type TrafficListener } from './trafficRecorder.js';
+import { defaultRequestTimeoutMs, waitForEvent } from './waitForEvent.js';
 
 type Handler = (...args: never[]) => void;
 
@@ -30,33 +25,6 @@ type Pending = {
     resolve: () => void;
     reject: (error: PanicControlError) => void;
 };
-
-/** The part of `window` the channel needs: a parent to post to and `message` events. */
-export interface BridgeWindow {
-    parent: { postMessage(message: unknown, targetOrigin: string): void };
-    addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
-    addEventListener(type: 'error', listener: (event: ErrorEvent) => void): void;
-    addEventListener(
-        type: 'unhandledrejection',
-        listener: (event: PromiseRejectionEvent) => void,
-    ): void;
-    removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
-    removeEventListener(type: 'error', listener: (event: ErrorEvent) => void): void;
-    removeEventListener(
-        type: 'unhandledrejection',
-        listener: (event: PromiseRejectionEvent) => void,
-    ): void;
-}
-
-/** Options of `PostMessageChannel`. */
-export interface PostMessageChannelOptions {
-    /** Window of the game. Defaults to the global `window`. */
-    window?: BridgeWindow;
-    /** Target origin of the messages posted to the platform. Defaults to `'*'`. */
-    parentOrigin?: string;
-    /** Time to wait for the answer of a request, in milliseconds. Defaults to 5000. */
-    requestTimeoutMs?: number;
-}
 
 /**
  * Channel of the screen page of a game, loaded in a sandboxed iframe on the console: it talks to
@@ -73,8 +41,7 @@ export interface PostMessageChannelOptions {
  * a second `'connect'`. The id is always `undefined`.
  *
  * It also answers the platform's `bridge:ping` with `bridge:pong` (liveness check), and reports the
- * uncaught errors and unhandled promise rejections of the game with `bridge:error`, at most 10 per
- * 10 seconds. The errors are not swallowed: they still show in the game's devtools.
+ * uncaught errors of the game with `bridge:error` (`GameErrorReporter`).
  */
 export class PostMessageChannel implements Channel {
     private readonly win: BridgeWindow;
@@ -87,21 +54,11 @@ export class PostMessageChannel implements Channel {
     private closed = false;
     private nextRequestId = 0;
     private readonly readyTimer: ReturnType<typeof setTimeout>;
-    private errorReports: number[] = [];
-
-    private readonly onError = (event: ErrorEvent): void => {
-        const stack: unknown = (event.error as { stack?: unknown } | null | undefined)?.stack;
-        this.reportError(event.message, typeof stack === 'string' ? stack : undefined);
-    };
-
-    private readonly onUnhandledRejection = (event: PromiseRejectionEvent): void => {
-        const reason: unknown = event.reason;
-        if (reason instanceof Error) {
-            this.reportError(reason.message, reason.stack);
-        } else {
-            this.reportError(String(reason), undefined);
+    private readonly errors = new GameErrorReporter((report) => {
+        if (!this.closed) {
+            this.post('emit', BridgeEvents.error, true, report);
         }
-    };
+    });
 
     private readonly onMessage = (event: MessageEvent): void => {
         if (event.source !== this.win.parent) {
@@ -127,11 +84,11 @@ export class PostMessageChannel implements Channel {
 
         this.win = win;
         this.parentOrigin = options.parentOrigin ?? '*';
-        this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+        this.requestTimeoutMs = options.requestTimeoutMs ?? defaultRequestTimeoutMs;
 
         this.win.addEventListener('message', this.onMessage);
-        this.win.addEventListener('error', this.onError);
-        this.win.addEventListener('unhandledrejection', this.onUnhandledRejection);
+        this.win.addEventListener('error', this.errors.onError);
+        this.win.addEventListener('unhandledrejection', this.errors.onUnhandledRejection);
         this.readyTimer = setTimeout(() => this.emit(BridgeEvents.ready), 0);
     }
 
@@ -214,27 +171,12 @@ export class PostMessageChannel implements Channel {
     }
 
     waitFor<T>(successEvent: string, send: () => void, timeoutMessage: string): Promise<T> {
-        return new Promise<T>((resolve, reject) => {
-            const stop = (): void => {
-                clearTimeout(timer);
-                offSuccess();
-                offError();
-            };
-            const timer = setTimeout(() => {
-                stop();
-                reject(new Error(timeoutMessage));
-            }, REQUEST_TIMEOUT_MS);
-            const offSuccess = this.on<[T]>(successEvent, (data) => {
-                stop();
-                resolve(data);
-            });
-            const offError = this.on<[{ message: string }]>(ClientEvents.error, (error) => {
-                stop();
-                reject(new Error(error.message));
-            });
-
-            send();
-        });
+        return waitForEvent<T>(
+            (event, handler) => this.on(event, handler),
+            successEvent,
+            send,
+            timeoutMessage,
+        );
     }
 
     onTraffic(listener: TrafficListener): () => void {
@@ -247,8 +189,8 @@ export class PostMessageChannel implements Channel {
         }
         this.closed = true;
         this.win.removeEventListener('message', this.onMessage);
-        this.win.removeEventListener('error', this.onError);
-        this.win.removeEventListener('unhandledrejection', this.onUnhandledRejection);
+        this.win.removeEventListener('error', this.errors.onError);
+        this.win.removeEventListener('unhandledrejection', this.errors.onUnhandledRejection);
         clearTimeout(this.readyTimer);
 
         for (const pending of this.pending.values()) {
@@ -287,35 +229,6 @@ export class PostMessageChannel implements Channel {
             },
             this.parentOrigin,
         );
-    }
-
-    private reportError(rawMessage: unknown, rawStack: string | undefined): void {
-        try {
-            if (this.closed) {
-                return;
-            }
-
-            const now = Date.now();
-            this.errorReports = this.errorReports.filter(
-                (time) => now - time < ERROR_REPORT_WINDOW_MS,
-            );
-            if (this.errorReports.length >= ERROR_REPORT_LIMIT) {
-                return;
-            }
-            this.errorReports.push(now);
-
-            const text = typeof rawMessage === 'string' ? rawMessage : '';
-            const report: BridgeErrorPayload = {
-                message: (text === '' ? 'Unknown error' : text).slice(0, bridgeErrorMessageMax),
-            };
-            if (rawStack !== undefined && rawStack !== '') {
-                report.stack = rawStack.slice(0, bridgeErrorStackMax);
-            }
-
-            this.post('emit', BridgeEvents.error, true, report);
-        } catch {
-            // Reporting must never throw inside an error handler
-        }
     }
 
     private handleEvent(event: string, payload: unknown): void {
@@ -360,7 +273,7 @@ export class PostMessageChannel implements Channel {
         this.pending.delete(id);
         clearTimeout(pending.timer);
 
-        if (!LATENCY_EVENTS.has(pending.event)) {
+        if (!latencyEvents.has(pending.event)) {
             this.traffic.record('in', `${pending.event} (ack)`, [
                 error === undefined ? { ok: true } : { ok: false, error },
             ]);

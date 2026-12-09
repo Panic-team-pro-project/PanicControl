@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PostMessageChannel } from '../src/postMessageChannel.js';
-import type { BridgeWindow } from '../src/postMessageChannel.js';
-import { ConsoleSDK, ControllerSDK, PanicControlError } from '../src/index.js';
-import type { ControllerSDKOptions, TrafficEntry } from '../src/index.js';
+import { PostMessageChannel } from '../../src/channels/postMessageChannel.js';
+import type { BridgeWindow } from '../../src/channels/postMessageChannel.types.js';
+import { ConsoleSDK, ControllerSDK, PanicControlError } from '../../src/index.js';
+import type { ControllerSDKOptions, TrafficEntry } from '../../src/index.js';
 
 type Handler = (event: MessageEvent) => void;
 type AnyHandler = (event: never) => void;

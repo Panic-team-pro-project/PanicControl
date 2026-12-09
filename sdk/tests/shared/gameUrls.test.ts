@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { GameInfo } from 'common/gameManifest';
-import { resolveCatalogueUrls, resolveGameUrl, resolveOptionalGameUrl } from '../src/gameUrls.js';
+import {
+    resolveCatalogueUrls,
+    resolveGameUrl,
+    resolveOptionalGameUrl,
+} from '../../src/shared/gameUrls.js';
 
 const GAME: GameInfo = {
     id: 'duo',

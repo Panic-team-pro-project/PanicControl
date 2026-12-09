@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ControllerSDK, PanicControlError } from '../src/index.js';
-import { SocketChannel } from '../src/socketChannel.js';
-import type { GameInfo } from '../src/index.js';
+import { ControllerSDK, PanicControlError } from '../../src/index.js';
+import { SocketChannel } from '../../src/channels/socketChannel.js';
+import type { GameInfo } from '../../src/index.js';
 
 type Listener = (...args: unknown[]) => void;
 

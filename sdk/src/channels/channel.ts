@@ -1,4 +1,4 @@
-import type { TrafficEntry } from './Types/sharedTypes.js';
+import type { TrafficEntry } from './channel.types.js';
 
 /**
  * How the SDK talks to the platform: every message ConsoleSDK and ControllerSDK exchange goes

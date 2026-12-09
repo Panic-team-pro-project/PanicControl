@@ -1,6 +1,6 @@
 import type { Channel } from './channel.js';
 import { PostMessageChannel } from './postMessageChannel.js';
-import type { ConsoleSDKOptions } from './Types/consoleTypes.js';
+import type { ConsoleSDKOptions } from '../console/console.types.js';
 
 /** Creates the channel of a server URL (Socket.IO). Not available in the game bundle. */
 export type SocketFactory = (serverUrl: string) => Channel;

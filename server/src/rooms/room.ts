@@ -2,7 +2,8 @@ import type { ControllerLayout, Direction } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
 import { maxPlayersPerRoom } from '../config.js';
 import type { Player } from './player.js';
-import type { PlayerInfo, RoomPhase } from './room.types.js';
+import type { PlayerInfo } from 'common/players';
+import type { RoomPhase } from './room.types.js';
 
 export class Room {
     roomCode: string;

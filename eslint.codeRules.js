@@ -3,7 +3,7 @@
 // eslint.cleanup.config.js reports them as warnings everywhere (`npm run lint:cleanup`).
 
 /** Packages already cleaned up: the code rules are errors there. Add each package once it is done. */
-export const cleanedPackages = ['common', 'server'];
+export const cleanedPackages = ['common', 'server', 'sdk'];
 
 /** Source files of a package (tests and config files excluded). */
 export function sourceFiles(pkg) {

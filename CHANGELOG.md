@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- SDK: code split into `channels/`, `console/`, `controller/` and `shared/` with a common `BaseSDK`; no public API change. `PlayerListInfo` is now the shared `PlayerInfo` type of `common/players` (same shape), also used by the server and the bridge.
 - Server: new optional settings `CORS_ORIGIN` (default `*`), `RECONNECT_GRACE_MS` (default 30000) and `ROOM_INACTIVITY_MS` (default 900000) in `server/.env`; `PORT` is now validated like the other numbers.
 - Server: code split by domain (`games/`, `rooms/`, `moderation/`, `realtime/handlers/`), no behaviour change.
 - SDK (breaking): exported constants and enum-like keys are now camelCase, the protocol values do not change. `ServerEvents.JOIN_ROOM` → `ServerEvents.joinRoom`, `ErrorCodes.NOT_HOST` → `ErrorCodes.notHost` (value still `'NOT_HOST'`), `BridgeEvents.READY` → `BridgeEvents.ready`, `GAME_STOP_REASONS` → `gameStopReasons`, `CONTROLLER_COMPONENTS` → `controllerComponents`, `ACCESSIBILITY_FEATURES` → `accessibilityFeatures`, `DIRECTIONS` → `directions`, `LAYOUT_COMPONENT_TYPES` → `layoutComponentTypes`, `LAYOUT_LIMITS` → `layoutLimits`, `BRIDGE_SOURCE` / `BRIDGE_VERSION` → `bridgeSource` / `bridgeVersion`.

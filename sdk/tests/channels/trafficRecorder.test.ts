@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_RECORDS_PER_SECOND } from '../src/traffic.js';
-import { ConsoleSDK, ControllerSDK } from '../src/index.js';
-import type { TrafficEntry } from '../src/index.js';
+import { maxRecordsPerSecond } from '../../src/channels/trafficRecorder.js';
+import { ConsoleSDK, ControllerSDK } from '../../src/index.js';
+import type { TrafficEntry } from '../../src/index.js';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -233,24 +233,24 @@ describe('onTraffic limit', () => {
         for (let i = 0; i < count; i++) sdk.sendAction('tick', i);
     }
 
-    it(`reports at most ${MAX_RECORDS_PER_SECOND} entries a second`, () => {
+    it(`reports at most ${maxRecordsPerSecond} entries a second`, () => {
         const sdk = new ControllerSDK({ serverUrl: 'http://test' });
         const { entries } = watch(sdk);
 
-        flood(sdk, MAX_RECORDS_PER_SECOND + 30);
+        flood(sdk, maxRecordsPerSecond + 30);
 
-        expect(entries).toHaveLength(MAX_RECORDS_PER_SECOND);
+        expect(entries).toHaveLength(maxRecordsPerSecond);
     });
 
     it('reports again the next second', () => {
         const sdk = new ControllerSDK({ serverUrl: 'http://test' });
         const { entries } = watch(sdk);
 
-        flood(sdk, MAX_RECORDS_PER_SECOND + 30);
+        flood(sdk, maxRecordsPerSecond + 30);
         vi.advanceTimersByTime(1000);
         flood(sdk, 3);
 
-        expect(entries).toHaveLength(MAX_RECORDS_PER_SECOND + 3);
+        expect(entries).toHaveLength(maxRecordsPerSecond + 3);
     });
 
     it('still sends every message: only the reports are limited', () => {
@@ -258,9 +258,9 @@ describe('onTraffic limit', () => {
         const emit = vi.spyOn(lastSocket(), 'emit');
         watch(sdk);
 
-        flood(sdk, MAX_RECORDS_PER_SECOND + 30);
+        flood(sdk, maxRecordsPerSecond + 30);
 
-        expect(emit).toHaveBeenCalledTimes(MAX_RECORDS_PER_SECOND + 30);
+        expect(emit).toHaveBeenCalledTimes(maxRecordsPerSecond + 30);
     });
 });
 

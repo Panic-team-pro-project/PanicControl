@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ClientEvents, ServerEvents } from 'common/events';
-import { ConsoleSDK, ControllerSDK, PanicControlError } from '../src/index.js';
-import type { Channel, TrafficEntry } from '../src/index.js';
+import { ConsoleSDK, ControllerSDK, PanicControlError } from '../../src/index.js';
+import type { Channel, TrafficEntry } from '../../src/index.js';
 
 const { io } = vi.hoisted(() => ({ io: vi.fn() }));
 

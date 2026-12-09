@@ -1,11 +1,10 @@
 import type { Socket } from 'socket.io-client';
-import { ClientEvents, type ErrorCode, ErrorCodes } from 'common/events';
+import { type ErrorCode, ErrorCodes } from 'common/events';
+import { isPlainObject } from 'common/validation';
+import { PanicControlError } from '../errors.js';
 import type { Channel } from './channel.js';
-import { PanicControlError } from './errors.js';
-import { LATENCY_EVENTS, TrafficRecorder } from './traffic.js';
-import type { TrafficListener } from './traffic.js';
-
-const REQUEST_TIMEOUT_MS = 5000;
+import { latencyEvents, TrafficRecorder, type TrafficListener } from './trafficRecorder.js';
+import { defaultRequestTimeoutMs, waitForEvent } from './waitForEvent.js';
 
 /** `Channel` over a Socket.IO socket: how the platform pages talk to the server. */
 export class SocketChannel implements Channel {
@@ -43,7 +42,7 @@ export class SocketChannel implements Channel {
     async request(
         event: string,
         payload: unknown = {},
-        timeoutMs: number = REQUEST_TIMEOUT_MS,
+        timeoutMs: number = defaultRequestTimeoutMs,
     ): Promise<void> {
         let response: unknown;
 
@@ -51,16 +50,16 @@ export class SocketChannel implements Channel {
         try {
             response = await this.socket.timeout(timeoutMs).emitWithAck(event, payload);
         } catch {
-            if (!LATENCY_EVENTS.has(event)) {
+            if (!latencyEvents.has(event)) {
                 this.traffic.record('system', `${event} (timeout)`, []);
             }
             throw new PanicControlError('TIMEOUT', `No answer from the server for "${event}"`);
         }
 
-        if (!LATENCY_EVENTS.has(event)) {
+        if (!latencyEvents.has(event)) {
             this.traffic.record('in', `${event} (ack)`, [response]);
         }
-        if (!isRecord(response)) {
+        if (!isPlainObject(response)) {
             throw new PanicControlError('BAD_RESPONSE', `Malformed answer for "${event}"`);
         }
 
@@ -69,7 +68,7 @@ export class SocketChannel implements Channel {
         }
 
         const error = response.error;
-        if (response.ok === false && isRecord(error) && isErrorCode(error.code)) {
+        if (response.ok === false && isPlainObject(error) && isErrorCode(error.code)) {
             const message = typeof error.message === 'string' ? error.message : error.code;
             throw new PanicControlError(error.code, message);
         }
@@ -78,27 +77,12 @@ export class SocketChannel implements Channel {
 
     // Emits an event, then waits for a success event or for the server ERROR event.
     waitFor<T>(successEvent: string, send: () => void, timeoutMessage: string): Promise<T> {
-        return new Promise<T>((resolve, reject) => {
-            const stop = (): void => {
-                clearTimeout(timer);
-                offSuccess();
-                offError();
-            };
-            const timer = setTimeout(() => {
-                stop();
-                reject(new Error(timeoutMessage));
-            }, REQUEST_TIMEOUT_MS);
-            const offSuccess = this.once<[T]>(successEvent, (data) => {
-                stop();
-                resolve(data);
-            });
-            const offError = this.once<[{ message: string }]>(ClientEvents.error, (error) => {
-                stop();
-                reject(new Error(error.message));
-            });
-
-            send();
-        });
+        return waitForEvent<T>(
+            (event, handler) => this.on(event, handler),
+            successEvent,
+            send,
+            timeoutMessage,
+        );
     }
 
     /**
@@ -141,19 +125,6 @@ export class SocketChannel implements Channel {
             this.socket.off('connect_error', failed);
         };
     }
-
-    private once<T extends unknown[]>(event: string, handler: (...args: T) => void): () => void {
-        const off = this.on<T>(event, (...args) => {
-            off();
-            handler(...args);
-        });
-
-        return off;
-    }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
 }
 
 function isErrorCode(value: unknown): value is ErrorCode {
