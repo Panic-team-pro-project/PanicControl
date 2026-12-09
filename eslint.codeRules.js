@@ -1,17 +1,13 @@
-// Code rules from docs/GOOD_PRACTICE.md (section 2), applied package by package during the cleanup.
-// eslint.config.js applies them as errors to the packages listed in `cleanedPackages`;
-// eslint.cleanup.config.js reports them as warnings everywhere (`npm run lint:cleanup`).
+// Code rules from docs/GOOD_PRACTICE.md (section 2), errors in every package (eslint.config.js).
 
-/** Packages already cleaned up: the code rules are errors there. Add each package once it is done. */
-export const cleanedPackages = ['common', 'server', 'sdk', 'client_host'];
+/** Source files of every package, a new package included (tests are excluded below). */
+const sourceFiles = ['common/*/*.ts', '*/src/**/*.{ts,tsx}'];
 
-/** Source files of a package (tests and config files excluded). */
-export function sourceFiles(pkg) {
-    return pkg === 'common' ? ['common/*/*.ts'] : [`${pkg}/src/**/*.{ts,tsx}`];
-}
+/** React components may be longer than plain functions. */
+const componentFiles = ['*/src/**/*.tsx'];
 
 /** Files allowed to read environment variables. */
-export const configFiles = ['**/src/config.ts'];
+const configFiles = ['**/src/config.ts'];
 
 const camelOrPascal = ['camelCase', 'PascalCase'];
 
@@ -31,57 +27,42 @@ const namingConvention = [
     },
 ];
 
-/**
- * @param {'error' | 'warn'} level
- * @returns {import('eslint').Linter.RulesRecord}
- */
-export function codeRules(level) {
-    return {
-        '@typescript-eslint/naming-convention': [level, ...namingConvention],
-        '@typescript-eslint/explicit-module-boundary-types': level,
-        'max-classes-per-file': [level, 1],
-        'max-lines': [level, { max: 300, skipBlankLines: true, skipComments: true }],
-        'max-lines-per-function': [level, { max: 75, skipBlankLines: true, skipComments: true }],
-        'no-restricted-properties': [
-            level,
-            {
-                object: 'process',
-                property: 'env',
-                message: 'Read environment variables in config.ts only.',
-            },
-        ],
-        'no-restricted-syntax': [
-            level,
-            {
-                selector: "MemberExpression[object.type='MetaProperty'][property.name='env']",
-                message: 'Read environment variables in config.ts only.',
-            },
-        ],
-    };
-}
+const envMessage = 'Read environment variables in config.ts only.';
 
-/** React components may be longer than plain functions. */
-export function componentRules(level) {
-    return {
-        'max-lines-per-function': [level, { max: 100, skipBlankLines: true, skipComments: true }],
-    };
-}
+/** @type {import('eslint').Linter.RulesRecord} */
+const codeRules = {
+    '@typescript-eslint/naming-convention': ['error', ...namingConvention],
+    '@typescript-eslint/explicit-module-boundary-types': 'error',
+    'max-classes-per-file': ['error', 1],
+    'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+    'max-lines-per-function': ['error', { max: 75, skipBlankLines: true, skipComments: true }],
+    'no-restricted-properties': [
+        'error',
+        { object: 'process', property: 'env', message: envMessage },
+    ],
+    'no-restricted-syntax': [
+        'error',
+        {
+            selector: "MemberExpression[object.type='MetaProperty'][property.name='env']",
+            message: envMessage,
+        },
+    ],
+};
 
-/** Flat-config blocks applying the code rules to `packages` at `level`. */
-export function codeRulesConfigs(packages, level) {
-    if (packages.length === 0) {
-        return [];
-    }
-    return [
-        {
-            files: packages.flatMap(sourceFiles),
-            ignores: ['**/tests/**', '**/*.d.ts'],
-            rules: codeRules(level),
+/** Flat-config blocks applying the code rules. */
+export const codeRulesConfigs = [
+    { files: sourceFiles, ignores: ['**/tests/**', '**/*.d.ts'], rules: codeRules },
+    {
+        files: componentFiles,
+        rules: {
+            'max-lines-per-function': [
+                'error',
+                { max: 100, skipBlankLines: true, skipComments: true },
+            ],
         },
-        { files: packages.map((pkg) => `${pkg}/src/**/*.tsx`), rules: componentRules(level) },
-        {
-            files: configFiles,
-            rules: { 'no-restricted-properties': 'off', 'no-restricted-syntax': 'off' },
-        },
-    ];
-}
+    },
+    {
+        files: configFiles,
+        rules: { 'no-restricted-properties': 'off', 'no-restricted-syntax': 'off' },
+    },
+];

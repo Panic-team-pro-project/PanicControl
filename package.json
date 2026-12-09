@@ -8,8 +8,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
-    "lint:cleanup": "eslint -c eslint.cleanup.config.js ."
+    "test": "vitest run"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

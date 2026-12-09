@@ -35,8 +35,9 @@ some of them automatically; the rest rely on review.
 
 ## 2. Code style
 
-ESLint enforces the rules marked ✓ (`eslint.codeRules.js`). They are errors in the packages already
-cleaned up and are reported everywhere by `npm run lint:cleanup`.
+ESLint enforces the rules marked ✓ (`eslint.codeRules.js`) as errors in the source files of every
+package (`common/`, `*/src/`, a new package included; tests excluded). The pre-commit hook and the
+CI refuse any warning or error.
 
 ### Naming
 
