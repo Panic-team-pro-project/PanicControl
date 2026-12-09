@@ -1,0 +1,61 @@
+# Adding a controller component
+
+A controller component is a control the platform draws on the phone (button, d-pad, choice...). Games
+choose components through a [layout](../game-dev/controller-layouts.md). This page is for platform
+developers who add a new type.
+
+## Data flow
+
+1. The game's screen page calls `ConsoleSDK.setControllerLayout(layout, playerId?)`.
+2. The postMessage bridge relays `set_controller_layout` (it is in the allowlist
+   `GAME_ALLOWED_EVENTS` of `common/bridge.ts`) to the console page, which sends it to the server.
+3. The server (`handleSetControllerLayout`) validates the format with `parseControllerLayout`,
+   checks the types against the manifest `controllerComponents`, stores the global layout and the
+   per-player overrides, and sends `controller_layout` `{ layout }` to the phones. It sends it
+   again after `PLAYER_STATE` on reconnection or late join, and clears everything when the game
+   stops or another one starts.
+4. `ControllerSDK` exposes `controllerLayout` and `onControllerLayout(cb)`.
+5. `client_host/src/controller/ControllerLayoutView.tsx` renders the layout through the registry
+   (`controllerRegistry.tsx`, `type` to component) and announces changes in an `aria-live` region.
+6. The registry builds each component's own props from the spec. The component sends its action,
+   either itself with `sdk.sendAction(<type>, { id, ... })` or through a callback.
+7. The server (`handleSendAction`) checks standard actions against the player's active layout with
+   `checkControllerAction` (id exists, same type, valid shape and range) and drops invalid ones.
+   Other types are custom and relayed unchanged.
+8. The console receives it in `onAction` / `onAnyAction`, and the bridge forwards it to the game.
+
+## Procedure
+
+1. **Common** (`common/controllerLayout.ts`): add the type to `LAYOUT_COMPONENT_TYPES`, its spec
+   type, its action type in `ControllerActionMap`, its format checks in `parseControllerLayout` and
+   its action checks in `checkControllerAction`. Add tests in `common/tests/controllerLayout.test.ts`
+   (valid, each limit, wrong type, wrong shape).
+2. **Manifest**: the type must exist in `CONTROLLER_COMPONENTS` (`common/gameManifest.ts`), or games
+   cannot declare it.
+3. **Server**: no change. `handleSetControllerLayout` and `handleSendAction` use the common
+   validators, so the new type is checked as soon as step 1 is done.
+4. **SDK**: types are re-exported in `sdk/src/index.ts`; add the new exports if any, then rebuild
+   (`cd sdk && npm run build`).
+5. **Component**: create it in `client_host/src/components/controller/` with its own props. It may
+   take the `ControllerSDK` and call `sdk.sendAction(<type>, { id, ... })` itself, or expose
+   callbacks. Put its CSS in `client_host/src/css/`.
+6. **Registry**: add a per-type render function in `client_host/src/controller/controllerRegistry.tsx`
+   receiving `{ spec, sdk, disabled }` and building the component's props (the map is
+   typed to be exhaustive: it does not compile while a type is missing) and add its label in
+   `client_host/src/controller/controllerLayoutUi.ts`, with a test.
+7. **Docs**: document it in [controller layouts](../game-dev/controller-layouts.md) (format and
+   action tables), the [SDK reference](../game-dev/sdk-reference.md) if needed, and the CHANGELOG.
+
+## Accessibility checklist
+
+Spec section 03-A applies to every component (WCAG 2.2 AA):
+
+- Touch targets at least 44 by 44 px.
+- A visible label and an accessible name for each control; real `button`, `input`, `fieldset`
+  elements when possible.
+- `aria-live` for state the player cannot see changing (value sent, sensor permission result).
+- Keyboard and focus: every control is reachable and visible when focused.
+- Contrast of at least 4.5:1 for text and 3:1 for control borders; no information by colour alone.
+- A touch alternative for every sensor input (the `motion` component has a touch pad sending the same shape).
+- Respect `prefers-reduced-motion`, and the "no vibration" option for anything that vibrates.
+- Continuous inputs (joystick, touch moves, motion) are throttled to about 20 per second.

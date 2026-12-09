@@ -238,6 +238,42 @@ describe('ControllerSDK state', () => {
         expect(seen).toEqual([GAME, GAME, null]);
     });
 
+    it('controllerLayout follows the server, ignores invalid payloads and resets', () => {
+        const sdk = create();
+        const layout = { components: [{ type: 'button' as const, id: 'jump', label: 'Jump' }] };
+        const seen: unknown[] = [];
+        sdk.onControllerLayout((l) => seen.push([l, sdk.controllerLayout]));
+        expect(sdk.controllerLayout).toBeNull();
+
+        socket.receive('controller_layout', { layout });
+        expect(sdk.controllerLayout).toEqual(layout);
+        socket.receive('controller_layout', { layout: { components: [{ type: 'nope' }] } });
+        socket.receive('controller_layout', undefined);
+        socket.receive('controller_layout', {});
+        expect(sdk.controllerLayout).toEqual(layout);
+        expect(seen).toEqual([[layout, layout]]);
+
+        socket.receive('game_stopped');
+        expect(sdk.controllerLayout).toBeNull();
+        socket.receive('controller_layout', { layout });
+        socket.receive('game_started', GAME);
+        expect(sdk.controllerLayout).toBeNull();
+    });
+
+    it('onControllerLayout stops calling after unsubscribe', () => {
+        const sdk = create();
+        const layout = { components: [{ type: 'button' as const, id: 'a', label: 'A' }] };
+        const callback = vi.fn();
+        const off = sdk.onControllerLayout(callback);
+
+        socket.receive('controller_layout', { layout });
+        off();
+        socket.receive('controller_layout', { layout });
+
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenCalledWith(layout);
+    });
+
     it('role and status follow the server and reset when a game starts or stops', () => {
         const sdk = create();
         const states: unknown[] = [];

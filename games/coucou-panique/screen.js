@@ -1,9 +1,10 @@
 // Coucou Panique: the example game of PanicControl.
-// Any action sent by a player's controller counts as one "coucou".
+// The screen asks the platform for a "Coucou !" button on every phone;
+// each press of that button counts as one "coucou".
 // The SDK bundle is served by the platform server, same origin as this file.
 import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
 
-/* global document, setTimeout -- browser page: tells ESLint these globals exist. */
+/* global document, setTimeout, console -- browser page: tells ESLint these globals exist. */
 
 const ANNOUNCE_INTERVAL_MS = 1000;
 
@@ -83,7 +84,18 @@ function showWave(text) {
 }
 
 sdk.onConnect(() => {
-    statusEl.textContent = 'Prêt : appuyez sur un bouton de votre manette pour dire coucou !';
+    // Declare the controller: one button. The platform draws it on every phone
+    // (also for players who join later). The manifest must list "button".
+    sdk.setControllerLayout({
+        components: [{ type: 'button', id: 'coucou', label: 'Coucou !' }],
+    })
+        .then(() => {
+            statusEl.textContent = 'Prêt : appuyez sur « Coucou ! » sur votre manette !';
+        })
+        .catch((error) => {
+            statusEl.textContent = 'Impossible d’afficher la manette du jeu.';
+            console.error('setControllerLayout failed:', error.code ?? error);
+        });
 });
 
 sdk.onDisconnect(() => {
@@ -95,8 +107,9 @@ sdk.onUpdatePlayers((list) => {
     render();
 });
 
-// Any action type from any player is a coucou.
-sdk.onAnyAction((playerId) => {
+// A press of the "coucou" button, from any player.
+sdk.onAction('button', (playerId, data) => {
+    if (data?.id !== 'coucou') return;
     const player = players.get(playerId);
     // Unknown player (not in the list yet): still greet, with a neutral name
     const name = player ? player.name : 'un joueur';

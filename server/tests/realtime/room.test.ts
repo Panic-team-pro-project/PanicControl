@@ -1,3 +1,4 @@
+import type { ControllerLayout } from 'common/controllerLayout';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Player } from '../../src/realtime/player.js';
 import { Room } from '../../src/realtime/room.js';
@@ -190,6 +191,56 @@ describe('Room', () => {
             expect(room.phase).toBe('lobby');
             expect(room.game).toBeNull();
             expect(room.players[0]?.role).toBeNull();
+        });
+
+        describe('controller layout', () => {
+            const globalLayout: ControllerLayout = {
+                components: [{ type: 'button', id: 'go', label: 'Go' }],
+            };
+            const ownLayout: ControllerLayout = { components: [{ type: 'dpad', id: 'pad' }] };
+
+            it('gives the player layout, else the global one, else nothing', () => {
+                const room = new Room('ABC123', 'console-socket');
+                const player = makePlayer(1);
+                room.addPlayer(player);
+                expect(room.layoutFor(player)).toBeNull();
+
+                room.controllerLayout = globalLayout;
+                expect(room.layoutFor(player)).toBe(globalLayout);
+
+                player.controllerLayout = ownLayout;
+                expect(room.layoutFor(player)).toBe(ownLayout);
+            });
+
+            it('clears every player layout when a global one is set', () => {
+                const room = new Room('ABC123', 'console-socket');
+                room.addPlayer(makePlayer(1));
+                room.addPlayer(makePlayer(2));
+                room.players[0]!.controllerLayout = ownLayout;
+
+                room.setGlobalControllerLayout(globalLayout);
+
+                expect(room.controllerLayout).toBe(globalLayout);
+                expect(room.players.map((p) => p.controllerLayout)).toEqual([null, null]);
+                expect(room.layoutFor(room.players[0]!)).toBe(globalLayout);
+            });
+
+            it('forgets layouts when a game starts and when it stops', () => {
+                const room = new Room('ABC123', 'console-socket');
+                room.addPlayer(makePlayer(1));
+                room.controllerLayout = globalLayout;
+                room.players[0]!.controllerLayout = ownLayout;
+
+                room.startGame(manifest);
+                expect(room.controllerLayout).toBeNull();
+                expect(room.players[0]?.controllerLayout).toBeNull();
+
+                room.setGlobalControllerLayout(globalLayout);
+                room.players[0]!.controllerLayout = ownLayout;
+                room.stopGame();
+                expect(room.controllerLayout).toBeNull();
+                expect(room.players[0]?.controllerLayout).toBeNull();
+            });
         });
     });
 

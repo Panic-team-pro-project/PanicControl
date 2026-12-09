@@ -7,14 +7,16 @@ import {
     ServerEvents,
     isGameAllowedEvent,
     parseBridgeMessage,
+    parseControllerLayout,
 } from 'sdk';
-import type { BridgeMessage, GameManifest, PlayerListInfo } from 'sdk';
+import type { BridgeMessage, ControllerLayout, GameManifest, PlayerListInfo } from 'sdk';
 
 export interface BridgeConsole {
     broadcast(type: string, data?: unknown): void;
     sendToPlayer(playerId: string, type: string, data?: unknown): Promise<void>;
     setPlayerRole(playerId: string, role: string | null): Promise<void>;
     setPlayerStatus(playerId: string, status: string | null): Promise<void>;
+    setControllerLayout(layout: ControllerLayout, playerId?: string): Promise<void>;
     measureServerLatency(timeoutMs?: number): Promise<number>;
     measureLatency(playerId: string, timeoutMs?: number): Promise<number>;
     onAnyAction(callback: (playerId: string, type: string, data: unknown) => void): () => void;
@@ -141,6 +143,18 @@ export function createGameBridge(options: GameBridgeOptions): GameBridge {
 
                 return () =>
                     sdk.setPlayerStatus(payload.playerId as string, payload.status as null);
+            case ServerEvents.SET_CONTROLLER_LAYOUT: {
+                const layout = parseControllerLayout(payload.layout);
+                const { playerId } = payload;
+                if (layout === null || (playerId !== undefined && !isNonEmptyString(playerId))) {
+                    return null;
+                }
+
+                return () =>
+                    playerId === undefined
+                        ? sdk.setControllerLayout(layout)
+                        : sdk.setControllerLayout(layout, playerId);
+            }
             case ServerEvents.PING_PLAYER: {
                 const { playerId, pingId } = payload;
                 if (!isNonEmptyString(playerId) || typeof pingId !== 'number') {

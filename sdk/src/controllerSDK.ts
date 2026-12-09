@@ -1,6 +1,8 @@
 import { io } from 'socket.io-client';
 import eventsCodes from 'common';
 import type { Direction, GameInfo } from 'common/gameManifest';
+import { parseControllerLayout } from 'common/controllerLayout';
+import type { ControllerLayout } from 'common/controllerLayout';
 import { SocketChannel } from './socketChannel.js';
 import type { Channel } from './channel.js';
 import { resolveGameUrl, resolveOptionalGameUrl } from './gameUrls.js';
@@ -32,6 +34,7 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
     private currentSelectedGame: GameInfo | null = null;
     private currentRole: string | null = null;
     private currentStatus: string | null = null;
+    private currentLayout: ControllerLayout | null = null;
 
     /** Code of the joined room, `null` before joining. */
     public roomCode: string | null = null;
@@ -77,11 +80,17 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
             this.currentGame = resolveGameUrl(game, this.serverUrl);
             this.currentRole = null;
             this.currentStatus = null;
+            this.currentLayout = null;
         });
         this.channel.on(ClientEvents.GAME_STOPPED, () => {
             this.currentGame = null;
             this.currentRole = null;
             this.currentStatus = null;
+            this.currentLayout = null;
+        });
+        this.channel.on(ClientEvents.CONTROLLER_LAYOUT, (data: { layout?: unknown }) => {
+            const layout = parseControllerLayout(data?.layout);
+            if (layout !== null) this.currentLayout = layout;
         });
         this.channel.on(ClientEvents.LATENCY_PING, (data: { pingId?: unknown }) => {
             if (typeof data?.pingId === 'number') {
@@ -117,6 +126,11 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
     /** Short status given by the game, `null` when there is none. */
     get status(): string | null {
         return this.currentStatus;
+    }
+
+    /** Controller layout set by the screen for this player, `null` when there is none. */
+    get controllerLayout(): ControllerLayout | null {
+        return this.currentLayout;
     }
 
     private log(message: string): void {
@@ -245,6 +259,18 @@ export class ControllerSDK<A extends object = MessageMap, M extends object = Mes
         return this.channel.on(ClientEvents.PLAYER_STATE, (state: PlayerState) =>
             callback({ role: state.role, status: state.status }),
         );
+    }
+
+    /**
+     * Called when the screen sets or changes this player's controller layout, and on
+     * (re)joining while a game runs. Only called with a valid layout. Returns the unsubscribe
+     * function.
+     */
+    onControllerLayout(callback: (layout: ControllerLayout) => void): () => void {
+        return this.channel.on(ClientEvents.CONTROLLER_LAYOUT, (data: { layout?: unknown }) => {
+            const layout = parseControllerLayout(data?.layout);
+            if (layout !== null) callback(layout);
+        });
     }
 
     /** Sends an action to the screen. Only relayed while a game is running. */

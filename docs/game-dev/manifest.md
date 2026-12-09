@@ -43,8 +43,10 @@ Unknown fields are ignored (dropped).
 - `minPlayers`, `maxPlayers`: the server refuses to start the game outside this range (error
   `NOT_ENOUGH_PLAYERS` or `TOO_MANY_PLAYERS`). Every player in the room counts.
 - `durationMinutes`: shown on the card, informative only.
-- `controllerComponents`: which controls the platform renders on the phones for your game. Declared
-  and shown in the catalogue.
+- `controllerComponents`: which controls the platform renders on the phones for your game. Shown in
+  the catalogue and enforced: a [controller layout](controller-layouts.md) that uses a type not
+  listed here is refused with `COMPONENT_NOT_ALLOWED`. `drawing` can be declared but layouts do not
+  support it yet.
 - `accessibilityFeatures`: which accessibility options your game supports. Shown in the catalogue.
 - `entry`: the screen page of the game.
 
@@ -132,6 +134,6 @@ it does not crash and the other games stay available.
 
 - Displaying `entry.screen` in the web app: the server serves it, but the platform does not load it
   in an iframe yet.
-- Controller layouts built from `controllerComponents`.
+- The `drawing` controller component.
 - Applying or exposing `accessibilityFeatures` to games.
 - External entry URLs and hot reload of the catalogue.

@@ -36,6 +36,16 @@ describe('Player', () => {
         expect(player.status).toBeNull();
     });
 
+    it('clears its controller layout when the game state is reset', () => {
+        const player = new Player('socket-1', 'player-1', 'Mario');
+        expect(player.controllerLayout).toBeNull();
+
+        player.controllerLayout = { components: [{ type: 'dpad', id: 'pad' }] };
+        player.resetGameState();
+
+        expect(player.controllerLayout).toBeNull();
+    });
+
     it('can be created as the host', () => {
         expect(new Player('socket-1', 'player-1', 'Mario', true).isHost).toBe(true);
     });

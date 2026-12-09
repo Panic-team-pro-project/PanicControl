@@ -3,7 +3,6 @@ import Home from './pages/Home';
 import Console from './pages/Console';
 import Controller from './pages/Controller';
 import DevToolsProvider from './devtools/DevToolsProvider';
-import BasicController from './pages/BasicController';
 
 export default function App() {
     return (
@@ -22,7 +21,6 @@ export default function App() {
                     <Route path="/" element={<Home />} />
                     <Route path="/console" element={<Console />} />
                     <Route path="/controller" element={<Controller />} />
-                    <Route path="/basic" element={<BasicController />} />
                     <Route
                         path="*"
                         element={

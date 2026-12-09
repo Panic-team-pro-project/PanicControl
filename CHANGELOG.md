@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Controller layouts: a game describes its controller with `ConsoleSDK.setControllerLayout(layout, playerId?)` and the phone renders it (`ControllerSDK.controllerLayout` / `onControllerLayout`). New protocol events `set_controller_layout` and `controller_layout`, new `COMPONENT_NOT_ALLOWED` error code, server validation of the layout against the manifest `controllerComponents`, and platform controller components `button`, `dpad`, `joystick`, `text`, `choice`, `touch` and `motion` (sensors with iOS permission and a touch alternative). Documented in `docs/game-dev/controller-layouts.md` and `docs/technical/controller-components.md`.
+- Games: Coucou Panique shows a "Coucou !" button on the phones through a controller layout.
 - Console: the running game is shown in a sandboxed iframe (`sandbox="allow-scripts"`, opaque origin) with a postMessage bridge that relays allowlisted events to the platform and refuses everything else with `NOT_ALLOWED`; focus moves into the game and `aria-live` announcements tell when it starts and stops.
 - SDK: `ConsoleSDK.onAnyAction` (every player action, whatever its type), and bridge protocol re-exports (`parseBridgeMessage`, `isGameAllowedEvent`, `BridgeEvents`, ...) for the platform page.
 - Games: sample game Coucou Panique (`games/coucou-panique/`), documented in the tutorial.
@@ -70,6 +72,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Server: standard action types (`button`, `dpad`, `joystick`, `text`, `choice`, `touch`, `motion`) are validated against the player's active layout; invalid ones are dropped. Other types are relayed as before.
 - Web: the console page is now `/console` (catalogue received from the server, game shown in a
   sandboxed iframe) and the phone controller page is `/controller`.
 - Console: the "loading soon" placeholder is replaced by the game iframe when a game is running.
@@ -88,6 +91,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- Web: the hard-coded `/basic` controller page.
 - Web: the Bonjour Martin demo pages and the `/airconsole` hard-coded catalogue (routes
   `/bonjour-martin`, `/bonjour-martin-controller` and `/airconsole`).
 - **BREAKING** Protocol/SDK: placeholder `game_info` event and `ConsoleSDK.onGameInfo`.

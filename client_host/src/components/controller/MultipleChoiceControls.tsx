@@ -3,13 +3,15 @@ import type { ControllerSDK } from 'sdk';
 import '../../css/MultipleChoiceControls.css';
 
 interface MultipleChoiceControlsProps {
+    id: string;
     question: string;
     options: string[];
-    sdk: ControllerSDK<{ submitAnswer: { answer: string } }>;
+    sdk: ControllerSDK<{ choice: { id: string; answer: string } }>;
     disabled?: boolean;
 }
 
 export function MultipleChoiceControls({
+    id,
     question,
     options,
     sdk,
@@ -21,7 +23,8 @@ export function MultipleChoiceControls({
     const handleSubmit = () => {
         if (!selectedAnswer || disabled || sent) return;
 
-        sdk.sendAction('submitAnswer', {
+        sdk.sendAction('choice', {
+            id,
             answer: selectedAnswer,
         });
 

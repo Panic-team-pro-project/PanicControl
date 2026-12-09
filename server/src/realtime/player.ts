@@ -1,3 +1,5 @@
+import type { ControllerLayout } from 'common/controllerLayout';
+
 export class Player {
     socketId: string;
     playerId: string;
@@ -7,6 +9,7 @@ export class Player {
     isHost: boolean;
     role: string | null = null;
     status: string | null = null;
+    controllerLayout: ControllerLayout | null = null;
 
     constructor(socketId: string, playerId: string, name: string, isHost: boolean = false) {
         this.socketId = socketId;
@@ -19,6 +22,7 @@ export class Player {
     resetGameState(): void {
         this.role = null;
         this.status = null;
+        this.controllerLayout = null;
     }
 
     resetDisconnectTimer(): void {

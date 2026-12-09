@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ControllerSDK, Direction } from 'sdk';
 import { DPAD, actionErrorMessage } from './controllerUi';
+import ControllerLayoutView from './ControllerLayoutView';
 import { useControllerState } from './useControllerState';
 
 export default function ControllerControls({ sdk }: { sdk: ControllerSDK }) {
-    const { isHost, selectedGame, game } = useControllerState(sdk);
+    const { isHost, selectedGame, game, layout } = useControllerState(sdk);
     const [actionError, setActionError] = useState('');
     const [pending, setPending] = useState(false);
 
@@ -44,6 +45,7 @@ export default function ControllerControls({ sdk }: { sdk: ControllerSDK }) {
             {game ? (
                 <>
                     <h2 className="controller-heading">Partie en cours : {game.name}</h2>
+                    <ControllerLayoutView layout={layout} sdk={sdk} />
                     {isHost && (
                         <button
                             className="primary-button action-wide"

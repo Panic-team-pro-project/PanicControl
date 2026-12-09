@@ -1,4 +1,5 @@
 import eventsCodes from 'common';
+import type { ControllerLayout } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
 import { selectChannel } from './channelFactory.js';
 import type { Channel } from './channel.js';
@@ -365,6 +366,21 @@ export class ConsoleSDKCore<A extends object = MessageMap, M extends object = Me
      */
     setPlayerStatus(playerId: string, status: string | null): Promise<void> {
         return this.channel.request(ServerEvents.SET_PLAYER_STATUS, { playerId, status });
+    }
+
+    /**
+     * Sets the controller layout shown on the phones. Every component type must be listed in the
+     * manifest `controllerComponents`. Without `playerId`, it replaces everybody's layout (also
+     * the per-player ones) and applies to players who join later; with `playerId`, only that
+     * player's layout changes. Rejects with a `PanicControlError` (`NOT_CONSOLE`, `NOT_IN_ROOM`,
+     * `NO_GAME_RUNNING`, `INVALID_PAYLOAD`, `COMPONENT_NOT_ALLOWED`, `PLAYER_NOT_FOUND`).
+     * The layout is cleared when a game starts or stops.
+     */
+    setControllerLayout(layout: ControllerLayout, playerId?: string): Promise<void> {
+        return this.channel.request(
+            ServerEvents.SET_CONTROLLER_LAYOUT,
+            playerId === undefined ? { layout } : { layout, playerId },
+        );
     }
 }
 

@@ -1,3 +1,4 @@
+import type { ControllerLayout } from 'common/controllerLayout';
 import type { Direction, GameInfo } from 'common/gameManifest';
 import { MAX_PLAYERS_PER_ROOM } from '../config.js';
 import { Player } from './player.js';
@@ -13,6 +14,7 @@ export class Room {
     phase: 'lobby' | 'playing' = 'lobby';
     selectedGameId: string | null = null;
     game: GameInfo | null = null;
+    controllerLayout: ControllerLayout | null = null;
 
     constructor(roomCode: string, roomSocketId: string, maxPlayers: number = MAX_PLAYERS_PER_ROOM) {
         this.roomCode = roomCode;
@@ -94,6 +96,7 @@ export class Room {
     startGame(manifest: GameInfo): void {
         this.phase = 'playing';
         this.game = manifest;
+        this.controllerLayout = null;
         this.players.forEach((player) => player.resetGameState());
         this.updateLastActionTimestamp();
     }
@@ -101,8 +104,20 @@ export class Room {
     stopGame(): void {
         this.phase = 'lobby';
         this.game = null;
+        this.controllerLayout = null;
         this.players.forEach((player) => player.resetGameState());
         this.updateLastActionTimestamp();
+    }
+
+    layoutFor(player: Player): ControllerLayout | null {
+        return player.controllerLayout ?? this.controllerLayout;
+    }
+
+    setGlobalControllerLayout(layout: ControllerLayout): void {
+        this.controllerLayout = layout;
+        this.players.forEach((player) => {
+            player.controllerLayout = null;
+        });
     }
 
     migrateHost(): Player | undefined {

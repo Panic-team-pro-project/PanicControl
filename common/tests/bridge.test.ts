@@ -6,6 +6,7 @@ import {
     parseBridgeMessage,
     parseBridgeSnapshot,
 } from '../bridge.js';
+import eventsCodes from '../eventsCodes.js';
 
 const base = { source: BRIDGE_SOURCE, version: BRIDGE_VERSION, event: 'broadcast_message' };
 
@@ -114,6 +115,10 @@ describe('isGameAllowedEvent', () => {
         for (const e of ['broadcast_message', 'set_player_role', 'ping_player', 'bridge:ready']) {
             expect(isGameAllowedEvent(e)).toBe(true);
         }
+    });
+
+    it('allows the controller layout event', () => {
+        expect(isGameAllowedEvent(eventsCodes.ServerEvents.SET_CONTROLLER_LAYOUT)).toBe(true);
     });
 
     it('refuses platform events', () => {

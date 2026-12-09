@@ -25,6 +25,7 @@ function setup() {
         sendToPlayer: vi.fn().mockResolvedValue(undefined),
         setPlayerRole: vi.fn().mockResolvedValue(undefined),
         setPlayerStatus: vi.fn().mockResolvedValue(undefined),
+        setControllerLayout: vi.fn().mockResolvedValue(undefined),
         measureServerLatency: vi.fn().mockResolvedValue(5),
         measureLatency: vi.fn().mockResolvedValue(5),
         onAnyAction: vi.fn((cb) => {
@@ -208,6 +209,78 @@ describe('game bridge', () => {
         expect(t.sdk.setPlayerStatus).toHaveBeenCalledWith('p1', null);
         expect(t.target.postMessage).toHaveBeenCalledWith(
             envelope('response', 'set_player_role', { id: '5' }),
+            '*',
+        );
+    });
+
+    it('relays set_controller_layout with the parsed layout, with and without playerId', async () => {
+        const t = setup();
+        const layout = { components: [{ type: 'button', id: 'go', label: 'Go' }] };
+        t.send(envelope('request', 'set_controller_layout', { id: '20', payload: { layout } }));
+        t.send(
+            envelope('request', 'set_controller_layout', {
+                id: '21',
+                payload: { layout, playerId: 'p1' },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.setControllerLayout).toHaveBeenNthCalledWith(1, layout);
+        expect(t.sdk.setControllerLayout).toHaveBeenNthCalledWith(2, layout, 'p1');
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'set_controller_layout', { id: '20' }),
+            '*',
+        );
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'set_controller_layout', { id: '21' }),
+            '*',
+        );
+    });
+
+    it('rejects an invalid set_controller_layout layout or playerId', async () => {
+        const t = setup();
+        const layout = { components: [{ type: 'button', id: 'go', label: 'Go' }] };
+        t.send(
+            envelope('request', 'set_controller_layout', {
+                id: '22',
+                payload: { layout: { components: [{ type: 'nope', id: 'x' }] } },
+            }),
+        );
+        t.send(
+            envelope('request', 'set_controller_layout', {
+                id: '23',
+                payload: { layout, playerId: '' },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.setControllerLayout).not.toHaveBeenCalled();
+        for (const id of ['22', '23']) {
+            expect(t.target.postMessage).toHaveBeenCalledWith(
+                envelope('response', 'set_controller_layout', {
+                    id,
+                    error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
+                }),
+                '*',
+            );
+        }
+    });
+
+    it('forwards the error code of a failed set_controller_layout', async () => {
+        const t = setup();
+        t.sdk.setControllerLayout.mockRejectedValueOnce(
+            Object.assign(new Error('No game'), { code: 'NO_GAME_RUNNING' }),
+        );
+        t.send(
+            envelope('request', 'set_controller_layout', {
+                id: '24',
+                payload: { layout: { components: [{ type: 'dpad', id: 'd' }] } },
+            }),
+        );
+        await t.flush();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'set_controller_layout', {
+                id: '24',
+                error: { code: 'NO_GAME_RUNNING', message: 'No game' },
+            }),
             '*',
         );
     });

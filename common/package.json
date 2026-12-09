@@ -6,6 +6,7 @@
   "exports": {
     ".": "./eventsCodes.ts",
     "./gameManifest": "./gameManifest.ts",
-    "./bridge": "./bridge.ts"
+    "./bridge": "./bridge.ts",
+    "./controllerLayout": "./controllerLayout.ts"
   }
 }

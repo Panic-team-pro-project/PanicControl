@@ -22,6 +22,29 @@ export type {
     GameManifest,
 } from 'common/gameManifest';
 
+// Controller layout
+export {
+    LAYOUT_COMPONENT_TYPES,
+    LAYOUT_LIMITS,
+    parseControllerLayout,
+    checkControllerAction,
+    isControllerComponentType,
+} from 'common/controllerLayout';
+export type {
+    SensorValues,
+    ButtonSpec,
+    ChoiceSpec,
+    ControllerActionMap,
+    ControllerComponentSpec,
+    ControllerComponentType,
+    ControllerLayout,
+    DpadSpec,
+    JoystickSpec,
+    MotionSpec,
+    TextSpec,
+    TouchSpec,
+} from 'common/controllerLayout';
+
 // Bridge protocol, for the platform page that hosts a game iframe
 export {
     BRIDGE_SOURCE,

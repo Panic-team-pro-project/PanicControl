@@ -23,6 +23,7 @@ const ClientEvents = {
     PLAYER_ACTION: 'player_action',
     GAME_MESSAGE: 'game_message',
     PLAYER_STATE: 'player_state',
+    CONTROLLER_LAYOUT: 'controller_layout',
 
     // latency (developer mode)
     LATENCY_PING: 'latency_ping',
@@ -41,6 +42,7 @@ const ServerEvents = {
     SEND_PRIVATE_MESSAGE: 'send_private_message',
     SET_PLAYER_ROLE: 'set_player_role',
     SET_PLAYER_STATUS: 'set_player_status',
+    SET_CONTROLLER_LAYOUT: 'set_controller_layout',
 
     // latency (developer mode)
     PING_SERVER: 'ping_server',
@@ -60,6 +62,7 @@ const ErrorCodes = {
     TOO_MANY_PLAYERS: 'TOO_MANY_PLAYERS',
     PLAYER_NOT_FOUND: 'PLAYER_NOT_FOUND',
     PLAYER_DISCONNECTED: 'PLAYER_DISCONNECTED',
+    COMPONENT_NOT_ALLOWED: 'COMPONENT_NOT_ALLOWED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

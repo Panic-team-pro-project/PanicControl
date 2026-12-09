@@ -31,6 +31,10 @@ It is **not** a game engine. Rendering, physics and sound come from the library 
   **status** is shared with the screen and appears in its player list, for example "ready". Both are set by the
   screen.
 
+- **Controller layout**: the controller of a game is described by the screen with
+  `setControllerLayout` (button, d-pad, joystick, text, choice, touch, motion) and drawn by the
+  platform. See [controller-layouts.md](controller-layouts.md).
+
 Actions, broadcasts and private messages are only delivered while a game is running.
 
 ## How a game plugs in
@@ -55,6 +59,8 @@ back.
 
 - [SDK reference](sdk-reference.md): every method, type, error and limit.
 - [Manifest reference](manifest.md): describe your game package.
+- [Controller layouts](controller-layouts.md): describe the controller shown on the phones and read
+  its actions.
 - [Tutorial](tutorial.md): from an empty folder to a small multiplayer game.
 - [Testing without phones](testing-without-phones.md): developer mode, virtual controllers
   that drive the game, and the message log.
@@ -66,7 +72,6 @@ back.
 
 - Displaying your screen page (`entry.screen`): the server already serves it, but the web app does
   not show it in an iframe yet; the platform shows a waiting panel (ADR 0002).
-- Controller layouts rendered from the declared components.
-- Vibration, and sensors with the iOS permission prompt and a touch fallback.
+- The `drawing` controller component and vibration (`ConsoleSDK.vibrate`).
 - Accessibility options readable by games.
 - Game lifecycle beyond start and stop: pause, turns, scores, achievements, end screen.

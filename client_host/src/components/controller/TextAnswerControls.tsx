@@ -3,13 +3,15 @@ import type { ControllerSDK } from 'sdk';
 import '../../css/TextAnswerControls.css';
 
 interface TextAnswerControlsProps {
+    id: string;
     question: string;
-    sdk: ControllerSDK<{ submitAnswer: { answer: string } }>;
+    sdk: ControllerSDK<{ text: { id: string; answer: string } }>;
     characterLimit?: number;
     disabled?: boolean;
 }
 
 export function TextAnswerControls({
+    id,
     question,
     sdk,
     characterLimit = 75,
@@ -23,7 +25,8 @@ export function TextAnswerControls({
 
         if (!trimmedAnswer || disabled) return;
 
-        sdk.sendAction('submitAnswer', {
+        sdk.sendAction('text', {
+            id,
             answer: trimmedAnswer,
         });
 
@@ -38,10 +41,10 @@ export function TextAnswerControls({
             </header>
 
             <div className="text-answer-input-container" hidden={disabled || sent}>
-                <label htmlFor="player-answer">Ta réponse</label>
+                <label htmlFor={`player-answer-${id}`}>Ta réponse</label>
 
                 <input
-                    id="player-answer"
+                    id={`player-answer-${id}`}
                     value={answer}
                     onChange={(e) => {
                         setAnswer(e.target.value);

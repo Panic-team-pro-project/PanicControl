@@ -12,8 +12,9 @@ interface TouchData {
 }
 
 interface FreeTouchControlsProps {
+    id: string;
     question?: string;
-    sdk: ControllerSDK<{ touch: TouchData }>;
+    sdk: ControllerSDK<{ touch: TouchData & { id: string } }>;
     disabled?: boolean;
 }
 
@@ -22,7 +23,7 @@ interface TouchPoint {
     y: number;
 }
 
-export function FreeTouchControls({ sdk, disabled = false }: FreeTouchControlsProps) {
+export function FreeTouchControls({ id, sdk, disabled = false }: FreeTouchControlsProps) {
     const [active, setActive] = useState(false);
     const [position, setPosition] = useState<TouchPoint>({
         x: 0.5,
@@ -32,6 +33,57 @@ export function FreeTouchControls({ sdk, disabled = false }: FreeTouchControlsPr
 
     const activePointer = useRef<number | null>(null);
     const lastPosition = useRef<TouchPoint>({ x: 0, y: 0 });
+    const lastMoveSent = useRef(0);
+    const pendingMove = useRef<TouchData | null>(null);
+    const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const cancelPendingMove = useCallback(() => {
+        if (moveTimer.current !== null) {
+            clearTimeout(moveTimer.current);
+        }
+
+        moveTimer.current = null;
+        pendingMove.current = null;
+    }, []);
+
+    // Limit move updates to 20 per second; the latest one is sent after the wait (deltas add up).
+    const sendMove = (data: TouchData) => {
+        const wait = 50 - (Date.now() - lastMoveSent.current);
+
+        if (wait <= 0) {
+            const queued = pendingMove.current;
+            cancelPendingMove();
+            lastMoveSent.current = Date.now();
+            sdk.sendAction('touch', {
+                id,
+                ...data,
+                deltaX: data.deltaX + (queued?.deltaX ?? 0),
+                deltaY: data.deltaY + (queued?.deltaY ?? 0),
+            });
+            return;
+        }
+
+        const queued = pendingMove.current;
+        pendingMove.current = queued
+            ? {
+                  ...data,
+                  deltaX: queued.deltaX + data.deltaX,
+                  deltaY: queued.deltaY + data.deltaY,
+              }
+            : data;
+
+        moveTimer.current ??= setTimeout(() => {
+            const next = pendingMove.current;
+            moveTimer.current = null;
+            pendingMove.current = null;
+            if (!next) {
+                return;
+            }
+
+            lastMoveSent.current = Date.now();
+            sdk.sendAction('touch', { id, ...next });
+        }, wait);
+    };
 
     const getPosition = (event: ReactPointerEvent<HTMLDivElement>): TouchPoint => {
         const rect = event.currentTarget.getBoundingClientRect();
@@ -45,7 +97,10 @@ export function FreeTouchControls({ sdk, disabled = false }: FreeTouchControlsPr
     const finishTouch = useCallback(() => {
         if (activePointer.current === null) return;
 
+        cancelPendingMove();
+
         sdk.sendAction('touch', {
+            id,
             ...lastPosition.current,
             deltaX: 0,
             deltaY: 0,
@@ -55,7 +110,7 @@ export function FreeTouchControls({ sdk, disabled = false }: FreeTouchControlsPr
         activePointer.current = null;
         setActive(false);
         setTrail([]);
-    }, [sdk]);
+    }, [sdk, id, cancelPendingMove]);
 
     const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
         if (disabled || activePointer.current !== null) return;
@@ -74,6 +129,7 @@ export function FreeTouchControls({ sdk, disabled = false }: FreeTouchControlsPr
         setActive(true);
 
         sdk.sendAction('touch', {
+            id,
             ...point,
             deltaX: 0,
             deltaY: 0,
@@ -97,7 +153,7 @@ export function FreeTouchControls({ sdk, disabled = false }: FreeTouchControlsPr
 
         setTrail((previous) => [...previous.slice(-15), point]);
 
-        sdk.sendAction('touch', {
+        sendMove({
             ...point,
             deltaX,
             deltaY,

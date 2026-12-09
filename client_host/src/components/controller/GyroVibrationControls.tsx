@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { ControllerSDK } from 'sdk';
 import '../../css/GyroVibrationControls.css';
 
@@ -15,7 +16,7 @@ interface SensorData {
 }
 
 type SensorActions = {
-    sensorUpdate: SensorData;
+    motion: SensorData & { id: string };
 };
 
 type ControllerMessages = {
@@ -25,6 +26,7 @@ type ControllerMessages = {
 };
 
 interface GyroVibrationControlsProps {
+    id: string;
     sdk: ControllerSDK<SensorActions, ControllerMessages>;
     disabled?: boolean;
 }
@@ -49,19 +51,59 @@ const EMPTY_DATA: SensorData = {
     orientation: { ...EMPTY_VALUES },
 };
 
+const finiteOrNull = (value: number | null) =>
+    value !== null && Number.isFinite(value) ? value : null;
+
+const cleanValues = (values: SensorValues): SensorValues => ({
+    x: finiteOrNull(values.x),
+    y: finiteOrNull(values.y),
+    z: finiteOrNull(values.z),
+});
+
 function formatValue(value: number | null) {
     return value === null ? '--' : value.toFixed(2);
 }
 
-export function GyroVibrationControls({ sdk, disabled = false }: GyroVibrationControlsProps) {
+export function GyroVibrationControls({ id, sdk, disabled = false }: GyroVibrationControlsProps) {
     const [sensorData, setSensorData] = useState<SensorData>(EMPTY_DATA);
     const [sensorStatus, setSensorStatus] = useState<
         'waiting' | 'active' | 'permission' | 'unsupported'
-    >('waiting');
+    >(() => {
+        const motion = typeof DeviceMotionEvent === 'undefined' ? null : DeviceMotionEvent;
+        const orientation =
+            typeof DeviceOrientationEvent === 'undefined' ? null : DeviceOrientationEvent;
+
+        return typeof (motion as MotionPermissionConstructor | null)?.requestPermission ===
+            'function' ||
+            typeof (orientation as OrientationPermissionConstructor | null)?.requestPermission ===
+                'function'
+            ? 'permission'
+            : 'waiting';
+    });
+    const [touchMode, setTouchMode] = useState(false);
+    const padVisible = touchMode || sensorStatus === 'unsupported' || sensorStatus === 'permission';
+    const padVisibleRef = useRef(padVisible);
+    const padLastSent = useRef(0);
+    const padPending = useRef<{ beta: number; gamma: number } | null>(null);
+    const padTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const padDragging = useRef(false);
 
     const [vibrationSupported, setVibrationSupported] = useState(false);
 
     const lastSent = useRef(0);
+
+    useEffect(() => {
+        padVisibleRef.current = padVisible;
+    }, [padVisible]);
+
+    useEffect(
+        () => () => {
+            if (padTimer.current !== null) {
+                clearTimeout(padTimer.current);
+            }
+        },
+        [],
+    );
 
     // Check device capabilities and automatically start listening.
     useEffect(() => {
@@ -93,14 +135,26 @@ export function GyroVibrationControls({ sdk, disabled = false }: GyroVibrationCo
             setSensorStatus('active');
         };
 
+        let pending: SensorData | null = null;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+
+        const sendPending = () => {
+            timer = null;
+            if (!pending) {
+                return;
+            }
+
+            lastSent.current = Date.now();
+            sdk.sendAction('motion', {
+                id,
+                acceleration: cleanValues(pending.acceleration),
+                rotation: cleanValues(pending.rotation),
+                orientation: cleanValues(pending.orientation),
+            });
+            pending = null;
+        };
+
         const handleMotion = (event: DeviceMotionEvent) => {
-            const now = Date.now();
-
-            // Limit network updates to 20 per second.
-            if (now - lastSent.current < 50) return;
-
-            lastSent.current = now;
-
             const data: SensorData = {
                 acceleration: {
                     x: event.accelerationIncludingGravity?.x ?? null,
@@ -123,8 +177,17 @@ export function GyroVibrationControls({ sdk, disabled = false }: GyroVibrationCo
 
             setSensorStatus('active');
 
-            if (!disabled) {
-                sdk.sendAction('sensorUpdate', data);
+            if (disabled || padVisibleRef.current) {
+                return;
+            }
+
+            pending = data;
+            const wait = 50 - (Date.now() - lastSent.current);
+
+            if (wait <= 0) {
+                sendPending();
+            } else {
+                timer ??= setTimeout(sendPending, wait);
             }
         };
 
@@ -148,8 +211,92 @@ export function GyroVibrationControls({ sdk, disabled = false }: GyroVibrationCo
             window.removeEventListener('deviceorientation', handleOrientationWithRef);
 
             window.removeEventListener('devicemotion', handleMotion);
+
+            if (timer !== null) {
+                clearTimeout(timer);
+            }
         };
-    }, [sdk, disabled]);
+    }, [sdk, disabled, id]);
+
+    const sendTilt = useCallback(
+        (beta: number, gamma: number) => {
+            sdk.sendAction('motion', {
+                id,
+                acceleration: { ...EMPTY_VALUES },
+                rotation: { ...EMPTY_VALUES },
+                orientation: { x: 0, y: beta, z: gamma },
+            });
+        },
+        [sdk, id],
+    );
+
+    useEffect(() => {
+        if ((padVisible && !disabled) || !padDragging.current) {
+            return;
+        }
+
+        if (padTimer.current !== null) {
+            clearTimeout(padTimer.current);
+        }
+
+        padTimer.current = null;
+        padPending.current = null;
+        padDragging.current = false;
+        sendTilt(0, 0);
+    }, [padVisible, disabled, sendTilt]);
+
+    const handlePadMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+        if (disabled || !event.currentTarget.hasPointerCapture(event.pointerId)) {
+            return;
+        }
+
+        padDragging.current = true;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const toAngle = (offset: number, size: number) =>
+            Math.max(-90, Math.min(90, ((offset - size / 2) / (size / 2)) * 90));
+
+        padPending.current = {
+            beta: toAngle(event.clientY - rect.top, rect.height),
+            gamma: toAngle(event.clientX - rect.left, rect.width),
+        };
+
+        const wait = 50 - (Date.now() - padLastSent.current);
+        const flush = () => {
+            padTimer.current = null;
+            if (disabled || !padVisibleRef.current || !padPending.current) {
+                return;
+            }
+
+            padLastSent.current = Date.now();
+            sendTilt(padPending.current.beta, padPending.current.gamma);
+            padPending.current = null;
+        };
+
+        if (wait <= 0) {
+            flush();
+        } else {
+            padTimer.current ??= setTimeout(flush, wait);
+        }
+    };
+
+    const handlePadEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+            return;
+        }
+
+        if (padTimer.current !== null) {
+            clearTimeout(padTimer.current);
+        }
+
+        padTimer.current = null;
+        padPending.current = null;
+        padDragging.current = false;
+        padLastSent.current = Date.now();
+
+        if (!disabled) {
+            sendTilt(0, 0);
+        }
+    };
 
     // iOS permission request. Must be called from a button click.
     const requestSensorPermission = useCallback(async () => {
@@ -235,6 +382,36 @@ export function GyroVibrationControls({ sdk, disabled = false }: GyroVibrationCo
                 >
                     AUTHORIZE DEVICE SENSORS
                 </button>
+            )}
+
+            <button
+                type="button"
+                className="sensor-touch-toggle"
+                aria-pressed={padVisible}
+                onClick={() => setTouchMode((previous) => !previous)}
+                disabled={
+                    disabled || sensorStatus === 'unsupported' || sensorStatus === 'permission'
+                }
+            >
+                USE TOUCH
+            </button>
+
+            {padVisible && (
+                <div
+                    className="sensor-touch-pad"
+                    role="application"
+                    aria-label="Touch tilt pad: drag to tilt, release to center"
+                    onPointerDown={(event) => {
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        handlePadMove(event);
+                    }}
+                    onPointerMove={handlePadMove}
+                    onPointerUp={handlePadEnd}
+                    onPointerCancel={handlePadEnd}
+                    onContextMenu={(event) => event.preventDefault()}
+                >
+                    DRAG TO TILT
+                </div>
             )}
 
             <div className="sensor-grid">

@@ -132,6 +132,22 @@ describe('PostMessageChannel', () => {
         await expect(promise).resolves.toBeUndefined();
     });
 
+    it('posts a set_controller_layout request and resolves on its response', async () => {
+        const channel = create();
+        const layout = { components: [{ type: 'button', id: 'a', label: 'A' }] };
+        const promise = channel.request('set_controller_layout', { layout });
+        const sent = fake.parent.postMessage.mock.calls[0]?.[0];
+
+        expect(sent).toMatchObject({
+            kind: 'request',
+            event: 'set_controller_layout',
+            payload: { layout },
+        });
+        fake.deliver(envelope({ kind: 'response', event: 'set_controller_layout', id: sent.id }));
+
+        await expect(promise).resolves.toBeUndefined();
+    });
+
     it('rejects a request with the error of the response', async () => {
         const channel = create();
         const promise = channel.request('broadcast_message');

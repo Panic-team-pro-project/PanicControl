@@ -6,9 +6,9 @@ Vote**.
 
 > **Status.** The console displays your screen page in a sandboxed iframe and the platform gives it
 > the SDK messaging API through a bridge. The phone controller is rendered by the platform, not by
-> the game ([ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md)). **Controller: coming in
-> a later step** (platform controller components). For now, any existing controller that sends
-> actions triggers coucous. A game never creates a room or opens its own connection.
+> the game ([ADR 0002](../adr/0002-game-iframes-and-postmessage-bridge.md)): your game describes it
+> with a [controller layout](controller-layouts.md). A game never creates a room or opens its own
+> connection.
 
 Read the [SDK reference](sdk-reference.md) for any member used here.
 
@@ -70,7 +70,17 @@ bridge.
 
 ```js
 sdk.onConnect(() => {
-  statusEl.textContent = 'Prêt : appuyez sur un bouton de votre manette pour dire coucou !';
+  sdk
+    .setControllerLayout({
+      components: [{ type: 'button', id: 'coucou', label: 'Coucou !' }],
+    })
+    .then(() => {
+      statusEl.textContent = 'Prêt : appuyez sur « Coucou ! » sur votre manette !';
+    })
+    .catch((error) => {
+      statusEl.textContent = 'Impossible d’afficher la manette du jeu.';
+      console.error('setControllerLayout failed:', error.code ?? error);
+    });
 });
 
 sdk.onUpdatePlayers((list) => {
@@ -79,10 +89,16 @@ sdk.onUpdatePlayers((list) => {
 });
 ```
 
+`setControllerLayout` tells the platform which controller to draw on every phone: here one
+`button`. It also reaches players who join later. The manifest lists `"button"` in
+`controllerComponents`, otherwise the call is refused with `COMPONENT_NOT_ALLOWED`. Always add a
+`.catch`. See [controller layouts](controller-layouts.md).
+
 `onUpdatePlayers` gives the player list (names are already filtered by the server).
 
 ```js
-sdk.onAnyAction((playerId) => {
+sdk.onAction('button', (playerId, data) => {
+  if (data?.id !== 'coucou') return;
   const name = players.get(playerId)?.name ?? 'un joueur';
   counters.set(playerId, (counters.get(playerId) ?? 0) + 1);
   showWave(`Coucou de ${name} !`);
@@ -90,8 +106,8 @@ sdk.onAnyAction((playerId) => {
 });
 ```
 
-`onAnyAction` fires for every player action, whatever its type. Most games prefer
-`onAction('type', cb)` for one action type; Coucou Panique counts them all.
+`onAction('button', cb)` fires when a player presses a button. The `id` tells which one, the one
+declared in the layout. To listen to every action type, use `onAnyAction`.
 
 ```js
 name.textContent = `🎮 ${player.name}`;
@@ -110,7 +126,7 @@ Show player names with `textContent`, never as HTML. The file also announces eac
 3. Join from a phone: scan the QR code, or open `/controller?roomCode=<code>`.
 4. On the host's phone, select Coucou Panique in the catalogue and start it. The console shows the
    game in the iframe.
-5. Press buttons on the controller: each action is a coucou on the screen.
+5. Press "Coucou !" on the controller: each press is a coucou on the screen.
 
 ## 6. Sandbox limits
 
@@ -119,7 +135,8 @@ origin:
 
 - No `localStorage`, no cookies, no access to the platform's DOM.
 - Only the allowlisted events pass through the bridge: `broadcast_message`,
-  `send_private_message`, `set_player_role`, `set_player_status`, `ping_server`, `ping_player`.
+  `send_private_message`, `set_player_role`, `set_player_status`, `set_controller_layout`,
+  `ping_server`, `ping_player`.
 - Anything else (create or close a room, change the host, start, stop or select a game) is refused
   with `NOT_ALLOWED`.
 - The server validates every payload anyway.
@@ -235,11 +252,24 @@ Points to note:
 ### The controller
 
 You do not write a phone page. The platform renders the controller with its own components, which
-you declare in the manifest (`"controllerComponents": ["choice"]`). Quick Vote needs a multiple
-choice component that sends the `vote` action, and it shows the messages the screen sends (the normal
-question, or the secret one for the spy). Because the platform renders it, accessibility (44 by 44 px
-touch targets, screen reader announcements, text scaling) is handled once for every game. The way a
-game describes its controller comes in a later step.
+you declare in the manifest (`"controllerComponents": ["choice"]`) and describe with a layout.
+Quick Vote needs a `choice` component, set when the game starts:
+
+```js
+sdk.setControllerLayout({
+  components: [{ type: 'choice', id: 'vote', question: question.text, options: choices }],
+});
+
+sdk.onAction('choice', (playerId, data) => {
+  if (data.id === 'vote') votes.set(playerId, data.answer);
+});
+```
+
+The platform sends the action `{ id, answer }` (the option string) when a player picks an option, after the server
+checked it against the layout. The spy gets a different question with a per-player layout:
+`sdk.setControllerLayout(secretLayout, spy.playerId)`. Because the platform renders it,
+accessibility (44 by 44 px touch targets, screen reader announcements, text scaling) is handled
+once for every game. This replaces the custom `vote` action of the sketch above.
 
 Page side, load the SDK and your script from your package. The server's CSP forbids inline scripts:
 
@@ -257,8 +287,7 @@ const sdk = new ConsoleSDK();
 
 ## Not yet available
 
-- Controller components rendered by the platform (you declare them in the manifest; the platform
-  does not draw game-specific controllers yet).
+- The `drawing` controller component, and vibration.
 - Scores, turns, pause, achievements and an end screen provided by the platform.
 
 Virtual controllers and the message log already let you drive a game and see its messages: see

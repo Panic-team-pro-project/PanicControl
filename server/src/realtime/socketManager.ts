@@ -3,6 +3,7 @@ import { RoomManager } from './roomManager.js';
 import { generatePlayerId } from '../core/utils.js';
 import { Player } from './player.js';
 import eventsCodes, { type ErrorCode } from 'common';
+import { checkControllerAction, parseControllerLayout } from 'common/controllerLayout';
 import { validatePlayerName } from '../core/pseudoFilter.js';
 import type { Room } from './room.js';
 import type { Catalogue } from '../games/catalogue.js';
@@ -58,6 +59,7 @@ export class SocketManager {
             this.handleSendPrivateMessage(socket);
             this.handleSetPlayerLabel(socket, ServerEvents.SET_PLAYER_ROLE, 'role');
             this.handleSetPlayerLabel(socket, ServerEvents.SET_PLAYER_STATUS, 'status');
+            this.handleSetControllerLayout(socket);
             this.handleLatency(socket);
         });
     }
@@ -138,6 +140,10 @@ export class SocketManager {
         if (room.phase === 'playing' && room.game) {
             socket.emit(ClientEvents.GAME_STARTED, room.game);
             socket.emit(ClientEvents.PLAYER_STATE, { role: player.role, status: player.status });
+            const layout = room.layoutFor(player);
+            if (layout) {
+                socket.emit(ClientEvents.CONTROLLER_LAYOUT, { layout });
+            }
         } else {
             socket.emit(ClientEvents.CATALOGUE_SELECTION, {
                 selectedGame: this.selectedGame(room),
@@ -294,6 +300,19 @@ export class SocketManager {
                 return;
             }
 
+            const verdict = checkControllerAction(
+                sender.room.layoutFor(player),
+                message.type,
+                message.data,
+            );
+            if (verdict === 'invalid') {
+                this.ignore(
+                    ServerEvents.SEND_ACTION,
+                    'action does not match the controller layout',
+                );
+                return;
+            }
+
             this.io.to(sender.room.roomSocketId).emit(ClientEvents.PLAYER_ACTION, {
                 playerId: player.playerId,
                 type: message.type,
@@ -386,6 +405,62 @@ export class SocketManager {
                     .emit(ClientEvents.PLAYER_STATE, { role: player.role, status: player.status });
             }
             this.emitPlayers(sender.room);
+            this.reply(ack);
+        });
+    }
+
+    private handleSetControllerLayout(socket: Socket): void {
+        socket.on(ServerEvents.SET_CONTROLLER_LAYOUT, (payload: unknown, ack?: unknown) => {
+            const sender = this.identify(socket);
+            if (!sender) {
+                return this.reply(ack, ErrorCodes.NOT_IN_ROOM, 'You are not in a room');
+            }
+            if (!sender.isConsole) {
+                return this.reply(ack, ErrorCodes.NOT_CONSOLE, 'Only the console can do this');
+            }
+            const { room } = sender;
+            if (room.phase !== 'playing' || !room.game) {
+                return this.reply(ack, ErrorCodes.NO_GAME_RUNNING, 'No game is running');
+            }
+
+            const layout = isPlainObject(payload) ? parseControllerLayout(payload.layout) : null;
+            const playerId = isPlainObject(payload) ? payload.playerId : undefined;
+            if (
+                !layout ||
+                (playerId !== undefined && (typeof playerId !== 'string' || playerId === ''))
+            ) {
+                return this.reply(ack, ErrorCodes.INVALID_PAYLOAD, 'Invalid controller layout');
+            }
+            const allowed: readonly string[] = room.game.controllerComponents;
+            if (layout.components.some((component) => !allowed.includes(component.type))) {
+                return this.reply(
+                    ack,
+                    ErrorCodes.COMPONENT_NOT_ALLOWED,
+                    'A component is not declared by the game',
+                );
+            }
+
+            if (playerId === undefined) {
+                room.setGlobalControllerLayout(layout);
+                room.players
+                    .filter((player) => player.isConnected)
+                    .forEach((player) =>
+                        this.io
+                            .to(player.socketId)
+                            .emit(ClientEvents.CONTROLLER_LAYOUT, { layout }),
+                    );
+
+                return this.reply(ack);
+            }
+
+            const target = room.findPlayer(playerId);
+            if (!target) {
+                return this.reply(ack, ErrorCodes.PLAYER_NOT_FOUND, 'Player not found');
+            }
+            target.controllerLayout = layout;
+            if (target.isConnected) {
+                this.io.to(target.socketId).emit(ClientEvents.CONTROLLER_LAYOUT, { layout });
+            }
             this.reply(ack);
         });
     }

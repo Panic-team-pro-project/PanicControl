@@ -188,6 +188,7 @@ export const GAME_ALLOWED_EVENTS: ReadonlySet<string> = new Set<string>([
     ServerEvents.SEND_PRIVATE_MESSAGE,
     ServerEvents.SET_PLAYER_ROLE,
     ServerEvents.SET_PLAYER_STATUS,
+    ServerEvents.SET_CONTROLLER_LAYOUT,
     ServerEvents.PING_SERVER,
     ServerEvents.PING_PLAYER,
     BridgeEvents.READY,

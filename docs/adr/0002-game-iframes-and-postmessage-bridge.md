@@ -127,3 +127,17 @@ as the accessibility rules require.
 - Not built yet: the platform-side bridge and iframe display in the web app, the controller
   description and platform components (step 5), and the heartbeat that stops a frozen game. Until
   then, game screen pages cannot run end to end.
+
+## What is left
+
+Done: controller layouts. A game sets the controller with `ConsoleSDK.setControllerLayout`
+(`SET_CONTROLLER_LAYOUT` is in the bridge allowlist), the server validates it against the manifest
+and the platform renders it with its own components.
+
+Still to do:
+
+- Vibration (`ConsoleSDK.vibrate`).
+- The `drawing` component.
+- Server rate limiting of continuous actions (joystick, touch, motion).
+- Per-player accessibility options readable by games.
+- Text filtering of texts and answers typed in controller components (decided out of scope for now).

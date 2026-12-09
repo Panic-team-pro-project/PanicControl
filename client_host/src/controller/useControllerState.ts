@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import type { ControllerSDK, GameManifest } from 'sdk';
+import type { ControllerLayout, ControllerSDK, GameManifest } from 'sdk';
 
 export interface ControllerState {
     isHost: boolean;
@@ -7,6 +7,7 @@ export interface ControllerState {
     game: GameManifest | null;
     role: string | null;
     status: string | null;
+    layout: ControllerLayout | null;
 }
 
 export function useControllerState(sdk: ControllerSDK): ControllerState {
@@ -18,6 +19,7 @@ export function useControllerState(sdk: ControllerSDK): ControllerState {
                 sdk.onGameStarted(notify),
                 sdk.onGameStopped(notify),
                 sdk.onPlayerStateChanged(notify),
+                sdk.onControllerLayout(notify),
             ];
             return () => offs.forEach((off) => off());
         },
@@ -30,5 +32,6 @@ export function useControllerState(sdk: ControllerSDK): ControllerState {
         game: useSyncExternalStore(subscribe, () => sdk.game),
         role: useSyncExternalStore(subscribe, () => sdk.role),
         status: useSyncExternalStore(subscribe, () => sdk.status),
+        layout: useSyncExternalStore(subscribe, () => sdk.controllerLayout),
     };
 }

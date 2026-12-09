@@ -165,6 +165,33 @@ describe('ConsoleSDK requests', () => {
         });
     });
 
+    it('setControllerLayout sends the layout, with the player only when given', async () => {
+        const sdk = create();
+        const layout = { components: [{ type: 'button' as const, id: 'jump', label: 'Jump' }] };
+
+        await sdk.setControllerLayout(layout);
+        await sdk.setControllerLayout(layout, 'p1');
+
+        expect(socket.requests).toEqual([
+            ['set_controller_layout', { layout }],
+            ['set_controller_layout', { layout, playerId: 'p1' }],
+        ]);
+        expect(Object.keys(socket.requests[0]?.[1] as object)).toEqual(['layout']);
+    });
+
+    it('setControllerLayout rejects with the server code', async () => {
+        const sdk = create();
+        socket.ack = {
+            ok: false,
+            error: { code: 'COMPONENT_NOT_ALLOWED', message: 'Component not in the manifest' },
+        };
+
+        const error = await sdk.setControllerLayout({ components: [] }).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(PanicControlError);
+        expect(error).toMatchObject({ code: 'COMPONENT_NOT_ALLOWED' });
+    });
+
     it('rejects with TIMEOUT when the server does not answer', async () => {
         const sdk = create();
         socket.ackError = new Error('operation has timed out');
