@@ -109,8 +109,8 @@ On connection it creates the indexes of the `users` collection (idempotent):
 - `stats_bestScore`: `stats.gameId` then `stats.bestScore` descending.
 - `stats_wins`: `stats.gameId` then `stats.wins` descending.
 
-The `stats: [{ gameId, gamesPlayed, wins, bestScore }]` shape is assumed until the data model
-(issue #82) is written. Tests use `mongodb-memory-server-core`, which downloads a `mongod` binary on
+The document shape is described in the [data model](data-model.md#accounts-mongodb) and
+[ADR 0003](../adr/0003-account-storage-single-users-collection.md). Tests use `mongodb-memory-server-core`, which downloads a `mongod` binary on
 first run, so they need network access or a cached binary (`~/.cache/mongodb-binaries`).
 
 ## Validation rules

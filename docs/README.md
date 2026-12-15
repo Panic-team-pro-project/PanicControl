@@ -7,7 +7,7 @@ All documentation is written in English. The user documentation will come later.
 For someone taking over the project.
 
 - [Architecture](technical/architecture.md): components, data flows, stack, deployment, CI pipeline.
-- [Data model](technical/data-model.md): entities, field dictionary, room phases.
+- [Data model](technical/data-model.md): entities, field dictionary, room phases, account document (MongoDB).
 - [Real-time protocol](technical/realtime-protocol.md): events, error codes, sequences, reconnection,
   host change, limits.
 - [Server](technical/server.md): modules, startup, configuration, validation, tests, limitations.
@@ -26,8 +26,10 @@ For someone taking over the project.
 ## Decisions
 
 - [Architecture decision records](adr/), starting with
-  [ADR 0001: game packages and launch](adr/0001-game-packages-and-launch.md) and
-  [ADR 0002: games in sandboxed iframes with a postMessage bridge](adr/0002-game-iframes-and-postmessage-bridge.md).
+  [ADR 0001: game packages and launch](adr/0001-game-packages-and-launch.md),
+  [ADR 0002: games in sandboxed iframes with a postMessage bridge](adr/0002-game-iframes-and-postmessage-bridge.md)
+  and
+  [ADR 0003: accounts in a single MongoDB `users` collection](adr/0003-account-storage-single-users-collection.md).
 
 ## Team rules
 

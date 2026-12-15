@@ -22,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Server: MongoDB connection (`MONGO_URL`) with the `users` indexes, and a `mongo` service with a persistent volume in both Docker stacks.
+- Docs: ADR 0003 (player accounts in a single MongoDB `users` collection: options, choice, consequences) and the account data model (users document, history, stats, achievements, field dictionary, spec entities mapping).
 - Web app: developer mode virtual controllers show the controller layout chosen by the game, like a phone (a late or reconnecting controller gets the current layout), so a full game can be played without phones; the manual action form stays as a fallback.
 - Web app: the developer mode message log shows the console to game iframe (postMessage) traffic under the source "Jeu", included in the JSON export; ping/pong are left out, entries are rate-limited (10 per second per kind, 100 per second overall), and game errors (`bridge:error`) are highlighted with an "Erreur du jeu" label.
 - Console: game watchdog. A game that does not send `bridge:ready` within 15 s of the iframe load is stopped with reason `timeout`; once ready, the platform sends `bridge:ping` every 5 s and the SDK answers `bridge:pong` by itself, and 3 missed answers stop the game with reason `crashed`. Uncaught errors and unhandled rejections of the game page are reported with `bridge:error` and logged on the console page. Known limit (process isolation) documented in ADR 0002.
