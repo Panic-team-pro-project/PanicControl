@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
     test: {
         projects: [
+            { test: { name: 'common', root: './common', environment: 'node' } },
             { test: { name: 'server', root: './server' } },
             { test: { name: 'sdk', root: './sdk' } },
             {

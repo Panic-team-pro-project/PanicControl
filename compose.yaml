@@ -26,6 +26,7 @@ services:
         VITE_SERVER_URL: ${VITE_SERVER_URL:-}
         VITE_PUBLIC_URL: ${VITE_PUBLIC_URL:-}
         VITE_SDK_DEBUG: ${VITE_SDK_DEBUG:-}
+        VITE_GAME_LOAD_TIMEOUT_MS: ${VITE_GAME_LOAD_TIMEOUT_MS:-}
     ports:
       - '${WEB_PORT:-8080}:80'
     depends_on:

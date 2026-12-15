@@ -16,16 +16,24 @@ import { ConsoleSDK, ControllerSDK, PanicControlError } from 'sdk';
 
 Options:
 
-- `ConsoleSDKOptions { serverUrl: string; debug?: boolean }`
-- `ControllerSDKOptions { serverUrl: string; playerId?: string; debug?: boolean }`
+- `ConsoleSDKOptions { serverUrl | channel; debug?: boolean }` (the whole object is optional)
+- `ControllerSDKOptions { serverUrl | channel; playerId?: string; debug?: boolean }`
+
+Pass at most one of `serverUrl` (the SDK opens a Socket.IO connection to the server) or `channel`
+(a ready-made `Channel`, to plug another transport). `disconnect()` also closes a provided channel.
+The type `TransportOptions` describes this choice. `ConsoleSDK` accepts no option at all: in a
+game's screen page, which runs in an iframe, `new ConsoleSDK()` talks to the console page through
+the [bridge](#channel). `ControllerSDK` still requires `serverUrl` or `channel`; it is used by the
+platform to render the phone controller, not by games.
 
 With `debug: true` the SDK logs connection and disconnection as `[PanicControl] ...`. It is off by
 default.
 
-> The platform owns the connection. A game page gets its SDK instance from the platform and must
-> never create a room or open its own connection. The `Platform` sections below are for the
-> platform pages, they are listed so you know what exists. How a game page receives its instance is
-> not defined yet (see [Not yet available](#not-yet-available)).
+> The platform owns the connection. A game's screen page must never create a room or open its own
+> connection. The `Platform` sections below are for the platform pages, they are listed so you know
+> what exists. The screen page runs in a sandboxed iframe and creates `new ConsoleSDK()` with no
+> option (see [Channel](#channel)); the controller is rendered by the platform, not by the game: the
+> game picks its components with [`setControllerLayout`](controller-layouts.md).
 
 ### Typing messages
 
@@ -80,25 +88,38 @@ yours, so a callback always reads the new state. State is not reset on disconnec
 
 ### For games
 
-| Member                                                                       | Description                                                                                                             |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `get game(): GameManifest \| null`                                           | Manifest of the running game, `null` in the lobby.                                                                      |
-| `roomCode: string \| null`                                                   | The room code.                                                                                                          |
-| `onConnect(cb: () => void)`                                                  | Socket connected.                                                                                                       |
-| `onDisconnect(cb: (reason: string) => void)`                                 | Socket disconnected.                                                                                                    |
-| `onGameStarted(cb: (game: GameManifest) => void)`                            | A game started.                                                                                                         |
-| `onGameStopped(cb: () => void)`                                              | The game stopped (back to the catalogue).                                                                               |
-| `onUpdatePlayers(cb: (players: PlayerListInfo[]) => void)`                   | Player list changed (join, leave, status, host).                                                                        |
-| `onDisconnectedUser(cb: (playerId: string) => void)`                         | A player lost their connection.                                                                                         |
-| `onAction<K>(type: K, cb: (playerId: string, data: A[K]) => void)`           | An action of exactly that type arrived. `playerId` is set by the server.                                                |
-| `broadcast<K>(type: K, ...data: DataArgs<M[K]>): void`                       | Send to every controller of the room (not the console). Fire-and-forget.                                                |
-| `sendToPlayer<K>(playerId, type: K, ...data: DataArgs<M[K]>): Promise<void>` | Private message to one player, acknowledged by the server.                                                              |
-| `setPlayerRole(playerId: string, role: string \| null): Promise<void>`       | Private role, seen only by that player and the console.                                                                 |
-| `setPlayerStatus(playerId: string, status: string \| null): Promise<void>`   | Status shared with the screen (`onUpdatePlayers`) and that player (`onPlayerStateChanged`); other phones do not get it. |
+| Member                                                                                 | Description                                                                                                                |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `get game(): GameInfo \| null`                                                         | Running game (manifest plus `screenUrl`), `null` in the lobby.                                                             |
+| `roomCode: string \| null`                                                             | The room code.                                                                                                             |
+| `onConnect(cb: () => void)`                                                            | Socket connected.                                                                                                          |
+| `onDisconnect(cb: (reason: string) => void)`                                           | Socket disconnected.                                                                                                       |
+| `onGameStarted(cb: (game: GameInfo) => void)`                                          | A game started.                                                                                                            |
+| `onGameStopped(cb: (reason: GameStopReason) => void)`                                  | The game stopped (back to the catalogue), with the reason.                                                                 |
+| `onUpdatePlayers(cb: (players: PlayerListInfo[]) => void)`                             | Player list changed (join, leave, status, host).                                                                           |
+| `onDisconnectedUser(cb: (playerId: string) => void)`                                   | A player lost their connection.                                                                                            |
+| `onAction<K>(type: K, cb: (playerId: string, data: A[K]) => void)`                     | An action of exactly that type arrived. `playerId` is set by the server.                                                   |
+| `onAnyAction(cb: (playerId: string, type: string, data: unknown) => void): () => void` | Every player action, whatever its type. The platform uses it to relay actions to the game iframe.                          |
+| `broadcast<K>(type: K, ...data: DataArgs<M[K]>): void`                                 | Send to every controller of the room (not the console). Fire-and-forget.                                                   |
+| `sendToPlayer<K>(playerId, type: K, ...data: DataArgs<M[K]>): Promise<void>`           | Private message to one player, acknowledged by the server.                                                                 |
+| `setPlayerRole(playerId: string, role: string \| null): Promise<void>`                 | Private role, seen only by that player and the console.                                                                    |
+| `setPlayerStatus(playerId: string, status: string \| null): Promise<void>`             | Status shared with the screen (`onUpdatePlayers`) and that player (`onPlayerStateChanged`); other phones do not get it.    |
+| `setControllerLayout(layout: ControllerLayout, playerId?: string): Promise<void>`      | Set the controller drawn on the phones: every player, or only `playerId`. See [controller layouts](controller-layouts.md). |
 
 Details:
 
 - `onAction` fires only for that exact `type`. Register one listener per action type.
+- `onAnyAction` fires for every action of every type, with the `type` as second argument. Games
+  usually prefer `onAction`; the platform uses `onAnyAction` to relay actions to the game iframe.
+- `setControllerLayout` without `playerId` sets the layout of every player (also those joining
+  later) and clears per-player layouts; with `playerId` it only changes that player. It rejects
+  with `NOT_CONSOLE`, `NO_GAME_RUNNING`, `INVALID_PAYLOAD`, `COMPONENT_NOT_ALLOWED` (a type is not
+  in the manifest `controllerComponents`), `PLAYER_NOT_FOUND`, `NOT_ALLOWED` or `TIMEOUT`. The
+  platform resends the layout on reconnection and late join, and clears it when the game stops.
+  Formats, actions and examples: [controller layouts](controller-layouts.md).
+- `onGameStopped` receives a `GameStopReason`: `stopped` (the host stopped it), `crashed` (the
+  watchdog saw the game freeze) or `timeout` (the game never became ready). It falls back to
+  `stopped` for a missing or invalid payload. A callback that ignores the argument keeps working.
 - `broadcast` is ignored by the server outside a running game or when the message is invalid. It
   never throws.
 - `sendToPlayer` arrives on the controller with `isPrivate: true`. It rejects with
@@ -121,13 +142,18 @@ sdk.onGameStarted(async () => {
 
 Used by the platform console page, not by games.
 
+- `stopGame(reason: GameStopReason = 'stopped'): Promise<void>`: stops the running game for the
+  whole room, with a reason (the watchdog uses `crashed` and `timeout`). The room and the players
+  are kept and the room goes back to the lobby. Rejects with `NOT_IN_ROOM`, `NO_GAME_RUNNING`,
+  `INVALID_PAYLOAD` (unknown reason) or `TIMEOUT`. From a game's screen page it is
+  refused with `NOT_ALLOWED`.
 - `createRoom(): Promise<string>`: creates a room and resolves the room code.
 - `reconnectToRoom(roomCode: string): Promise<string>`: takes the room back after a reload.
   Rejects with a plain `Error` carrying the server message (`Room not found for reconnection`,
   `Room is already connected`) or a timeout message after 5 s.
 - `get catalogue(): CatalogueState | null` and `onCatalogue(cb: (state: CatalogueState) => void)`:
   the games list and the selection.
-- `onCatalogueSelection(cb: (selectedGame: GameManifest | null) => void)`: selection moved.
+- `onCatalogueSelection(cb: (selectedGame: GameInfo | null) => void)`: selection moved.
 - `onReconnectedToRoom(cb: (roomCode: string) => void)`: the room was recovered; receives its code.
 - `onRoomClosed(cb: (message: string) => void)`: the room was closed.
 - `measureLatency(playerId: string, timeoutMs = 2000): Promise<number>`: round trip in ms
@@ -158,11 +184,11 @@ Details of the latency methods:
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `playerId: string \| null`, `roomCode: string \| null`               | Identity of this phone in the room.                                        |
 | `get isHost(): boolean`                                              | Whether this player is the host.                                           |
-| `get game(): GameManifest \| null`                                   | Running game, `null` in the lobby.                                         |
+| `get game(): GameInfo \| null`                                       | Running game, `null` in the lobby.                                         |
 | `get role(): string \| null`, `get status(): string \| null`         | Current private role and status (shared with the screen).                  |
 | `onConnect`, `onDisconnect`, `disconnect`                            | Same as on the console.                                                    |
-| `onGameStarted(cb: (game: GameManifest) => void)`                    | A game started.                                                            |
-| `onGameStopped(cb: () => void)`                                      | The game stopped.                                                          |
+| `onGameStarted(cb: (game: GameInfo) => void)`                        | A game started.                                                            |
+| `onGameStopped(cb: (reason: GameStopReason) => void)`                | The game stopped, with the reason (`stopped` if missing or invalid).       |
 | `onPlayerStateChanged(cb: (state: PlayerState) => void)`             | The screen changed this player's role or status.                           |
 | `onPromoteToHost(cb: () => void)`                                    | This player became the host.                                               |
 | `onConsoleDisconnected(cb: (message: string) => void)`               | The console lost its connection.                                           |
@@ -175,7 +201,7 @@ Details:
 - `sendAction` is dropped by the server outside a running game or when invalid. It never throws.
 - `onMessage` receives both broadcasts and private messages. Use `meta.isPrivate` to tell them
   apart.
-- `GAME_STARTED` and `GAME_STOPPED` reset `role` and `status` to `null` without calling
+- `game_started` and `game_stopped` reset `role` and `status` to `null` without calling
   `onPlayerStateChanged`.
 - `disconnect()` closes the connection (not used from a game page).
 
@@ -197,7 +223,8 @@ controller page, not by game pages.
   `right` the next. Fire-and-forget.
 - `startGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST`, `GAME_ALREADY_RUNNING`,
   `NO_GAME_SELECTED`, `NOT_ENOUGH_PLAYERS` or `TOO_MANY_PLAYERS`.
-- `stopGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST` or `NO_GAME_RUNNING`.
+- `stopGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST` or `NO_GAME_RUNNING`. The
+  host always stops with the reason `stopped`.
 
 ### Platform
 
@@ -207,12 +234,62 @@ Used by the platform controller page, not by games.
 - `reconnectToRoom(roomCode: string, playerName: string, playerId: string): Promise<string>`:
   rejoins within the grace period. Reconnecting under another name updates the name. A `playerId` unknown to the room is not an
   error: it is accepted as the id of a new player.
-- `get selectedGame(): GameManifest | null` and `onCatalogueSelection(cb)`: the game highlighted in
+- `get selectedGame(): GameInfo | null` and `onCatalogueSelection(cb)`: the game highlighted in
   the catalogue.
+- `get controllerLayout(): ControllerLayout | null` and
+  `onControllerLayout(cb: (layout: ControllerLayout) => void)`: the layout the game set for this
+  player (`null` before any). The platform renders it with its controller components
+  ([controller layouts](controller-layouts.md)).
 
 Both reject with a plain `Error` carrying the server message (`Room not found`,
 `Invalid player name`, `Room is full`,
 `This player is already connected.`) or a timeout message after 5 s.
+
+## Channel
+
+A `Channel` is the transport between an SDK and the platform. `ConsoleSDK` uses a Socket.IO one when
+given a `serverUrl`, and a `PostMessageChannel` (talks to the parent page with `postMessage`) when
+`new ConsoleSDK()` runs inside an iframe with no option. The choice is automatic: the `channel`
+option, else `serverUrl`, else `PostMessageChannel` in an iframe, else an error. `ControllerSDK` is
+Socket.IO only (or a `channel` you pass) and has no iframe case. Pass your own with the `channel`
+option to swap it.
+
+A game's screen page loads the standalone bundle, served by the platform server at
+`/sdk/panic-control-sdk.js`, with a module script. It has no Socket.IO and does not support
+`serverUrl`. The server's CSP forbids inline scripts, so put your code in a file of your package:
+
+```html
+<script type="module" src="./main.js"></script>
+```
+
+```js
+// main.js
+import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
+const sdk = new ConsoleSDK();
+sdk.onGameStarted((game) => console.log(game.name));
+```
+
+Relative URLs inside the page resolve to the server, which serves the game. The bundle URL is
+`/sdk/panic-control-sdk.js` on the server origin; on a server that is not on the page's origin, use
+the absolute URL. The bundle (`sdk/dist/panic-control-sdk.js`) exports `ConsoleSDK`,
+`PanicControlError`, the manifest constants and the screen-side types (including `GameInfo`); there
+is no `ControllerSDK`. In a game, the console platform-only methods (`createRoom`,
+`reconnectToRoom`) reject with a plain `Error` whose message names `NOT_ALLOWED`. The server sends
+the CORS headers the sandboxed iframe needs, because its origin is opaque.
+
+- `readonly id: string | undefined`: connection id, `undefined` while not connected.
+- `emit(event: string, ...args: unknown[]): void`: sends an event, no answer awaited.
+- `on(event: string, handler): () => void`: listens to an event; returns the unsubscribe function.
+- `request(event: string, payload?: unknown, timeoutMs?: number): Promise<void>`: resolves on an
+  `ok` answer, rejects with a `PanicControlError` otherwise (including `TIMEOUT`, `BAD_RESPONSE`).
+- `waitFor<T>(successEvent: string, send: () => void, timeoutMessage: string): Promise<T>`: calls
+  `send`, resolves with the data of `successEvent`, rejects with a plain `Error` carrying the server's error message, or `timeoutMessage` on a timeout.
+- `onTraffic(listener: (entry: TrafficEntry) => void): () => void`: reports sent and received
+  messages and connection changes.
+- `disconnect(): void`: closes the connection.
+
+Connection contract: a channel fires `'connect'` (no argument) and `'disconnect'` (the reason, a
+string) through the listeners registered with `on()`.
 
 ## Debugging
 
@@ -241,15 +318,34 @@ const off = sdk.onTraffic(({ direction, event, data }) => {
 
 ```ts
 type MessageMap = Record<string, unknown>;
-type CatalogueState = { games: GameManifest[]; selectedGameId: string | null };
+type GameInfo = GameManifest & { screenUrl: string };
+type CatalogueState = { games: GameInfo[]; selectedGameId: string | null };
 type PlayerState = { role: string | null; status: string | null };
 type MessageMeta = { isPrivate: boolean };
+type GameStopReason = 'stopped' | 'crashed' | 'timeout';
 type TrafficEntry = {
   direction: 'in' | 'out' | 'system';
   event: string;
   data: unknown;
   time: number;
 };
+// Controller layout (details in controller-layouts.md)
+type ControllerLayout = { components: ControllerComponentSpec[] };
+type ControllerComponentSpec =
+  ButtonSpec | DpadSpec | JoystickSpec | TouchSpec | MotionSpec | TextSpec | ChoiceSpec;
+type ControllerActionMap = {
+  button: { id: string };
+  dpad: { id: string; direction: Direction }; /* ... */
+  text: { id: string; answer: string };
+  choice: { id: string; answer: string };
+  motion: {
+    id: string;
+    acceleration: SensorValues;
+    rotation: SensorValues;
+    orientation: SensorValues;
+  };
+};
+type SensorValues = { x: number | null; y: number | null; z: number | null };
 type PlayerListInfo = {
   name: string;
   playerId: string;
@@ -260,31 +356,44 @@ type PlayerListInfo = {
 };
 ```
 
+`ControllerLayout`, the component specs and `ControllerActionMap` (to type
+`ConsoleSDK<ControllerActionMap>`) are described in [controller layouts](controller-layouts.md).
+
 Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerComponent`,
-`Direction`, `GameEntry`, `GameManifest`, `ConsoleSDKOptions`, `ControllerSDKOptions`,
+`Direction`, `GameEntry`, `GameInfo`, `GameStopReason`, `GameManifest`, `ConsoleSDKOptions`, `ControllerSDKOptions`,
 `TrafficDirection`.
-`GameManifest` mirrors the [manifest](manifest.md).
+`GameManifest` mirrors the [manifest](manifest.md). `GameInfo` is the manifest plus `screenUrl`, the
+URL of the game's screen page. The server builds it (`/games/<id>/<entry.screen>`, relative to the
+server) and clients never send it. The SDK resolves it with `new URL(screenUrl, serverUrl)` before
+calling `onCatalogue`, `onCatalogueSelection` and `onGameStarted`, so it is absolute when the SDK was
+given a `serverUrl`. Without `serverUrl` (a custom `channel`, or inside the game iframe) it stays
+relative.
 
 ## Error codes
 
-`SdkErrorCode = ErrorCode | 'TIMEOUT' | 'BAD_RESPONSE' | 'DISCONNECTED'`.
+`SdkErrorCode = ErrorCode | 'TIMEOUT' | 'BAD_RESPONSE' | 'DISCONNECTED' | 'NOT_ALLOWED'`.
 
-| Code                   | Meaning                                | Typical cause                                 | Methods                                            |
-| ---------------------- | -------------------------------------- | --------------------------------------------- | -------------------------------------------------- |
-| `NOT_CONSOLE`          | Only the console may do this           | Controller-side call to a console-only action | `sendToPlayer`, role and status setters            |
-| `NOT_HOST`             | Only the host may do this              | A non-host starts or stops a game             | `startGame`, `stopGame`                            |
-| `NOT_IN_ROOM`          | The socket is not in a room            | Call before joining or after leaving          | any room method                                    |
-| `INVALID_PAYLOAD`      | Payload rejected                       | Bad `type`, too large, role or status length  | `sendToPlayer`, `setPlayerRole`, `setPlayerStatus` |
-| `NO_GAME_SELECTED`     | No game highlighted in the catalogue   | Start with an empty selection                 | `startGame`                                        |
-| `GAME_ALREADY_RUNNING` | A game is already running              | Start twice                                   | `startGame`                                        |
-| `NO_GAME_RUNNING`      | No game is running                     | Messaging or stopping in the lobby            | `stopGame`, `sendToPlayer`                         |
-| `NOT_ENOUGH_PLAYERS`   | Below the game's `minPlayers`          | Too few players in the room                   | `startGame`                                        |
-| `TOO_MANY_PLAYERS`     | Above the game's `maxPlayers`          | Too many players in the room                  | `startGame`                                        |
-| `PLAYER_NOT_FOUND`     | Unknown player id                      | Wrong or stale `playerId`                     | `sendToPlayer`, role and status setters            |
-| `PLAYER_DISCONNECTED`  | The player is in the 30 s grace period | Phone lost its connection                     | `sendToPlayer`                                     |
-| `TIMEOUT`              | No answer within 5000 ms               | Network or server problem                     | any method waiting for an answer                   |
-| `BAD_RESPONSE`         | Malformed answer from the server       | Version mismatch                              | any method waiting for an answer                   |
-| `DISCONNECTED`         | The SDK was disconnected               | `disconnect()` called before the answer       | `measureLatency`, `measureServerLatency`           |
+| Code                    | Meaning                                | Typical cause                                                       | Methods                                                        |
+| ----------------------- | -------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `NOT_CONSOLE`           | Only the console may do this           | Controller-side call to a console-only action                       | `sendToPlayer`, role and status setters, `setControllerLayout` |
+| `NOT_HOST`              | Only the host may do this              | A non-host starts or stops a game                                   | `startGame`, `stopGame`                                        |
+| `NOT_IN_ROOM`           | The socket is not in a room            | Call before joining or after leaving                                | any room method                                                |
+| `INVALID_PAYLOAD`       | Payload rejected                       | Bad `type`, too large, role or status length                        | `sendToPlayer`, `setPlayerRole`, `setPlayerStatus`             |
+| `NO_GAME_SELECTED`      | No game highlighted in the catalogue   | Start with an empty selection                                       | `startGame`                                                    |
+| `GAME_ALREADY_RUNNING`  | A game is already running              | Start twice                                                         | `startGame`                                                    |
+| `NO_GAME_RUNNING`       | No game is running                     | Messaging or stopping in the lobby                                  | `stopGame`, `sendToPlayer`                                     |
+| `NOT_ENOUGH_PLAYERS`    | Below the game's `minPlayers`          | Too few players in the room                                         | `startGame`                                                    |
+| `TOO_MANY_PLAYERS`      | Above the game's `maxPlayers`          | Too many players in the room                                        | `startGame`                                                    |
+| `PLAYER_NOT_FOUND`      | Unknown player id                      | Wrong or stale `playerId`                                           | `sendToPlayer`, role and status setters                        |
+| `COMPONENT_NOT_ALLOWED` | A component type is not declared       | Layout uses a type missing from the manifest `controllerComponents` | `setControllerLayout`                                          |
+| `PLAYER_DISCONNECTED`   | The player is in the 30 s grace period | Phone lost its connection                                           | `sendToPlayer`                                                 |
+| `TIMEOUT`               | No answer within 5000 ms               | Network or server problem                                           | any method waiting for an answer                               |
+| `BAD_RESPONSE`          | Malformed answer from the server       | Version mismatch                                                    | any method waiting for an answer                               |
+| `DISCONNECTED`          | The SDK was disconnected               | `disconnect()` called before the answer                             | `measureLatency`, `measureServerLatency`                       |
+| `NOT_ALLOWED`           | Refused in a game                      | Console platform-only method called from a game                     | `createRoom`, `reconnectToRoom` (see [Channel](#channel))      |
+
+`createRoom` and `reconnectToRoom` rely on `waitFor`, so they reject with a plain `Error`, not a
+`PanicControlError`, whose message names `NOT_ALLOWED`, when called from a game.
 
 ## Limits
 
@@ -297,16 +406,21 @@ Also exported: `SdkErrorCode`, `ErrorCode`, `AccessibilityFeature`, `ControllerC
 
 ## Constants
 
-- `CONTROLLER_COMPONENTS`: `button`, `dpad`, `joystick`, `touch`, `text`, `choice`, `drawing`,
+- `controllerComponents`: `button`, `dpad`, `joystick`, `touch`, `text`, `choice`, `drawing`,
   `motion`.
-- `ACCESSIBILITY_FEATURES`: `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`,
+- `accessibilityFeatures`: `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`,
   `noFlashing`, `noVibration`.
-- `DIRECTIONS`: `up`, `down`, `left`, `right`.
+- `directions`: `up`, `down`, `left`, `right`.
+- `gameStopReasons`: `stopped`, `crashed`, `timeout`. `isGameStopReason(value)` is the type guard
+  for `GameStopReason`.
+- `layoutComponentTypes`: the component types a layout accepts (`drawing` is not in it yet).
+- `layoutLimits`: the limits of a layout (components, labels, options...).
+- `parseControllerLayout(value)` (the layout or `null`) and
+  `checkControllerAction(layout, type, data)` (`'valid'`, `'invalid'` or `'custom'`): the validators
+  the server uses, handy to test a layout or an action in your own tests.
 
 ## Not yet available
 
-- A defined way for a game page to receive its SDK instance (iframe isolation, ADR 0001).
-- Controller components rendered by the platform, vibration, sensors (with iOS permission and touch
-  fallback).
+- Vibration (`ConsoleSDK.vibrate`) and the `drawing` component.
 - Reading the player's accessibility options from the SDK.
 - Pause, turns, scores, achievements and end screen helpers.

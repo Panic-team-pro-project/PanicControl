@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { checkControllerAction } from '../../controllerLayout/controllerActionCheck.js';
+import type { ControllerLayout } from '../../controllerLayout/controllerLayout.types.js';
+
+const layout: ControllerLayout = {
+    components: [
+        { type: 'button', id: 'fire', label: 'Fire' },
+        { type: 'dpad', id: 'pad' },
+        { type: 'joystick', id: 'stick' },
+        { type: 'text', id: 'name', question: 'Your name?' },
+        { type: 'text', id: 'short', question: 'Word?', maxLength: 5 },
+        { type: 'choice', id: 'pick', question: 'Pick', options: ['a', 'b', 'c'] },
+        { type: 'touch', id: 'zone' },
+        { type: 'motion', id: 'tilt' },
+    ],
+};
+
+describe('checkControllerAction', () => {
+    it('accepts valid actions for every type', () => {
+        const check = (type: string, data: unknown) => checkControllerAction(layout, type, data);
+
+        expect(check('button', { id: 'fire' })).toBe('valid');
+        expect(check('dpad', { id: 'pad', direction: 'left' })).toBe('valid');
+        expect(check('joystick', { id: 'stick', x: -1, y: 1, force: 2 })).toBe('valid');
+        expect(check('joystick', { id: 'stick', action: true })).toBe('valid');
+        expect(check('text', { id: 'name', answer: 'Mario' })).toBe('valid');
+        expect(check('choice', { id: 'pick', answer: 'c' })).toBe('valid');
+        expect(
+            check('touch', { id: 'zone', x: 0, y: 1, deltaX: -5, deltaY: 3, active: true }),
+        ).toBe('valid');
+        expect(
+            check('motion', {
+                id: 'tilt',
+                acceleration: { x: 0, y: 1, z: 2 },
+                rotation: { x: null, y: null, z: null },
+                orientation: { x: 1, y: 2, z: 3 },
+            }),
+        ).toBe('valid');
+    });
+
+    it('tolerates extra keys', () => {
+        expect(checkControllerAction(layout, 'button', { id: 'fire', extra: 1 })).toBe('valid');
+    });
+
+    it('is custom for types outside the layout components', () => {
+        expect(checkControllerAction(layout, 'jump', { x: 1 })).toBe('custom');
+        expect(checkControllerAction(null, 'jump', undefined)).toBe('custom');
+        expect(checkControllerAction(layout, 'drawing', {})).toBe('custom');
+    });
+
+    it('is invalid without a layout, a data object, a known id or the right type', () => {
+        expect(checkControllerAction(null, 'button', { id: 'fire' })).toBe('invalid');
+        expect(checkControllerAction(layout, 'button', undefined)).toBe('invalid');
+        expect(checkControllerAction(layout, 'button', 'fire')).toBe('invalid');
+        expect(checkControllerAction(layout, 'button', [])).toBe('invalid');
+        expect(checkControllerAction(layout, 'button', { id: 5 })).toBe('invalid');
+        expect(checkControllerAction(layout, 'button', { id: 'ghost' })).toBe('invalid');
+        expect(checkControllerAction(layout, 'button', { id: 'pad' })).toBe('invalid');
+    });
+
+    it('checks dpad directions', () => {
+        expect(checkControllerAction(layout, 'dpad', { id: 'pad', direction: 'up' })).toBe('valid');
+        expect(checkControllerAction(layout, 'dpad', { id: 'pad', direction: 'diag' })).toBe(
+            'invalid',
+        );
+        expect(checkControllerAction(layout, 'dpad', { id: 'pad' })).toBe('invalid');
+    });
+
+    it('checks joystick move ranges, force and direction', () => {
+        const check = (extra: Record<string, unknown>) =>
+            checkControllerAction(layout, 'joystick', {
+                id: 'stick',
+                x: 0,
+                y: 0,
+                force: 0,
+                ...extra,
+            });
+
+        expect(check({})).toBe('valid');
+        expect(check({ direction: 'up' })).toBe('valid');
+        expect(check({ x: 1.01 })).toBe('invalid');
+        expect(check({ y: -1.01 })).toBe('invalid');
+        expect(check({ x: NaN })).toBe('invalid');
+        expect(check({ x: Infinity })).toBe('invalid');
+        expect(check({ x: '0' })).toBe('invalid');
+        expect(check({ force: -0.1 })).toBe('invalid');
+        expect(check({ force: NaN })).toBe('invalid');
+        expect(check({ force: undefined })).toBe('invalid');
+        expect(check({ direction: 'x'.repeat(17) })).toBe('invalid');
+        expect(check({ direction: 3 })).toBe('invalid');
+    });
+
+    it('checks the joystick action form', () => {
+        const check = (action: unknown) =>
+            checkControllerAction(layout, 'joystick', { id: 'stick', action });
+
+        expect(check(true)).toBe('valid');
+        expect(check(false)).toBe('invalid');
+        expect(check('true')).toBe('invalid');
+    });
+
+    it('checks text length against maxLength or the default 100', () => {
+        const check = (id: string, answer: unknown) =>
+            checkControllerAction(layout, 'text', { id, answer });
+
+        expect(check('short', 'abcde')).toBe('valid');
+        expect(check('short', 'abcdef')).toBe('invalid');
+        expect(check('name', 'x'.repeat(100))).toBe('valid');
+        expect(check('name', 'x'.repeat(101))).toBe('invalid');
+        expect(check('name', '')).toBe('invalid');
+        expect(check('name', 5)).toBe('invalid');
+    });
+
+    it('refuses a whitespace-only text answer', () => {
+        expect(checkControllerAction(layout, 'text', { id: 'name', answer: '   ' })).toBe(
+            'invalid',
+        );
+        expect(checkControllerAction(layout, 'text', { id: 'name', answer: ' a ' })).toBe('valid');
+    });
+
+    it('checks the choice answer against the options', () => {
+        const check = (answer: unknown) =>
+            checkControllerAction(layout, 'choice', { id: 'pick', answer });
+
+        expect(check('a')).toBe('valid');
+        expect(check('c')).toBe('valid');
+        expect(check('d')).toBe('invalid');
+        expect(check('A')).toBe('invalid');
+        expect(check(1)).toBe('invalid');
+        expect(check(undefined)).toBe('invalid');
+    });
+
+    it('checks touch position, deltas and active flag', () => {
+        const check = (extra: Record<string, unknown>) =>
+            checkControllerAction(layout, 'touch', {
+                id: 'zone',
+                x: 0.5,
+                y: 0.5,
+                deltaX: 0,
+                deltaY: 0,
+                active: false,
+                ...extra,
+            });
+
+        expect(check({})).toBe('valid');
+        expect(check({ active: true, deltaX: 100, deltaY: -100 })).toBe('valid');
+        expect(check({ active: 'yes' })).toBe('invalid');
+        expect(check({ active: undefined })).toBe('invalid');
+        expect(check({ x: 1.1 })).toBe('invalid');
+        expect(check({ y: -0.1 })).toBe('invalid');
+        expect(check({ x: NaN })).toBe('invalid');
+        expect(check({ deltaX: Infinity })).toBe('invalid');
+        expect(check({ deltaY: '1' })).toBe('invalid');
+    });
+
+    it('checks motion parts, accepting null axes', () => {
+        const empty = { x: null, y: null, z: null };
+        const check = (extra: Record<string, unknown>) =>
+            checkControllerAction(layout, 'motion', {
+                id: 'tilt',
+                acceleration: empty,
+                rotation: empty,
+                orientation: empty,
+                ...extra,
+            });
+
+        expect(check({})).toBe('valid');
+        expect(check({ acceleration: { x: 1, y: null, z: -2 } })).toBe('valid');
+        expect(check({ acceleration: null })).toBe('invalid');
+        expect(check({ rotation: 'x' })).toBe('invalid');
+        expect(check({ orientation: [] })).toBe('invalid');
+        expect(check({ acceleration: { x: NaN, y: 0, z: 0 } })).toBe('invalid');
+        expect(check({ rotation: { x: 0, y: 0 } })).toBe('invalid');
+        expect(check({ orientation: { x: 0, y: Infinity, z: 0 } })).toBe('invalid');
+        expect(check({ acceleration: undefined })).toBe('invalid');
+    });
+});

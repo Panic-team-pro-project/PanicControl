@@ -1,0 +1,12 @@
+{
+  "id": "frozen-game",
+  "name": "Jeu de test : gel",
+  "description": "Jeu de test du watchdog : plante après 1 s puis se fige après 5 s. Attendu : arrêt avec la raison crashed.",
+  "version": "1.0.0",
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "durationMinutes": 1,
+  "controllerComponents": ["button"],
+  "accessibilityFeatures": [],
+  "entry": { "screen": "screen.html" }
+}

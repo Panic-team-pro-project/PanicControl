@@ -1,11 +1,16 @@
+import type { JSX } from 'react';
 import { useDevTools } from '../devToolsContext';
 import ReceivedMessages from './ReceivedMessages';
-import { PHASE_LABELS } from './virtualControllers';
-import type { VirtualController } from './virtualControllers';
+import { phaseLabels } from './virtualControllers';
+import type { VirtualController } from './simulator.types';
 import VirtualGameControls from './VirtualGameControls';
 
 // One virtual controller's box in the simulator
-export default function VirtualPhone({ controller }: { controller: VirtualController }) {
+export default function VirtualPhone({
+    controller,
+}: {
+    controller: VirtualController;
+}): JSX.Element {
     const { simulator } = useDevTools();
     const { id, name, roomCode, phase, connected, isHost, consoleOnline, error, playerId, sdk } =
         controller;
@@ -17,7 +22,7 @@ export default function VirtualPhone({ controller }: { controller: VirtualContro
                 <strong>{name}</strong>
                 {isHost && <span className="devtools-host">👑 Hôte</span>}
                 <span className={`devtools-status ${online ? 'devtools-online' : ''}`}>
-                    {PHASE_LABELS[phase]}
+                    {phaseLabels[phase]}
                 </span>
             </div>
 

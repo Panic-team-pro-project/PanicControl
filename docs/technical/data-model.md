@@ -1,7 +1,7 @@
 # Data model
 
 All state lives in the server's memory. Nothing is persisted: restarting the server closes every
-room. Source files are in `server/src/realtime/` and `server/src/games/`.
+room. Source files are in `server/src/rooms/` and `server/src/games/`; the shared `PlayerInfo` type is in `common/players`.
 
 ```mermaid
 classDiagram
@@ -98,7 +98,7 @@ Methods:
 | `getPlayersInfos()`             | Returns `{ name, playerId, isConnected, isHost, role, status }` for each player                                         |
 | `findPlayer(playerId)`          | Finds a player by stable id                                                                                             |
 | `moveSelection(direction, ids)` | Moves the selection (null goes to the first id; up/left previous, down/right next, clamped); returns whether it changed |
-| `startGame(manifest)`           | Phase becomes `playing`, stores the manifest, resets every role and status                                              |
+| `startGame(game)`               | Phase becomes `playing`, stores the `GameInfo`, resets every role and status                                            |
 | `stopGame()`                    | Phase becomes `lobby`, clears the game, resets roles and statuses                                                       |
 | `migrateHost()`                 | Promotes `players[0]` to host                                                                                           |
 

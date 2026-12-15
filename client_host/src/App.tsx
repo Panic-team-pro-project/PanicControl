@@ -1,12 +1,11 @@
+import type { JSX } from 'react';
 import { Routes, Route, Link } from 'react-router-dom';
-import Home from './pages/Home';
-import BonjourMartin from './pages/BonjourMartin';
-import BonjourMartinController from './pages/BonjourMartinController';
+import Home from './home/HomePage';
+import Console from './console/ConsolePage';
+import Controller from './controller/ControllerPage';
 import DevToolsProvider from './devtools/DevToolsProvider';
-import BasicController from './pages/BasicController';
-import EpiAirConsole from './pages/EpiAirConsole';
 
-export default function App() {
+export default function App(): JSX.Element {
     return (
         <DevToolsProvider>
             <header className="navbar">
@@ -21,13 +20,8 @@ export default function App() {
             <main className="container">
                 <Routes>
                     <Route path="/" element={<Home />} />
-                    <Route path="/bonjour-martin" element={<BonjourMartin />} />
-                    <Route
-                        path="/bonjour-martin-controller"
-                        element={<BonjourMartinController />}
-                    />
-                    <Route path="/basic" element={<BasicController />} />
-                    <Route path="/airconsole" element={<EpiAirConsole />} />
+                    <Route path="/console" element={<Console />} />
+                    <Route path="/controller" element={<Controller />} />
                     <Route
                         path="*"
                         element={

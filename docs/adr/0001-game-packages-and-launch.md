@@ -27,13 +27,16 @@ authoritative: it cannot trust what a client says about a game.
     `choice`, `drawing`, `motion`.
   - `accessibilityFeatures`: among `colorBlind`, `textSize`, `slowDown`, `textToSpeech`,
     `subtitles`, `noFlashing`, `noVibration`.
-  - `entry`: `screen` and `controller`, relative `.html` paths inside the package.
+  - `entry`: `{ "screen": "<file>.html" }`, a relative `.html` path inside the package. A game is
+    one screen page; the phone controller is rendered by the platform. Unknown keys in `entry` are
+    rejected.
   - `description`: optional, 200 characters at most.
 - `entry` uses relative paths inside the package, not absolute URLs as some hosted platforms
   allow. The server validates them (and checks the files exist at startup) and builds the URL
   itself, so no third-party code origin is involved and the platform works offline and
-  reproducibly. External URLs could come later behind an allow-list. The pages are declared and
-  checked but not loaded yet.
+  reproducibly. External URLs could come later behind an allow-list. Update (2026-12): the server
+  serves the files of validated games under `/games/<id>/...` and puts the resulting `screenUrl` in
+  the catalogue (see [ADR 0002](0002-game-iframes-and-postmessage-bridge.md)).
 - The manifest type and the allowed lists are shared in `common/gameManifest.ts`.
 - The server scans `GAMES_DIR` (default `../games`) at startup, validates each manifest, skips
   invalid packages with a warning and keeps an in-memory catalogue sorted by name. A restart
@@ -42,14 +45,14 @@ authoritative: it cannot trust what a client says about a game.
 ### Launch flow
 
 - A room has a phase: `lobby` or `playing`.
-- The console receives the catalogue (`CATALOGUE`) when the room is created or when the console
+- The console receives the catalogue (`catalogue`) when the room is created or when the console
   reconnects.
-- Only the host's phone drives the catalogue, as a remote: the d-pad (`NAVIGATE_CATALOGUE`; up or
+- Only the host's phone drives the catalogue, as a remote: the d-pad (`navigate_catalogue`; up or
   left selects the previous game, down or right the next one; linear, clamped) and OK
-  (`START_GAME`).
+  (`start_game`).
 - The server picks the selected game from its own catalogue (the client never sends a manifest),
-  checks host rights and the min/max player count, then broadcasts `GAME_STARTED`.
-- The host can send `STOP_GAME` to go back to the lobby. Roles and statuses reset on start and
+  checks host rights and the min/max player count, then broadcasts `game_started`.
+- The host can send `stop_game` to go back to the lobby. Roles and statuses reset on start and
   stop.
 
 ### In-game messaging
@@ -65,9 +68,9 @@ authoritative: it cannot trust what a client says about a game.
 
 The SDK sends and receives every message through one internal channel (`SocketChannel` in
 `sdk/src/channel.ts`, not exported). Today it is Socket.IO. The next step extracts a `Channel`
-interface, adds a `PostMessageChannel`, loads `screen.html` and `controller.html` of the package in
-iframes and bridges the SDK through `postMessage`. This gives the isolation required by the spec without changing the game-facing API.
-Serving `/games/<id>/...` statically comes with that step.
+interface, adds a `PostMessageChannel`, loads the screen page of the package in an iframe and
+bridges the SDK through `postMessage`. This gives the isolation required by the spec without
+changing the game-facing API. The server serves `/games/<id>/...` statically for that purpose.
 
 ## Alternatives considered
 

@@ -1,26 +1,31 @@
-import { MAX_MESSAGE_BYTES } from '../config.js';
+import { isPlainObject } from 'common/validation';
+import { maxMessageBytes } from '../config.js';
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-const TYPE_PATTERN = /^[A-Za-z0-9_.:-]+$/;
-
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+export interface GameMessage {
+    type: string;
+    data: unknown;
 }
 
+const typePattern = /^[A-Za-z0-9_.:-]+$/;
+const typeMaxLength = 64;
+const labelMaxLength = 50;
+
 export function checkMessageType(type: unknown): Checked<string> {
-    if (typeof type !== 'string' || type.length < 1 || type.length > 64) {
-        return { ok: false, reason: 'type must be a string of 1 to 64 characters' };
+    if (typeof type !== 'string' || type.length < 1 || type.length > typeMaxLength) {
+        return { ok: false, reason: `type must be a string of 1 to ${typeMaxLength} characters` };
     }
-    if (!TYPE_PATTERN.test(type)) {
+    if (!typePattern.test(type)) {
         return { ok: false, reason: 'type contains forbidden characters' };
     }
+
     return { ok: true, value: type };
 }
 
 export function checkMessageData(
     data: unknown,
-    maxBytes: number = MAX_MESSAGE_BYTES,
+    maxBytes: number = maxMessageBytes,
 ): Checked<unknown> {
     if (data === undefined) {
         return { ok: true, value: undefined };
@@ -38,6 +43,7 @@ export function checkMessageData(
     if (Buffer.byteLength(json) > maxBytes) {
         return { ok: false, reason: `data is larger than ${maxBytes} bytes` };
     }
+
     return { ok: true, value: data };
 }
 
@@ -49,8 +55,22 @@ export function checkLabel(label: unknown): Checked<string | null> {
         return { ok: false, reason: 'label must be a string or null' };
     }
     const trimmed = label.trim();
-    if (trimmed.length < 1 || trimmed.length > 50) {
-        return { ok: false, reason: 'label must be 1 to 50 characters' };
+    if (trimmed.length < 1 || trimmed.length > labelMaxLength) {
+        return { ok: false, reason: `label must be 1 to ${labelMaxLength} characters` };
     }
+
     return { ok: true, value: trimmed };
+}
+
+export function readGameMessage(payload: unknown): GameMessage | undefined {
+    if (!isPlainObject(payload)) {
+        return undefined;
+    }
+    const type = checkMessageType(payload.type);
+    const data = checkMessageData(payload.data);
+    if (!type.ok || !data.ok) {
+        return undefined;
+    }
+
+    return { type: type.value, data: data.value };
 }

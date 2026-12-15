@@ -1,5 +1,6 @@
+import type { JSX } from 'react';
 import type { ReactNode } from 'react';
-import type { PopOutWindow } from './usePopOutWindow';
+import type { PopOutWindow } from './overlay.types';
 
 export default function InPage({
     popOutWindow,
@@ -9,7 +10,7 @@ export default function InPage({
     popOutWindow: PopOutWindow;
     notice: string;
     children: (openButton: ReactNode) => ReactNode;
-}) {
+}): JSX.Element {
     const { popOut, blocked, open, close } = popOutWindow;
 
     if (popOut) {

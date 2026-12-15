@@ -124,7 +124,10 @@ jobs:
           # What the SDK does first when a console or a phone connects
           handshake=$(curl --fail --silent --show-error --max-time 5 'http://localhost:3000/socket.io/?EIO=4&transport=polling')
           grep -q '"sid"' <<< "$handshake"
-          echo "Vite serves the page and compiles $entry, and the server accepts Socket.IO connections"
+          # The game bundle that game screen pages load from the server
+          bundle_type=$(curl --fail --silent --show-error --max-time 5 --output /dev/null --write-out '%{content_type}' http://localhost:3000/sdk/panic-control-sdk.js)
+          grep -q 'javascript' <<< "$bundle_type"
+          echo "Vite serves the page and compiles $entry, and the server accepts Socket.IO connections and serves the game bundle"
 
       - name: Check that Compose Watch carries an edit into both containers
         run: |

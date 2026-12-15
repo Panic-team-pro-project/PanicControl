@@ -1,27 +1,18 @@
+import type { JSX } from 'react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { TrafficDirection } from 'sdk';
 import { useMessageLogView } from '../devToolsContext';
-import {
-    DIRECTION_LABELS,
-    DIRECTION_SYMBOLS,
-    MAX_LOG_ENTRIES,
-    NO_FILTER,
-    countNewSince,
-    filterEntries,
-    sourcesOf,
-} from './logEntries';
-import type { LogFilter } from './logEntries';
+import { maxLogEntries, noFilter, countNewSince, filterEntries, sourcesOf } from './logEntries';
+import type { LogFilter } from './log.types';
 import { exportEntries } from './exportLog';
+import LogFilters from './LogFilters';
 import LogLine from './LogLine';
 
-const MAX_SHOWN = 200;
+const maxShown = 200;
 
-const DIRECTIONS = Object.keys(DIRECTION_LABELS) as TrafficDirection[];
-
-export default function MessageLog({ windowButton }: { windowButton?: ReactNode }) {
+export default function MessageLog({ windowButton }: { windowButton?: ReactNode }): JSX.Element {
     const { entries: live, pause, setPaused, clear } = useMessageLogView();
-    const [filter, setFilter] = useState<LogFilter>(NO_FILTER);
+    const [filter, setFilter] = useState<LogFilter>(noFilter);
 
     const paused = pause !== null;
     const entries = pause ? pause.entries : live;
@@ -29,60 +20,15 @@ export default function MessageLog({ windowButton }: { windowButton?: ReactNode 
 
     const sources = sourcesOf(entries);
     const shown = filterEntries(entries, filter);
-    const newestFirst = shown.slice(-MAX_SHOWN).reverse();
+    const newestFirst = shown.slice(-maxShown).reverse();
 
-    function change(patch: Partial<LogFilter>) {
+    function change(patch: Partial<LogFilter>): void {
         setFilter((current) => ({ ...current, ...patch }));
     }
 
     return (
         <div className="devtools-log">
-            <div className="devtools-toolbar" role="group" aria-label="Filtres du journal">
-                <div className="devtools-field">
-                    <label htmlFor="devtools-log-source">Source</label>
-                    <select
-                        id="devtools-log-source"
-                        value={filter.sourceId}
-                        onChange={(e) => change({ sourceId: e.target.value })}
-                    >
-                        <option value="">Toutes</option>
-                        {sources.map(({ sourceId, source }) => (
-                            <option key={sourceId} value={sourceId}>
-                                {source}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                <div className="devtools-field">
-                    <label htmlFor="devtools-log-direction">Sens</label>
-                    <select
-                        id="devtools-log-direction"
-                        value={filter.direction}
-                        onChange={(e) =>
-                            change({ direction: e.target.value as TrafficDirection | '' })
-                        }
-                    >
-                        <option value="">Tous</option>
-                        {DIRECTIONS.map((direction) => (
-                            <option key={direction} value={direction}>
-                                {DIRECTION_SYMBOLS[direction]} {DIRECTION_LABELS[direction]}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                <div className="devtools-field">
-                    <label htmlFor="devtools-log-event">Événement</label>
-                    <input
-                        id="devtools-log-event"
-                        type="search"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="game_message"
-                        value={filter.event}
-                        onChange={(e) => change({ event: e.target.value })}
-                    />
-                </div>
-            </div>
+            <LogFilters filter={filter} sources={sources} onChange={change} />
 
             <div className="devtools-toolbar">
                 <button
@@ -116,8 +62,8 @@ export default function MessageLog({ windowButton }: { windowButton?: ReactNode 
                     `En pause : ${newCount} nouveau${newCount > 1 ? 'x' : ''} message${newCount > 1 ? 's' : ''} depuis, affiché${newCount > 1 ? 's' : ''} à la reprise. `}
                 {shown.length} message{shown.length > 1 ? 's' : ''}
                 {shown.length !== entries.length && ` sur ${entries.length}`}
-                {shown.length > MAX_SHOWN && `, les ${MAX_SHOWN} plus récents affichés`}. Le journal
-                garde les {MAX_LOG_ENTRIES} derniers.
+                {shown.length > maxShown && `, les ${maxShown} plus récents affichés`}. Le journal
+                garde les {maxLogEntries} derniers.
             </p>
 
             {entries.length === 0 ? (

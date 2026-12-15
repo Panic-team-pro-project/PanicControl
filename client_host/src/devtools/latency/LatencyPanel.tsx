@@ -1,13 +1,14 @@
+import type { JSX } from 'react';
 import { useDevTools } from '../devToolsContext';
 import {
-    EMPTY_STATS,
-    SERVER_KEY,
+    emptyStats,
+    serverKey,
     formatAttempt,
     formatMs,
     statusLabel,
     summarize,
 } from './latencyStats';
-import type { LatencyStatus } from './latencyStats';
+import type { LatencyStatus } from './latency.types';
 
 function Status({ status }: { status: LatencyStatus }) {
     return (
@@ -18,9 +19,9 @@ function Status({ status }: { status: LatencyStatus }) {
     );
 }
 
-export default function LatencyPanel() {
+export default function LatencyPanel(): JSX.Element {
     const { latency } = useDevTools();
-    const server = summarize(latency.stats[SERVER_KEY] ?? EMPTY_STATS);
+    const server = summarize(latency.stats[serverKey] ?? emptyStats);
 
     return (
         <div className="devtools-latency">
@@ -51,9 +52,7 @@ export default function LatencyPanel() {
                             <td>—</td>
                         </tr>
                         {latency.players.map((player) => {
-                            const summary = summarize(
-                                latency.stats[player.playerId] ?? EMPTY_STATS,
-                            );
+                            const summary = summarize(latency.stats[player.playerId] ?? emptyStats);
                             return (
                                 <tr key={player.playerId}>
                                     <th scope="row">{player.name}</th>

@@ -1,6 +1,7 @@
 # Game manifest reference
 
-Every game is a package: a folder in `games/` with a `manifest.json` and its pages.
+Every game is a package: a folder in `games/` with a `manifest.json`, one screen page and the files
+that page uses. The phone controller is rendered by the platform, not by the game.
 
 ## Package layout
 
@@ -8,7 +9,7 @@ Every game is a package: a folder in `games/` with a `manifest.json` and its pag
 games/color-rush/
 ├── manifest.json
 ├── screen.html
-└── controller.html
+└── main.js
 ```
 
 - The folder name must equal the manifest `id`.
@@ -28,7 +29,7 @@ games/color-rush/
 | `durationMinutes`       | integer  | from 1 to 180                                                                                                                     |
 | `controllerComponents`  | string[] | non-empty, no duplicates, among `button`, `dpad`, `joystick`, `touch`, `text`, `choice`, `drawing`, `motion`                      |
 | `accessibilityFeatures` | string[] | may be empty, no duplicates, among `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`, `noFlashing`, `noVibration` |
-| `entry`                 | object   | `{ "screen": "...", "controller": "..." }`, both required                                                                         |
+| `entry`                 | object   | `{ "screen": "<file>.html" }`, `screen` required, no other key                                                                    |
 | `description`           | string   | optional, at most 200 characters                                                                                                  |
 
 Unknown fields are ignored (dropped).
@@ -42,22 +43,54 @@ Unknown fields are ignored (dropped).
 - `minPlayers`, `maxPlayers`: the server refuses to start the game outside this range (error
   `NOT_ENOUGH_PLAYERS` or `TOO_MANY_PLAYERS`). Every player in the room counts.
 - `durationMinutes`: shown on the card, informative only.
-- `controllerComponents`: which controls your phone page uses. Declared and shown in the catalogue.
+- `controllerComponents`: which controls the platform renders on the phones for your game. Shown in
+  the catalogue and enforced: a [controller layout](controller-layouts.md) that uses a type not
+  listed here is refused with `COMPONENT_NOT_ALLOWED`. `drawing` can be declared but layouts do not
+  support it yet.
 - `accessibilityFeatures`: which accessibility options your game supports. Shown in the catalogue.
-- `entry`: the two pages of the game.
+- `entry`: the screen page of the game.
 
 ### `entry`
 
-- `entry.screen` is the page for the shared screen, `entry.controller` the page for each phone.
-- Each value is a relative POSIX path inside the game folder, ending with `.html`, 1 to 200
+- `entry.screen` is the page for the shared screen. The file name is free.
+- The value is a relative POSIX path inside the game folder, ending with `.html`, 1 to 200
   characters (for example `screen.html` or `dist/screen.html`). A leading `./` is removed.
 - Rejected: absolute paths (leading `/`), backslashes, `:`, `?`, `#`, empty segments, `.` and `..`
-  segments.
-- Both files must exist when the server starts, otherwise the package is skipped.
+  segments. Unknown keys inside `entry` are rejected too.
+- The file must exist when the server starts, otherwise the package is skipped.
 
 Paths are relative, not URLs: the server validates them and builds the URL itself. External URLs
 could come later behind an allow-list (see
 [ADR 0001](../adr/0001-game-packages-and-launch.md)).
+
+### How your files are served
+
+- The server serves the files of every valid package at `/games/<id>/...`. Your screen page is
+  `/games/<id>/<entry.screen>`, for example `/games/color-rush/screen.html`. The catalogue gives it
+  to the platform as `screenUrl`.
+- Only files inside your package are served. A path with `..`, or a symlink leaving the package, is
+  a 404. A package that failed validation is not served at all.
+- Relative URLs in your page (`./main.js`, `img/logo.png`) resolve to the server, so ship every
+  file in the package.
+- Load the SDK from the server with an absolute path on its origin:
+  `import { ConsoleSDK } from '/sdk/panic-control-sdk.js';` (see the
+  [SDK reference](sdk-reference.md#channel)).
+- Your page runs in a sandboxed iframe, so every file is sent with CORS and `nosniff` headers and
+  this Content-Security-Policy:
+
+```text
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
+media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:;
+object-src 'none'; base-uri 'none'; form-action 'none'
+```
+
+What this means for your code:
+
+- No inline `<script>` and no `eval`: put scripts in files (`<script type="module" src="./main.js">`).
+- No external network and no external assets (CDN, web fonts, remote images): everything ships in
+  the package.
+- Inline styles (`<style>`, `style="..."`) are allowed. Images, audio and fonts can be files of the
+  package or `data:` / `blob:` URLs.
 
 ## Full example
 
@@ -73,7 +106,7 @@ could come later behind an allow-list (see
   "durationMinutes": 10,
   "controllerComponents": ["button", "dpad"],
   "accessibilityFeatures": ["colorBlind", "noFlashing"],
-  "entry": { "screen": "screen.html", "controller": "controller.html" },
+  "entry": { "screen": "screen.html" },
   "description": "Race to tap the right colour before the others."
 }
 ```
@@ -83,24 +116,24 @@ could come later behind an allow-list (see
 The console shows one card per valid game with its name, description, player range, duration and
 accessibility features. The catalogue is sorted by game name (`localeCompare`), so the initially selected game is the
 first by name. The host navigates with the d-pad on their phone. Games receive their own
-manifest through `sdk.game` and `onGameStarted`.
+manifest, plus its `screenUrl`, through `sdk.game` and `onGameStarted`.
 
 ## Validation
 
 At startup the server checks every folder of `games/`. A package with a missing or invalid manifest,
-or a missing entry file, is skipped. The server logs one warning naming the folder and the reason;
+or a missing entry file, is skipped (and not served). The server logs one warning naming the folder and the reason;
 it does not crash and the other games stay available.
 
 ## Add a game
 
-1. Create `games/<id>/` with `manifest.json` and the two pages.
+1. Create `games/<id>/` with `manifest.json` and the screen page.
 2. Restart the server.
 3. Check the server logs for a warning, and the game in the catalogue.
 
 ## Not yet available
 
-- Loading `entry.screen` and `entry.controller`: they are validated but the platform does not load
-  them yet.
-- Controller layouts built from `controllerComponents`.
+- Displaying `entry.screen` in the web app: the server serves it, but the platform does not load it
+  in an iframe yet.
+- The `drawing` controller component.
 - Applying or exposing `accessibilityFeatures` to games.
 - External entry URLs and hot reload of the catalogue.

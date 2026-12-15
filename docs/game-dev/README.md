@@ -31,6 +31,10 @@ It is **not** a game engine. Rendering, physics and sound come from the library 
   **status** is shared with the screen and appears in its player list, for example "ready". Both are set by the
   screen.
 
+- **Controller layout**: the controller of a game is described by the screen with
+  `setControllerLayout` (button, d-pad, joystick, text, choice, touch, motion) and drawn by the
+  platform. See [controller-layouts.md](controller-layouts.md).
+
 Actions, broadcasts and private messages are only delivered while a game is running.
 
 ## How a game plugs in
@@ -48,6 +52,24 @@ validates it and adds it to the catalogue. No platform code changes. See [manife
    sets roles and statuses.
 5. The host stops the game: everybody goes back to the catalogue and roles and statuses are reset.
 
+The console watches your screen page. What a game must do:
+
+- Create `new ConsoleSDK()` within 15 seconds of the page load. The SDK then sends `bridge:ready`
+  by itself. Without it, the game is stopped with the reason `timeout`.
+- Never block the main thread for more than a few seconds. The platform pings the page every 5
+  seconds and the SDK answers by itself; after 3 missed answers the game is stopped with the reason
+  `crashed` (about 15 to 20 seconds of freeze).
+- Uncaught errors and unhandled promise rejections are reported automatically and logged in the
+  browser console of the console page (`[PanicControl] Erreur du jeu`). An error alone does not
+  stop the game. An error thrown before the SDK loads cannot be reported: it shows up as a
+  `timeout`.
+- The game cannot stop itself: `stopGame` is refused from the screen page (`NOT_ALLOWED`). Only the
+  host and the platform can.
+- `onGameStopped` gives the reason: `stopped`, `crashed` or `timeout`. The console then goes back
+  to the catalogue and shows a message; the room and the players are kept.
+
+To try it, see [testing the watchdog](testing-without-phones.md#testing-the-watchdog).
+
 A player who loses connection has 30 seconds to rejoin and gets the running game, role and status
 back.
 
@@ -55,6 +77,8 @@ back.
 
 - [SDK reference](sdk-reference.md): every method, type, error and limit.
 - [Manifest reference](manifest.md): describe your game package.
+- [Controller layouts](controller-layouts.md): describe the controller shown on the phones and read
+  its actions.
 - [Tutorial](tutorial.md): from an empty folder to a small multiplayer game.
 - [Testing without phones](testing-without-phones.md): developer mode, virtual controllers
   that drive the game, and the message log.
@@ -64,9 +88,6 @@ back.
 
 ## Not yet available
 
-- Loading your game pages (`entry.screen` / `entry.controller`): they are validated but not loaded
-  yet; the platform shows a waiting panel. Iframe isolation is planned (ADR 0001).
-- Controller layouts rendered from the declared components.
-- Vibration, and sensors with the iOS permission prompt and a touch fallback.
+- The `drawing` controller component and vibration (`ConsoleSDK.vibrate`).
 - Accessibility options readable by games.
 - Game lifecycle beyond start and stop: pause, turns, scores, achievements, end screen.

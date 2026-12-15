@@ -1,0 +1,12 @@
+{
+  "id": "no-ready-game",
+  "name": "Jeu de test : échec de chargement",
+  "description": "Jeu de test du watchdog : échoue au chargement sans jamais signaler qu'il est prêt. Attendu : arrêt avec la raison timeout.",
+  "version": "1.0.0",
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "durationMinutes": 1,
+  "controllerComponents": ["button"],
+  "accessibilityFeatures": [],
+  "entry": { "screen": "screen.html" }
+}

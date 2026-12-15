@@ -1,0 +1,135 @@
+:root {
+    color-scheme: dark;
+    --bg: #14122b;
+    --panel: #221f45;
+    --text: #f5f3ff;
+    --muted: #c9c4ee;
+    --accent: #ffd166;
+    --ok: #7be0a4;
+    --warn: #ffb4a2;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, sans-serif;
+    font-size: 1.5rem;
+    line-height: 1.4;
+}
+
+main {
+    max-width: 70rem;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+h1 {
+    font-size: 3rem;
+    margin: 0 0 0.5rem;
+}
+
+h2 {
+    font-size: 2rem;
+}
+
+#status {
+    color: var(--muted);
+}
+
+.last-wave {
+    margin: 2rem 0;
+    padding: 2rem;
+    background: var(--panel);
+    border: 3px solid var(--accent);
+    border-radius: 1.5rem;
+    text-align: center;
+}
+
+.last-wave p {
+    margin: 0;
+    font-size: 4rem;
+    font-weight: 700;
+    color: var(--accent);
+    overflow-wrap: anywhere;
+}
+
+.pop {
+    animation: pop 0.3s ease-out;
+}
+
+@keyframes pop {
+    from {
+        transform: scale(0.9);
+    }
+    to {
+        transform: scale(1);
+    }
+}
+
+.players {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.players li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--panel);
+    border-radius: 1rem;
+}
+
+.players .empty {
+    color: var(--muted);
+}
+
+.name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.badge {
+    color: var(--accent);
+}
+
+.state.online {
+    color: var(--ok);
+}
+
+.state.lost {
+    color: var(--warn);
+}
+
+.count {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pop {
+        animation: none;
+    }
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

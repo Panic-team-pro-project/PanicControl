@@ -1,23 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ConsoleDevSource } from '../devToolsContext';
-import { EMPTY_STATS, SERVER_KEY, addLoss, addSample, prune } from './latencyStats';
-import type { LatencyStats } from './latencyStats';
+import type { ConsoleDevSource } from '../devTools.types';
+import { emptyStats, serverKey, addLoss, addSample, prune } from './latencyStats';
+import type { LatencyState } from './latency.types';
 
-const INTERVAL_MS = 1000;
-const TIMEOUT_MS = 2000;
+const latencyIntervalMs = 1000;
+const latencyTimeoutMs = 2000;
 
-const MAX_PLAYERS_PER_TICK = 18;
+const maxPlayersPerTick = 18;
 
-export type LatencyState = Readonly<Record<string, LatencyStats>>;
-
-const NO_STATS: LatencyState = {};
+const noStats: LatencyState = {};
 
 export function useLatencyMonitor(
     source: ConsoleDevSource | null,
     connectedPlayerIds: readonly string[],
     active: boolean,
 ): LatencyState {
-    const [stats, setStats] = useState<LatencyState>(NO_STATS);
+    const [stats, setStats] = useState<LatencyState>(noStats);
     const idsRef = useRef<readonly string[]>(connectedPlayerIds);
 
     useEffect(() => {
@@ -52,7 +50,7 @@ export function useLatencyMonitor(
 
                     setStats((current) => {
                         const kept = prune(current, idsRef.current);
-                        const previous = kept[key] ?? EMPTY_STATS;
+                        const previous = kept[key] ?? emptyStats;
                         return {
                             ...kept,
                             [key]: rtt === null ? addLoss(previous) : addSample(previous, rtt),
@@ -67,25 +65,25 @@ export function useLatencyMonitor(
             }
 
             const ids = idsRef.current;
-            measure(SERVER_KEY, () => source.measureServerLatency(TIMEOUT_MS));
-            const count = Math.min(ids.length, MAX_PLAYERS_PER_TICK);
+            measure(serverKey, () => source.measureServerLatency(latencyTimeoutMs));
+            const count = Math.min(ids.length, maxPlayersPerTick);
             const start = ids.length > 0 ? cursor % ids.length : 0;
 
             for (let i = 0; i < count; i++) {
                 const id = ids[(start + i) % ids.length];
                 if (id !== undefined) {
-                    measure(id, () => source.measureLatency(id, TIMEOUT_MS));
+                    measure(id, () => source.measureLatency(id, latencyTimeoutMs));
                 }
             }
             cursor += count;
         }
 
         tick();
-        const timer = setInterval(tick, INTERVAL_MS);
+        const timer = setInterval(tick, latencyIntervalMs);
         return () => {
             cancelled = true;
             clearInterval(timer);
-            setStats(NO_STATS);
+            setStats(noStats);
         };
     }, [source, active]);
 

@@ -1,24 +1,16 @@
-export interface Point {
-    x: number;
-    y: number;
-}
+import type { Place, Point, Size } from './overlay.types';
 
-export interface Size {
-    width: number;
-    height: number;
-}
+export const screenMargin = 8;
 
-export const SCREEN_MARGIN = 8;
-
-export const POSITION_KEY = 'panic_control_dev_overlay_position';
+export const positionKey = 'panic_control_dev_overlay_position';
 
 export function clampPosition(position: Point, overlay: Size, screen: Size): Point {
-    const maxX = Math.max(SCREEN_MARGIN, screen.width - overlay.width - SCREEN_MARGIN);
-    const maxY = Math.max(SCREEN_MARGIN, screen.height - overlay.height - SCREEN_MARGIN);
+    const maxX = Math.max(screenMargin, screen.width - overlay.width - screenMargin);
+    const maxY = Math.max(screenMargin, screen.height - overlay.height - screenMargin);
 
     return {
-        x: Math.round(Math.min(Math.max(position.x, SCREEN_MARGIN), maxX)),
-        y: Math.round(Math.min(Math.max(position.y, SCREEN_MARGIN), maxY)),
+        x: Math.round(Math.min(Math.max(position.x, screenMargin), maxX)),
+        y: Math.round(Math.min(Math.max(position.y, screenMargin), maxY)),
     };
 }
 
@@ -39,7 +31,7 @@ export function keyboardMove(key: string, position: Point, step = 20): Point | n
 
 export function readPosition(storage: Pick<Storage, 'getItem'> | null): Point | null {
     try {
-        const value: unknown = JSON.parse(storage?.getItem(POSITION_KEY) ?? 'null');
+        const value: unknown = JSON.parse(storage?.getItem(positionKey) ?? 'null');
         if (
             typeof value === 'object' &&
             value !== null &&
@@ -56,8 +48,24 @@ export function readPosition(storage: Pick<Storage, 'getItem'> | null): Point | 
 
 export function storePosition(storage: Pick<Storage, 'setItem'> | null, position: Point): void {
     try {
-        storage?.setItem(POSITION_KEY, JSON.stringify(position));
+        storage?.setItem(positionKey, JSON.stringify(position));
     } catch {
         // The overlay still moves, its place is just not remembered
     }
+}
+
+export function dialogPlace(element: Element | null): Place | null {
+    const rect = element?.getBoundingClientRect();
+    if (!rect) {
+        return null;
+    }
+
+    return {
+        point: { x: rect.left, y: rect.top },
+        size: { width: rect.width, height: rect.height },
+    };
+}
+
+export function screenSize(): Size {
+    return { width: window.innerWidth, height: window.innerHeight };
 }

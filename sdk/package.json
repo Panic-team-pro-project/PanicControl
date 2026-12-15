@@ -21,8 +21,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsdown src/index.ts --format cjs,esm --dts --out-dir dist",
-    "dev": "tsdown src/index.ts --format cjs,esm --dts --out-dir dist --watch",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "test": "vitest run"
   },
   "keywords": [],

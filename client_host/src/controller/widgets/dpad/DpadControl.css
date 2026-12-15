@@ -1,0 +1,59 @@
+.dpad-control {
+    display: grid;
+    grid-template-columns: repeat(3, 4rem);
+    grid-template-rows: repeat(3, 4rem);
+    gap: 0.5rem;
+    justify-content: center;
+    margin: 0 auto;
+}
+
+.dpad-control-button {
+    display: grid;
+    place-items: center;
+    min-width: 4rem;
+    min-height: 4rem;
+    border: 2px solid #a3ff4f;
+    border-radius: 1rem;
+    background: #151e18;
+    color: #ffffff;
+    font-size: 1.5rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.dpad-control-button:active:not(:disabled) {
+    background: #2a3a2d;
+}
+
+.dpad-control-button:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 3px;
+}
+
+.dpad-control-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.dpad-control-up {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.dpad-control-left {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.dpad-control-right {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.dpad-control-down {
+    grid-column: 2;
+    grid-row: 3;
+}

@@ -1,22 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { TrafficEntry } from 'sdk';
 import { appendEntry } from './logEntries';
-import type { LogEntry } from './logEntries';
-
-export type RecordTraffic = (sourceId: string, source: string, entry: TrafficEntry) => void;
-
-export interface LogPause {
-    entries: LogEntry[];
-    lastId: number;
-}
-
-export interface MessageLog {
-    entries: LogEntry[];
-    pause: LogPause | null;
-    setPaused: (paused: boolean) => void;
-    clear: () => void;
-    record: RecordTraffic;
-}
+import type { LogEntry, LogPause, MessageLog, RecordTraffic } from './log.types';
 
 export function useMessageLog(): MessageLog {
     const [entries, setEntries] = useState<LogEntry[]>([]);

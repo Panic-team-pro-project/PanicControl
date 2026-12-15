@@ -1,10 +1,17 @@
+import type { JSX } from 'react';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import type { ControllerSDK } from 'sdk';
-import ControllerControls from '../../controller/ControllerControls';
-import { useControllerState } from '../../controller/useControllerState';
+import ControllerControls from '../../controller/components/ControllerControls';
+import { useControllerState } from '../../controller/hooks/useControllerState';
 
-export default function VirtualGameControls({ sdk, id }: { sdk: ControllerSDK; id: number }) {
+export default function VirtualGameControls({
+    sdk,
+    id,
+}: {
+    sdk: ControllerSDK;
+    id: number;
+}): JSX.Element {
     const { game, role, status } = useControllerState(sdk);
 
     return (
@@ -32,7 +39,7 @@ export default function VirtualGameControls({ sdk, id }: { sdk: ControllerSDK; i
     );
 }
 
-const MAX_RECENT_ACTIONS = 5;
+const maxRecentActions = 5;
 
 // Sends an action of any type, with optional JSON data. The screen receives it as a player action.
 function ActionForm({ sdk, id }: { sdk: ControllerSDK; id: number }) {
@@ -49,7 +56,7 @@ function ActionForm({ sdk, id }: { sdk: ControllerSDK; id: number }) {
         }
         setError('');
         setRecent((list) =>
-            [actionType, ...list.filter((t) => t !== actionType)].slice(0, MAX_RECENT_ACTIONS),
+            [actionType, ...list.filter((t) => t !== actionType)].slice(0, maxRecentActions),
         );
     }
 

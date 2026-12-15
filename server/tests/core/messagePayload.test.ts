@@ -3,17 +3,8 @@ import {
     checkLabel,
     checkMessageData,
     checkMessageType,
-    isPlainObject,
+    readGameMessage,
 } from '../../src/core/messagePayload.js';
-
-describe('isPlainObject', () => {
-    it('accepts objects only', () => {
-        expect(isPlainObject({})).toBe(true);
-        for (const value of [null, undefined, [], 'a', 1]) {
-            expect(isPlainObject(value)).toBe(false);
-        }
-    });
-});
 
 describe('checkMessageType', () => {
     it('accepts a valid type', () => {
@@ -71,6 +62,24 @@ describe('checkLabel', () => {
     it('refuses empty, blank, too long and non-strings', () => {
         for (const label of ['', '   ', 'a'.repeat(51), 4, undefined, {}]) {
             expect(checkLabel(label).ok).toBe(false);
+        }
+    });
+});
+
+describe('readGameMessage', () => {
+    it('returns the type and data of a valid message', () => {
+        expect(readGameMessage({ type: 'jump', data: { height: 2 } })).toEqual({
+            type: 'jump',
+            data: { height: 2 },
+        });
+        expect(readGameMessage({ type: 'jump' })).toEqual({ type: 'jump', data: undefined });
+    });
+
+    it('refuses a non-object, a bad type or unserialisable data', () => {
+        const cyclic: Record<string, unknown> = {};
+        cyclic.self = cyclic;
+        for (const payload of [null, 'jump', { type: '' }, { type: 'jump', data: cyclic }]) {
+            expect(readGameMessage(payload)).toBeUndefined();
         }
     });
 });
