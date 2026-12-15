@@ -15,6 +15,7 @@ services:
       # The port inside the container stays fixed; SERVER_PORT changes the port on the host
       PORT: 3000
       MONGO_URL: mongodb://mongo:27017/panic-control
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - '${SERVER_PORT:-3000}:3000'
     depends_on:

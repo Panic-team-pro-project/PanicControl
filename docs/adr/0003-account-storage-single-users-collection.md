@@ -67,32 +67,23 @@ Option 3. Accounts live in one `users` collection; the field dictionary is in
 - `achievements`: unlocked achievements (`gameId`, `achievementId`, `unlockedAt`).
 - `createdAt`, `updatedAt`.
 
-Authentication: on register and login the server sets a cookie (`pc_session`) whose value is a JWT
-signed with HS256, with the claims `{ sub: userId, ver: sessionVersion, iat, exp }`. The secret is
-read only in `server/src/config.ts` (`JWT_SECRET`) and the expiry duration is decided in #84. The
-cookie is `httpOnly`, `SameSite=Lax`, `Secure` in production, with `Max-Age` equal to the token
-expiry. The server reads it on the account HTTP routes and in the Socket.IO handshake
-(`socket.handshake.headers.cookie`) so it links the room player to the account on join (#86), never
-from a user id sent by the client. The web app and the SDK connect with `withCredentials: true` and
-`fetch` uses `credentials: 'include'`: the client never reads the token and sends no `Authorization`
-header. On each authenticated request the server verifies the signature and `exp`, loads the user and
-compares `ver` with `sessionVersion`. Logout increments `sessionVersion` and clears the cookie;
-account deletion also increments it. Every token issued before is rejected (logout signs out every
-device). The JWT is the cookie value rather than an opaque session id, so no `sessions` collection is
-needed: `ver` against `sessionVersion` handles logout. A Socket.IO connection already linked to the
-account keeps its link until it disconnects: unlinking live sockets on logout is decided in #86
-(known limit).
+Authentication uses a bearer token. On register and login the server returns, in the JSON body, a
+JWT signed with HS256 with the claims `{ sub: userId, ver: sessionVersion, iat, exp }`, valid for 24
+hours. The client sends it back in the `Authorization: Bearer <token>` header on the account HTTP
+routes; how the web app stores it is decided in #85. The secret is read only in
+`server/src/config.ts` (`JWT_SECRET`, at least 32 characters); without it, or without the database,
+the account routes answer 503 and guest play still works. On each authenticated request the server
+verifies the signature (HS256 only) and `exp`, loads the user and compares `ver` with
+`sessionVersion`. Logout increments `sessionVersion`; account deletion also increments it. Every
+token issued before is rejected (logout signs out every device). No `sessions` collection is
+needed: `ver` against `sessionVersion` handles logout. To link a room player to the account (#86),
+the token is sent in the Socket.IO handshake and the server derives the account from it, never from
+a user id sent by the client. A Socket.IO connection already linked to the account keeps its link
+until it disconnects: unlinking live sockets on logout is decided in #86 (known limit).
 
-With credentials, CORS must name explicit origins: `CORS_ORIGIN` cannot be `*`, for HTTP and for
-Socket.IO. CSRF is handled by `SameSite=Lax`, JSON-only mutating routes (POST and DELETE require
-`Content-Type: application/json`), strict CORS origins, and a check of the `Origin` header against
-the same allowlist in the Socket.IO handshake (`allowRequest`), because WebSocket handshakes are not
-covered by CORS (the Socket.IO `cors` option only covers polling).
-
-Deployment requirements: `SameSite=Lax` requires the web app and the server to be same-site (same
-registrable domain or same host, ports are ignored). `Secure` cookies are dropped over plain HTTP
-except on localhost, so production must be served over HTTPS, or #84 adds a setting read in
-`server/src/config.ts` to turn `Secure` off for a plain-HTTP LAN deployment.
+No cookie is used, so there is no CSRF to handle, no same-site constraint between the web app and
+the server, and no credentialed CORS: the account routes use the existing `CORS_ORIGIN` setting and
+allow the `Authorization` header. Registration and login are rate limited per IP.
 
 Update patterns, race-safe without transactions because each write touches one account only and
 no cross-document consistency is needed:
@@ -133,8 +124,9 @@ Guests are never stored.
   to the declared ones make a few KB, far under the 16 MB MongoDB limit.
 - There is no password recovery: no email is collected, by design (minimal data).
 - Logout signs out every device, because of `sessionVersion`.
-- The token is not readable by page scripts (`httpOnly`). The remaining risk is CSRF, mitigated by
-  `SameSite=Lax`, JSON-only mutating routes and strict CORS origins.
+- The token is held by the client: if the web app keeps it in `localStorage`, page scripts can read
+  it (XSS exposure). This is accepted because an account holds minimal, non-identifying data, and
+  the token expires after 24 hours.
 - A game or an achievement removed from the catalogue leaves its ids in the documents. The display
   falls back to the raw id or hides the entry.
 - The server still starts without a database: accounts are disabled and guest play works.

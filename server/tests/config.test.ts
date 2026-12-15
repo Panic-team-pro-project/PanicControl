@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readPositiveInteger } from '../src/config.js';
+import { readPositiveInteger, readSecret } from '../src/config.js';
 
 afterEach(() => {
     vi.unstubAllEnvs();
@@ -173,5 +173,29 @@ describe('mongoUrl', () => {
         const config = await import('../src/config.js');
 
         expect(config.mongoUrl).toBe('mongodb://localhost:27017/panic-control');
+    });
+});
+
+describe('readSecret', () => {
+    it('returns null and warns when the secret is missing or blank', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(readSecret('JWT_SECRET', undefined)).toBeNull();
+        expect(readSecret('JWT_SECRET', '   ')).toBeNull();
+        expect(warn).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns null and warns when the secret is too short', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(readSecret('JWT_SECRET', 'a'.repeat(31))).toBeNull();
+        expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns the trimmed secret when long enough', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(readSecret('JWT_SECRET', ` ${'a'.repeat(32)} `)).toBe('a'.repeat(32));
+        expect(warn).not.toHaveBeenCalled();
     });
 });

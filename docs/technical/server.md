@@ -51,6 +51,25 @@ socket), `realtime/` (Socket.IO handlers), `moderation/`, `core/` (payload check
 | `GET /games/<id>/<path>`        | A file of a validated catalogue game (`src/api/gameFiles.ts`) |
 | `GET /sdk/panic-control-sdk.js` | The standalone game bundle, read from `SDK_BUNDLE_PATH`       |
 
+Account routes (JSON, only when MongoDB is reachable and `JWT_SECRET` is set; otherwise every one
+answers 503 `ACCOUNTS_UNAVAILABLE` and guest play is unaffected). Authenticated routes read
+`Authorization: Bearer <token>` (see the [data model](data-model.md#session-token-bearer)):
+
+| Route                     | Input                    | Success                                            | Errors                                                                                        |
+| ------------------------- | ------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `POST /api/auth/register` | `{ nickname, password }` | 201 `{ token, expiresAt, user: { id, nickname } }` | 400 `INVALID_PAYLOAD`, `INVALID_NICKNAME`, `INVALID_PASSWORD`; 409 `NICKNAME_TAKEN`; 429; 503 |
+| `POST /api/auth/login`    | `{ nickname, password }` | 200, same body as register                         | 400 `INVALID_PAYLOAD`; 401 `INVALID_CREDENTIALS`; 429; 503                                    |
+| `POST /api/auth/logout`   | Bearer token             | 204, every earlier token is rejected               | 401 `UNAUTHENTICATED`; 503                                                                    |
+| `GET /api/auth/me`        | Bearer token             | 200 `{ user: { id, nickname, createdAt } }`        | 401 `UNAUTHENTICATED`; 503                                                                    |
+
+- Errors always have the body `{ error: CODE, message }` with a French message (`common/accounts`).
+- Passwords are hashed with bcrypt (cost 12) and are never returned or logged. A password needs 8
+  characters or more, a letter, a digit, and at most 72 bytes.
+- Register and login are limited per IP (`AUTH_RATE_LIMIT_MAX` requests per
+  `AUTH_RATE_LIMIT_WINDOW_MS`), then answer 429 `TOO_MANY_REQUESTS`.
+- The body is limited to 1 kB; a malformed or oversized body gives 400 `INVALID_PAYLOAD`.
+- CORS on `/api/auth` uses `CORS_ORIGIN` and allows the `Authorization` header.
+
 Game files:
 
 - Only games that passed validation are served (a skipped package is a 404). The catalogue keeps
@@ -82,18 +101,21 @@ The catalogue entries are `GameInfo` objects: the manifest plus `screenUrl`, bui
 Defined in `src/config.ts`. A missing or blank value uses the default. A value that is not an integer
 or is lower than 1 logs a warning and uses the default. The example file is `server/.env.example`.
 
-| Variable                   | Default                                   | Validation                                         | Effect                                                                              |
-| -------------------------- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `PORT`                     | `3000`                                    | positive integer                                   | HTTP and Socket.IO port                                                             |
-| `CORS_ORIGIN`              | `*`                                       | none                                               | Origins allowed to open a Socket.IO connection                                      |
-| `MONGO_URL`                | `mongodb://localhost:27017/panic-control` | none                                               | MongoDB connection string, the database name comes from the path                    |
-| `RECONNECT_GRACE_MS`       | `30000`                                   | positive integer                                   | How long a disconnected console or player keeps its place                           |
-| `ROOM_INACTIVITY_MS`       | `900000` (15 min)                         | positive integer                                   | A room without activity for this long is closed                                     |
-| `ROOM_CLEANUP_INTERVAL_MS` | `60000` (1 min)                           | positive integer                                   | How often inactive rooms are looked for                                             |
-| `MAX_PLAYERS_PER_ROOM`     | `8`                                       | positive integer                                   | Room capacity, and upper bound for a manifest's `maxPlayers`                        |
-| `MAX_MESSAGE_BYTES`        | `65536`                                   | positive integer                                   | Limit for message `data` and base of the Socket.IO buffer size                      |
-| `GAMES_DIR`                | `../games`                                | resolved with `path.resolve(process.cwd(), value)` | Folder scanned for game packages; relative to the working directory                 |
-| `SDK_BUNDLE_PATH`          | `../sdk/dist/panic-control-sdk.js`        | resolved with `path.resolve(process.cwd(), value)` | File served at `/sdk/panic-control-sdk.js`; build it with `npm run build` in `sdk/` |
+| Variable                    | Default                                   | Validation                                         | Effect                                                                              |
+| --------------------------- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `PORT`                      | `3000`                                    | positive integer                                   | HTTP and Socket.IO port                                                             |
+| `CORS_ORIGIN`               | `*`                                       | none                                               | Origins allowed for Socket.IO and `/api/auth`                                       |
+| `MONGO_URL`                 | `mongodb://localhost:27017/panic-control` | none                                               | MongoDB connection string, the database name comes from the path                    |
+| `JWT_SECRET`                | none                                      | at least 32 characters                             | Signs the account session tokens; missing or too short disables accounts            |
+| `AUTH_RATE_LIMIT_MAX`       | `10`                                      | positive integer                                   | Register and login requests per IP in the window                                    |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000` (15 min)                         | positive integer                                   | Length of the rate limit window                                                     |
+| `RECONNECT_GRACE_MS`        | `30000`                                   | positive integer                                   | How long a disconnected console or player keeps its place                           |
+| `ROOM_INACTIVITY_MS`        | `900000` (15 min)                         | positive integer                                   | A room without activity for this long is closed                                     |
+| `ROOM_CLEANUP_INTERVAL_MS`  | `60000` (1 min)                           | positive integer                                   | How often inactive rooms are looked for                                             |
+| `MAX_PLAYERS_PER_ROOM`      | `8`                                       | positive integer                                   | Room capacity, and upper bound for a manifest's `maxPlayers`                        |
+| `MAX_MESSAGE_BYTES`         | `65536`                                   | positive integer                                   | Limit for message `data` and base of the Socket.IO buffer size                      |
+| `GAMES_DIR`                 | `../games`                                | resolved with `path.resolve(process.cwd(), value)` | Folder scanned for game packages; relative to the working directory                 |
+| `SDK_BUNDLE_PATH`           | `../sdk/dist/panic-control-sdk.js`        | resolved with `path.resolve(process.cwd(), value)` | File served at `/sdk/panic-control-sdk.js`; build it with `npm run build` in `sdk/` |
 
 ## Database
 

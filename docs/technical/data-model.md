@@ -280,32 +280,22 @@ achievements: { gameId, achievementId, unlockedAt: now } } })`. Issue #88 mentio
   played are decided in #89.
 - Account deletion (#85): one `deleteOne({ _id })` removes all the data of the user, no orphans.
 
-### Session cookie (JWT)
+### Session token (Bearer)
 
-On register and login (#84) the server sets the `pc_session` cookie, whose value is a JWT signed with
-HS256 with the claims `{ sub: userId, ver: sessionVersion, iat, exp }`. The secret is read only in
-`server/src/config.ts` and the expiry is decided in #84. The cookie is `httpOnly`, `SameSite=Lax`,
-`Secure` in production, with `Max-Age` equal to the token expiry. The server reads it on the account
-HTTP routes and in the Socket.IO handshake (`socket.handshake.headers.cookie`); the client connects
-with `withCredentials: true` and `credentials: 'include'`, and never reads the token. On each
-authenticated request the server verifies the signature and `exp`, loads the user and compares `ver`
-with `sessionVersion`. Logout bumps `sessionVersion` and clears the cookie; a Socket.IO connection already linked to the
-account keeps its link until it disconnects (unlinking live sockets on logout is decided in #86,
-known limit). There is no sessions collection. With credentials, `CORS_ORIGIN` must name explicit
-origins (not `*`) for HTTP and Socket.IO. CSRF is handled by `SameSite=Lax`, JSON-only mutating
-routes, these strict origins, and a check of the `Origin` header against the same allowlist in the
-Socket.IO handshake (`allowRequest`), because WebSocket handshakes are not covered by CORS (the
-Socket.IO `cors` option only covers polling).
-
-Deployment requirements: `SameSite=Lax` requires the web app and the server to be same-site (same
-registrable domain or same host, ports are ignored). `Secure` cookies are dropped over plain HTTP
-except on localhost, so production must be served over HTTPS, or #84 adds a setting read in
-`server/src/config.ts` to turn `Secure` off for a plain-HTTP LAN deployment.
+On register and login (#84) the server returns a JWT in the JSON body (`token`, plus `expiresAt`).
+It is signed with HS256 and carries the claims `{ sub: userId, ver: sessionVersion, iat, exp }`,
+with a 24 hour lifetime. The secret (`JWT_SECRET`) is read only in `server/src/config.ts`. The client
+stores the token (where is decided in #85) and sends it in the `Authorization: Bearer <token>` header
+of every authenticated request. On each one the server verifies the signature and `exp`, loads the
+user and compares `ver` with `sessionVersion`; any failure answers 401. Logout bumps `sessionVersion`,
+so every token issued before is rejected; a Socket.IO connection already linked to the account keeps
+its link until it disconnects (unlinking live sockets on logout is decided in #86, known limit).
+There is no sessions collection.
 
 ### Link with room players
 
-The in-memory `Player` will get an optional `accountId`, set by the server from the session cookie of the
-Socket.IO handshake when the player joins (#86), never from an id sent by the client. It is not
+The in-memory `Player` will get an optional `accountId`, set by the server from the session token received in the
+Socket.IO handshake `auth` payload (decided in #86) when the player joins, never from an id sent by the client. It is not
 persisted and guests have none. The game only learns whether a player has an account.
 
 ## Spec entities and where they live

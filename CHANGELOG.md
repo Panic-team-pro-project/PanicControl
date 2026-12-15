@@ -21,6 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Server: account registration, login and logout under `/api/auth` with bearer tokens (bcrypt passwords, 24 hour JWT, rate limited, disabled without `JWT_SECRET` or MongoDB), with `GET /api/auth/me`.
+- Settings: `JWT_SECRET`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`.
 - Server: MongoDB connection (`MONGO_URL`) with the `users` indexes, and a `mongo` service with a persistent volume in both Docker stacks.
 - Docs: ADR 0003 (player accounts in a single MongoDB `users` collection: options, choice, consequences) and the account data model (users document, history, stats, achievements, field dictionary, spec entities mapping).
 - Web app: developer mode virtual controllers show the controller layout chosen by the game, like a phone (a late or reconnecting controller gets the current layout), so a full game can be played without phones; the manual action form stays as a fallback.

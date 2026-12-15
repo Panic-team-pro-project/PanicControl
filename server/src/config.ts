@@ -19,6 +19,23 @@ export function readPositiveInteger(
     return parsed;
 }
 
+export function readSecret(name: string, value: string | undefined, minLength = 32): string | null {
+    const secret = value?.trim() ?? '';
+
+    if (secret === '') {
+        console.warn(`⚠️ ${name} absent : les comptes sont désactivés.`);
+        return null;
+    }
+    if (secret.length < minLength) {
+        console.warn(
+            `⚠️ ${name} trop court (${minLength} caractères minimum) : les comptes sont désactivés.`,
+        );
+        return null;
+    }
+
+    return secret;
+}
+
 function readInteger(name: string, fallback: number): number {
     return readPositiveInteger(name, process.env[name], fallback);
 }
@@ -41,6 +58,16 @@ export const port = readInteger('PORT', 3000);
 export const corsOrigin = readString('CORS_ORIGIN', '*');
 
 export const mongoUrl = readString('MONGO_URL', 'mongodb://localhost:27017/panic-control');
+
+export const jwtSecret = readSecret('JWT_SECRET', process.env.JWT_SECRET);
+
+export const sessionTtlSeconds = 24 * 60 * 60;
+
+export const bcryptCost = 12;
+
+export const authRateLimitMax = readInteger('AUTH_RATE_LIMIT_MAX', 10);
+
+export const authRateLimitWindowMs = readInteger('AUTH_RATE_LIMIT_WINDOW_MS', 15 * 60 * 1000);
 
 export const maxPlayersPerRoom = readInteger('MAX_PLAYERS_PER_ROOM', defaultMaxPlayersPerRoom);
 
