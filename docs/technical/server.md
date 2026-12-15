@@ -82,17 +82,36 @@ The catalogue entries are `GameInfo` objects: the manifest plus `screenUrl`, bui
 Defined in `src/config.ts`. A missing or blank value uses the default. A value that is not an integer
 or is lower than 1 logs a warning and uses the default. The example file is `server/.env.example`.
 
-| Variable                   | Default                            | Validation                                         | Effect                                                                              |
-| -------------------------- | ---------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `PORT`                     | `3000`                             | positive integer                                   | HTTP and Socket.IO port                                                             |
-| `CORS_ORIGIN`              | `*`                                | none                                               | Origins allowed to open a Socket.IO connection                                      |
-| `RECONNECT_GRACE_MS`       | `30000`                            | positive integer                                   | How long a disconnected console or player keeps its place                           |
-| `ROOM_INACTIVITY_MS`       | `900000` (15 min)                  | positive integer                                   | A room without activity for this long is closed                                     |
-| `ROOM_CLEANUP_INTERVAL_MS` | `60000` (1 min)                    | positive integer                                   | How often inactive rooms are looked for                                             |
-| `MAX_PLAYERS_PER_ROOM`     | `8`                                | positive integer                                   | Room capacity, and upper bound for a manifest's `maxPlayers`                        |
-| `MAX_MESSAGE_BYTES`        | `65536`                            | positive integer                                   | Limit for message `data` and base of the Socket.IO buffer size                      |
-| `GAMES_DIR`                | `../games`                         | resolved with `path.resolve(process.cwd(), value)` | Folder scanned for game packages; relative to the working directory                 |
-| `SDK_BUNDLE_PATH`          | `../sdk/dist/panic-control-sdk.js` | resolved with `path.resolve(process.cwd(), value)` | File served at `/sdk/panic-control-sdk.js`; build it with `npm run build` in `sdk/` |
+| Variable                   | Default                                   | Validation                                         | Effect                                                                              |
+| -------------------------- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `PORT`                     | `3000`                                    | positive integer                                   | HTTP and Socket.IO port                                                             |
+| `CORS_ORIGIN`              | `*`                                       | none                                               | Origins allowed to open a Socket.IO connection                                      |
+| `MONGO_URL`                | `mongodb://localhost:27017/panic-control` | none                                               | MongoDB connection string, the database name comes from the path                    |
+| `RECONNECT_GRACE_MS`       | `30000`                                   | positive integer                                   | How long a disconnected console or player keeps its place                           |
+| `ROOM_INACTIVITY_MS`       | `900000` (15 min)                         | positive integer                                   | A room without activity for this long is closed                                     |
+| `ROOM_CLEANUP_INTERVAL_MS` | `60000` (1 min)                           | positive integer                                   | How often inactive rooms are looked for                                             |
+| `MAX_PLAYERS_PER_ROOM`     | `8`                                       | positive integer                                   | Room capacity, and upper bound for a manifest's `maxPlayers`                        |
+| `MAX_MESSAGE_BYTES`        | `65536`                                   | positive integer                                   | Limit for message `data` and base of the Socket.IO buffer size                      |
+| `GAMES_DIR`                | `../games`                                | resolved with `path.resolve(process.cwd(), value)` | Folder scanned for game packages; relative to the working directory                 |
+| `SDK_BUNDLE_PATH`          | `../sdk/dist/panic-control-sdk.js`        | resolved with `path.resolve(process.cwd(), value)` | File served at `/sdk/panic-control-sdk.js`; build it with `npm run build` in `sdk/` |
+
+## Database
+
+`src/database/database.ts` connects to MongoDB (`MONGO_URL`) in the background at startup, so the
+server listens without waiting for it. There is no retry: if the database is unreachable (5 s
+server selection timeout) the server logs a warning, accounts stay disabled and guest play keeps
+working. In Docker (`depends_on: service_started`) the server may start before MongoDB is ready:
+with no retry, accounts then stay disabled until the server is restarted.
+
+On connection it creates the indexes of the `users` collection (idempotent):
+
+- `nickname_unique`: unique `nickname`, case-insensitive (collation `en`, strength 2).
+- `stats_bestScore`: `stats.gameId` then `stats.bestScore` descending.
+- `stats_wins`: `stats.gameId` then `stats.wins` descending.
+
+The `stats: [{ gameId, gamesPlayed, wins, bestScore }]` shape is assumed until the data model
+(issue #82) is written. Tests use `mongodb-memory-server-core`, which downloads a `mongod` binary on
+first run, so they need network access or a cached binary (`~/.cache/mongodb-binaries`).
 
 ## Validation rules
 

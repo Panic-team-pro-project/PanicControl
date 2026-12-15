@@ -69,6 +69,7 @@ docker compose up --build
 | -------- | --------------------- | ---------------------------------------------- |
 | `web`    | http://localhost:8080 | Web app built with Vite, served by nginx       |
 | `server` | http://localhost:3000 | Node.js server, bundled with its `common` code |
+| `mongo`  | internal only         | `mongo:8`, not published, data in a volume     |
 
 Open http://localhost:8080, pick a game and create a room. Stop everything with `docker compose down`.
 

@@ -17,8 +17,12 @@ services:
     environment:
       # The port inside the container stays fixed; SERVER_PORT changes the port on the host
       PORT: 3000
+      MONGO_URL: mongodb://mongo:27017/panic-control
     ports:
       - '${SERVER_PORT:-3000}:3000'
+    depends_on:
+      mongo:
+        condition: service_started
     healthcheck:
       test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:3000/']
       interval: 2s
@@ -32,17 +36,28 @@ services:
         - action: sync
           path: common
           target: /app/common
-        # The catalogue is read at startup: restart the server to pick up new games
         - action: sync
           path: games
           target: /app/games
-        # The server serves the built game bundle, so a change there needs a new image
         - action: rebuild
           path: sdk/src
         - action: rebuild
           path: sdk/package.json
         - action: rebuild
           path: server/package.json
+
+  mongo:
+    image: mongo:8
+    command: ['mongod', '--quiet']
+    attach: false
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
 
   web:
     build:
@@ -52,7 +67,6 @@ services:
     working_dir: /app/client_host
     command: ['node', 'node_modules/vite/bin/vite.js', '--host', '0.0.0.0']
     environment:
-      # Vite also reads VITE_ variables from the process environment
       VITE_SDK_DEBUG: ${VITE_SDK_DEBUG:-}
       VITE_GAME_LOAD_TIMEOUT_MS: ${VITE_GAME_LOAD_TIMEOUT_MS:-}
     ports:
@@ -80,3 +94,6 @@ services:
           path: common
         - action: rebuild
           path: client_host/package.json
+
+volumes:
+  mongo-data:

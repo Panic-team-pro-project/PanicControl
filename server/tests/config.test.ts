@@ -151,3 +151,27 @@ describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS, ROOM_INACTIVITY_MS and ROOM_CLE
         expect(config.roomCleanupIntervalMs).toBe(10000);
     });
 });
+
+describe('mongoUrl', () => {
+    it('defaults to a local database', async () => {
+        const config = await import('../src/config.js');
+
+        expect(config.mongoUrl).toBe('mongodb://localhost:27017/panic-control');
+    });
+
+    it('reads MONGO_URL', async () => {
+        vi.stubEnv('MONGO_URL', 'mongodb://mongo:27017/other');
+
+        const config = await import('../src/config.js');
+
+        expect(config.mongoUrl).toBe('mongodb://mongo:27017/other');
+    });
+
+    it('uses the default when MONGO_URL is blank', async () => {
+        vi.stubEnv('MONGO_URL', '   ');
+
+        const config = await import('../src/config.js');
+
+        expect(config.mongoUrl).toBe('mongodb://localhost:27017/panic-control');
+    });
+});

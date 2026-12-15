@@ -40,6 +40,8 @@ export const port = readInteger('PORT', 3000);
 
 export const corsOrigin = readString('CORS_ORIGIN', '*');
 
+export const mongoUrl = readString('MONGO_URL', 'mongodb://localhost:27017/panic-control');
+
 export const maxPlayersPerRoom = readInteger('MAX_PLAYERS_PER_ROOM', defaultMaxPlayersPerRoom);
 
 export const maxMessageBytes = readInteger('MAX_MESSAGE_BYTES', defaultMaxMessageBytes);
