@@ -18,16 +18,23 @@ interface GameControlsProps {
     disabled?: boolean;
 }
 
-// NippleJS event types
 interface JoystickEventData {
     vector: { x: number; y: number };
     force: number;
     direction?: { angle?: string };
 }
 
+interface JoystickMoveEvent {
+    type: 'move';
+    target: unknown;
+    data: JoystickEventData;
+}
+
 interface JoystickManagerEvents {
-    on(event: 'move', callback: (event: unknown, data: JoystickEventData) => void): this;
+    on(event: 'move', callback: (event: JoystickMoveEvent) => void): this;
+
     on(event: 'end', callback: () => void): this;
+
     destroy(): void;
 }
 
@@ -35,7 +42,6 @@ interface JoystickManagerEvents {
 export function GameControls({
     onMove,
     onRelease,
-    onAction,
     disabled = false,
 }: GameControlsProps): JSX.Element {
     const joystickZone = useRef<HTMLDivElement>(null);
@@ -59,7 +65,11 @@ export function GameControls({
             restJoystick: true,
         }) as unknown as JoystickManagerEvents;
 
-        manager.on('move', (_event, data) => {
+        manager.on('move', (event) => {
+            const data = event.data;
+
+            if (!data?.vector) return;
+
             callbacks.current.onMove?.({
                 x: data.vector.x,
                 y: data.vector.y,
@@ -67,7 +77,10 @@ export function GameControls({
                 direction: data.direction?.angle,
             });
         });
-        manager.on('end', () => callbacks.current.onRelease?.());
+
+        manager.on('end', () => {
+            callbacks.current.onRelease?.();
+        });
 
         return () => manager.destroy();
     }, [disabled, callbacks]);
@@ -82,11 +95,11 @@ export function GameControls({
             <div className="game-controls-layout">
                 <div className="joystick-container">
                     <div ref={joystickZone} className="joystick-zone" />
-                    <p>JOYSTICK</p>
-                    <span>Déplace-toi dans toutes les directions</span>
+                    {/* <p>JOYSTICK</p>
+                    <span>Déplace-toi dans toutes les directions</span> */}
                 </div>
 
-                <div className="action-container">
+                {/* <div className="action-container">
                     <button
                         type="button"
                         className="game-action-button"
@@ -97,7 +110,7 @@ export function GameControls({
                     </button>
                     <p>BOUTON ACTION</p>
                     <span>Appuie pour effectuer une action</span>
-                </div>
+                </div> */}
             </div>
         </section>
     );
