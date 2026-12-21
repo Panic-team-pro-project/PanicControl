@@ -1,12 +1,12 @@
 {
-  "id": "coucou-panique",
-  "name": "Coucou Panique",
+  "id": "real-time-fighter",
+  "name": "Real Time Fighter",
   "version": "0.1.0",
-  "description": "Chaque joueur appuie pour dire coucou : l'écran salue qui a appuyé. Le jeu d'exemple de PanicControl.",
+  "description": "Un jeu de combat temps réel ou les joueurs s'éjectent hors de l'arène",
   "minPlayers": 1,
   "maxPlayers": 8,
   "durationMinutes": 5,
-  "controllerComponents": ["button"],
+  "controllerComponents": ["button", "joystick", "dpad"],
   "accessibilityFeatures": ["noFlashing", "noVibration"],
   "entry": { "screen": "screen.html" }
 }
