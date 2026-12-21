@@ -9,6 +9,11 @@ const config = {
 
     parent: 'game',
 
+    // eslint-disable-next-line no-undef
+    width: window.innerWidth,
+    // eslint-disable-next-line no-undef
+    height: window.innerHeight,
+
     backgroundColor: '#171727',
 
     physics: {
