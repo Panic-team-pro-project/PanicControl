@@ -20,7 +20,7 @@ export default class Player {
         // Combat configuration
         this.knockbackX = 700;
         this.knockbackY = 550;
-        this.stunDuration = 350;
+        this.stunDuration = 500;
 
         // Player state
         this.facing = 1;

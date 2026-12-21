@@ -87,10 +87,10 @@ export function GameControls({
 
     return (
         <section className="game-controls">
-            <header className="game-controls-instructions">
+            {/* <header className="game-controls-instructions">
                 <h2>À toi de jouer !</h2>
                 <p>Utilise les commandes pour jouer.</p>
-            </header>
+            </header> */}
 
             <div className="game-controls-layout">
                 <div className="joystick-container">
