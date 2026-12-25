@@ -28,6 +28,8 @@ export default class Player {
         this.jumpCount = 0;
 
         this.isDashing = false;
+        this.isClashing = false;
+
         this.dashDirection = 1;
         this.dashReadyAt = 0;
         this.dashUntil = 0;
@@ -75,7 +77,7 @@ export default class Player {
 
     // MOVEMENT
     setDirection(direction) {
-        if (this.isDead || this.isStunned) return;
+        if (this.isDead || this.isStunned || this.isClashing) return;
 
         this.moveDirection = direction;
 
@@ -92,7 +94,7 @@ export default class Player {
 
     // JUMP
     jump() {
-        if (this.isDead || this.isStunned || this.isDashing) {
+        if (this.isDead || this.isStunned || this.isDashing || this.isClashing) {
             return;
         }
 
@@ -110,7 +112,6 @@ export default class Player {
 
         this.body.setVelocityY(-this.jumpForce);
 
-        // Small visual squash
         this.scene.tweens.add({
             targets: this.sprite,
             scaleX: 1.15,
@@ -122,7 +123,7 @@ export default class Player {
 
     // DASH
     dash() {
-        if (this.isDead || this.isStunned || this.isDashing) {
+        if (this.isDead || this.isStunned || this.isDashing || this.isClashing) {
             return;
         }
 
@@ -143,14 +144,12 @@ export default class Player {
 
         this.dashHits.clear();
 
-        // Disable gravity during the dash to keep it horizontal.
         this.body.setAllowGravity(false);
 
         this.body.setVelocity(this.dashDirection * this.dashSpeed, 0);
 
         this.sprite.setFillStyle(0xffffff);
 
-        // Restore normal gravity after dash
         this.scene.time.delayedCall(this.dashDuration, () => {
             if (this.isDead) return;
 
@@ -168,14 +167,43 @@ export default class Player {
         this.sprite.setFillStyle(this.color);
     }
 
+    // CLASH
+    beginClash() {
+        this.isClashing = true;
+
+        this.isDashing = false;
+        this.moveDirection = 0;
+
+        this.body.setVelocity(0, 0);
+        this.body.setAllowGravity(false);
+        this.body.setImmovable(true);
+
+        this.sprite.setFillStyle(0xffffff);
+    }
+
+    endClash() {
+        if (!this.isClashing) return;
+
+        this.isClashing = false;
+
+        this.body.setAllowGravity(true);
+        this.body.setImmovable(false);
+
+        this.sprite.setFillStyle(this.color);
+    }
+
     // KNOCKBACK
     knockback(direction, attackerId = null) {
         if (this.isDead) return;
 
         this.endDash();
+        this.endClash();
+
         this.isStunned = true;
         this.moveDirection = 0;
+
         this.body.setAllowGravity(true);
+        this.body.setImmovable(false);
 
         if (attackerId && attackerId !== this.id) {
             this.lastAttackerId = attackerId;
@@ -197,13 +225,12 @@ export default class Player {
             return;
         }
 
-        // End dash if necessary
         if (this.isDashing && time >= this.dashUntil) {
             this.endDash();
         }
 
         // Normal horizontal movement
-        if (!this.isDashing && !this.isStunned) {
+        if (!this.isDashing && !this.isStunned && !this.isClashing) {
             this.body.setVelocityX(this.moveDirection * this.moveSpeed);
         }
 
@@ -228,7 +255,6 @@ export default class Player {
 
         this.cooldownBar.setFillStyle(remaining === 0 ? 0x22dd88 : 0xffaa33);
 
-        // Dash text
         this.dashText.setText(remaining === 0 ? 'DASH READY' : 'COOLDOWN');
 
         // Facing direction
@@ -240,8 +266,9 @@ export default class Player {
         if (this.isDead) return;
 
         this.isDead = true;
-        // this.playerManager.awardElimination(this.lastAttackerId)
+
         this.endDash();
+        this.endClash();
 
         this.body.setVelocity(0, 0);
         this.body.setEnable(false);
@@ -258,6 +285,7 @@ export default class Player {
         this.respawnAt = this.scene.time.now + 2000;
     }
 
+    // RESPAWN
     respawn(x, y) {
         this.isDead = false;
 
@@ -267,6 +295,7 @@ export default class Player {
 
         this.body.setEnable(true);
         this.body.setAllowGravity(true);
+        this.body.setImmovable(false);
 
         this.body.setVelocity(0, 0);
 
@@ -275,8 +304,10 @@ export default class Player {
 
         this.isStunned = false;
         this.isDashing = false;
+        this.isClashing = false;
 
         this.dashReadyAt = 0;
+        this.dashHits.clear();
 
         this.sprite.setFillStyle(this.color);
 
@@ -284,6 +315,7 @@ export default class Player {
         this.nameText.setVisible(true);
         this.dashText.setVisible(true);
         this.cooldownBar.setVisible(true);
+
         this.lastAttackerId = null;
 
         this.scene.tweens.add({

@@ -1,4 +1,3 @@
-/* global Phaser */
 import Player from '../objects/Player.js';
 
 export default class PlayerManager {
@@ -78,7 +77,7 @@ export default class PlayerManager {
         for (const player of this.players.values()) {
             if (player.isDead) {
                 if (this.scene.time.now >= player.respawnAt) {
-                    const spawn = this.getRespawnPosition(player);
+                    const spawn = this.getRespawnPosition();
 
                     player.respawn(spawn.x, spawn.y);
                 }
@@ -97,17 +96,18 @@ export default class PlayerManager {
         }
     }
 
-    getRespawnPosition(player) {
+    getRespawnPosition() {
         const { width } = this.scene.scale;
 
         return {
-            x: Phaser.Math.Clamp(player.sprite.x, 150, width / 2),
+            x: width / 2,
             y: 430,
         };
     }
 
     awardHit(playerId) {
         const player = this.players.get(playerId);
+
         if (!player) return;
 
         player.score += 1;
@@ -115,6 +115,7 @@ export default class PlayerManager {
 
     awardElimination(playerId) {
         const player = this.players.get(playerId);
+
         if (!player) return;
 
         player.score += 20;

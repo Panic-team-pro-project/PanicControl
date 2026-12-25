@@ -37,6 +37,10 @@ export default class ArenaScene extends Phaser.Scene {
         this.lastDisplayedSecond = -1;
     }
 
+    preload() {
+        this.load.image('clash-bg', 'src/assets/spr_clash_bg.png');
+    }
+
     create() {
         this.physics.world.resume();
         this.settings = this.registry.get('gameSettings');
@@ -125,15 +129,26 @@ export default class ArenaScene extends Phaser.Scene {
     }
 
     handleButtonAction(playerId, data) {
-        if (!data || !this.playerManager) return;
+        if (!data || !this.playerManager || this.matchEnding) return;
 
         const player = this.playerManager.getPlayer(playerId);
-        if (!player || player.isDead || this.matchEnding) return;
+
+        if (!player || player.isDead) return;
+
+        // During a clash, DASH becomes the MASH button
+        if (player.isClashing) {
+            if (data.id === 'dash') {
+                this.combat.registerMash(playerId);
+            }
+
+            return;
+        }
 
         switch (data.id) {
             case 'jump':
                 player.jump();
                 break;
+
             case 'dash':
                 player.dash();
                 break;
