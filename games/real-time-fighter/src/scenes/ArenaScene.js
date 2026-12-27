@@ -12,8 +12,8 @@ export default class ArenaScene extends Phaser.Scene {
         this.playerManager = null;
         this.combat = null;
         this.effects = null;
-        this.matchDuration = 5;
-        this.remainingTime = 5;
+        this.matchDuration = 180;
+        this.remainingTime = 180;
         this.matchEnding = false;
         this.timerText = null;
         this.playerHUD = new Map();
