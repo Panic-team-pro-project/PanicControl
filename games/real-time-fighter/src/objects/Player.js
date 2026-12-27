@@ -43,20 +43,31 @@ export default class Player {
         this.score = 0;
         this.lastAttackerId = null;
 
-        // Visual body
-        this.sprite = scene.add.rectangle(x, y, 42, 58, color);
+        // Visual state
+        this.currentAnimation = null;
+        this.hurtUntil = 0;
 
+        // Sprite
+        this.sprite = scene.add.sprite(x, y, 'player-idle');
+
+        this.sprite.setDisplaySize(128, 128);
+        this.sprite.setTint(color);
+        this.sprite.setOrigin(0.5, 0.5);
+
+        // Physics
         scene.physics.add.existing(this.sprite);
 
         this.body = this.sprite.body;
 
-        this.body.setSize(42, 58);
+        this.body.setSize(70, 128);
+        this.body.setOffset((128 - 70) / 2, 0);
+
         this.body.setCollideWorldBounds(false);
         this.body.setMaxVelocity(1000, 1200);
 
         // Player name
         this.nameText = scene.add
-            .text(x, y - 48, this.name, {
+            .text(x, y - 78, this.name, {
                 fontSize: '18px',
                 color: '#ffffff',
                 fontStyle: 'bold',
@@ -65,17 +76,84 @@ export default class Player {
 
         // Dash indicator
         this.dashText = scene.add
-            .text(x, y + 48, '', {
+            .text(x, y + 78, '', {
                 fontSize: '13px',
                 color: '#aaaaaa',
             })
             .setOrigin(0.5);
 
         // Cooldown indicator
-        this.cooldownBar = scene.add.rectangle(x, y + 65, 42, 5, 0x22dd88);
+        this.cooldownBar = scene.add.rectangle(x, y + 95, 42, 5, 0x22dd88);
+    }
+
+    // VISUALS
+
+    playAnimation(key) {
+        if (this.currentAnimation === key) {
+            return;
+        }
+
+        this.currentAnimation = key;
+
+        if (key === 'player-idle') {
+            this.sprite.stop();
+            this.sprite.setTexture('player-idle');
+        } else if (key === 'player-jump') {
+            this.sprite.stop();
+            this.sprite.setTexture('player-jump');
+        } else if (key === 'player-hurt') {
+            this.sprite.stop();
+            this.sprite.setTexture('player-hurt');
+        } else if (key === 'player-dash') {
+            this.sprite.stop();
+            this.sprite.setTexture('player-attack-1');
+        } else {
+            this.sprite.play(key);
+        }
+
+        // Always preserve the player's tint
+        this.sprite.setTint(this.color);
+    }
+
+    updateAnimation(time) {
+        if (this.isDead) return;
+
+        // Clash and dash animations
+        if (this.isClashing) {
+            this.playAnimation('player-attack');
+            return;
+        }
+        if (this.isDashing) {
+            this.playAnimation('player-dash');
+            return;
+        }
+
+        // Hurt animation
+        if (this.isStunned && time < this.hurtUntil) {
+            this.playAnimation('player-hurt');
+            return;
+        }
+
+        // Jump animation
+        const grounded = this.body.blocked.down || this.body.touching.down;
+
+        if (!grounded) {
+            this.playAnimation('player-jump');
+            return;
+        }
+
+        // Walking animation
+        if (this.moveDirection !== 0 && !this.isStunned) {
+            this.playAnimation('player-walk');
+            return;
+        }
+
+        // Idle animation
+        this.playAnimation('player-idle');
     }
 
     // MOVEMENT
+
     setDirection(direction) {
         if (this.isDead || this.isStunned || this.isClashing) return;
 
@@ -93,6 +171,7 @@ export default class Player {
     }
 
     // JUMP
+
     jump() {
         if (this.isDead || this.isStunned || this.isDashing || this.isClashing) {
             return;
@@ -122,6 +201,7 @@ export default class Player {
     }
 
     // DASH
+
     dash() {
         if (this.isDead || this.isStunned || this.isDashing || this.isClashing) {
             return;
@@ -148,8 +228,6 @@ export default class Player {
 
         this.body.setVelocity(this.dashDirection * this.dashSpeed, 0);
 
-        this.sprite.setFillStyle(0xffffff);
-
         this.scene.time.delayedCall(this.dashDuration, () => {
             if (this.isDead) return;
 
@@ -164,10 +242,11 @@ export default class Player {
 
         this.body.setAllowGravity(true);
 
-        this.sprite.setFillStyle(this.color);
+        this.currentAnimation = null;
     }
 
     // CLASH
+
     beginClash() {
         this.isClashing = true;
 
@@ -178,7 +257,7 @@ export default class Player {
         this.body.setAllowGravity(false);
         this.body.setImmovable(true);
 
-        this.sprite.setFillStyle(0xffffff);
+        this.currentAnimation = null;
     }
 
     endClash() {
@@ -189,10 +268,11 @@ export default class Player {
         this.body.setAllowGravity(true);
         this.body.setImmovable(false);
 
-        this.sprite.setFillStyle(this.color);
+        this.currentAnimation = null;
     }
 
     // KNOCKBACK
+
     knockback(direction, attackerId = null) {
         if (this.isDead) return;
 
@@ -205,6 +285,11 @@ export default class Player {
         this.body.setAllowGravity(true);
         this.body.setImmovable(false);
 
+        // Play hurt animation
+        this.hurtUntil = this.scene.time.now + this.stunDuration;
+
+        this.currentAnimation = null;
+
         if (attackerId && attackerId !== this.id) {
             this.lastAttackerId = attackerId;
             this.scene.playerManager.awardHit(attackerId);
@@ -215,15 +300,15 @@ export default class Player {
         this.scene.time.delayedCall(this.stunDuration, () => {
             if (!this.isDead) {
                 this.isStunned = false;
+                this.currentAnimation = null;
             }
         });
     }
 
     // UPDATE
+
     update(time) {
-        if (this.isDead) {
-            return;
-        }
+        if (this.isDead) return;
 
         if (this.isDashing && time >= this.dashUntil) {
             this.endDash();
@@ -239,12 +324,18 @@ export default class Player {
             this.jumpCount = 0;
         }
 
+        // Update animation
+        this.updateAnimation(time);
+
+        // Keep sprite facing direction
+        this.sprite.setFlipX(this.facing < 0);
+
         // Keep UI attached to player
-        this.nameText.setPosition(this.sprite.x, this.sprite.y - 48);
+        this.nameText.setPosition(this.sprite.x, this.sprite.y - 78);
 
-        this.dashText.setPosition(this.sprite.x, this.sprite.y + 48);
+        this.dashText.setPosition(this.sprite.x, this.sprite.y + 78);
 
-        this.cooldownBar.setPosition(this.sprite.x, this.sprite.y + 65);
+        this.cooldownBar.setPosition(this.sprite.x, this.sprite.y + 95);
 
         // Dash cooldown indicator
         const remaining = Math.max(0, this.dashReadyAt - time);
@@ -256,12 +347,10 @@ export default class Player {
         this.cooldownBar.setFillStyle(remaining === 0 ? 0x22dd88 : 0xffaa33);
 
         this.dashText.setText(remaining === 0 ? 'DASH READY' : 'COOLDOWN');
-
-        // Facing direction
-        this.sprite.scaleX = this.facing;
     }
 
     // DEATH
+
     die() {
         if (this.isDead) return;
 
@@ -286,6 +375,7 @@ export default class Player {
     }
 
     // RESPAWN
+
     respawn(x, y) {
         this.isDead = false;
 
@@ -309,9 +399,13 @@ export default class Player {
         this.dashReadyAt = 0;
         this.dashHits.clear();
 
-        this.sprite.setFillStyle(this.color);
+        this.hurtUntil = 0;
+        this.currentAnimation = null;
 
+        this.sprite.setTint(this.color);
+        this.sprite.setFlipX(false);
         this.sprite.setVisible(true);
+
         this.nameText.setVisible(true);
         this.dashText.setVisible(true);
         this.cooldownBar.setVisible(true);
@@ -326,6 +420,8 @@ export default class Player {
             repeat: 3,
         });
     }
+
+    // DESTROY
 
     destroy() {
         this.sprite.destroy();

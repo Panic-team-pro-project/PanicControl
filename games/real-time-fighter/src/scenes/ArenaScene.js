@@ -39,9 +39,48 @@ export default class ArenaScene extends Phaser.Scene {
 
     preload() {
         this.load.image('clash-bg', 'src/assets/spr_clash_bg.png');
+        this.load.image('player-idle', 'src/assets/s_player_one_idle.png');
+        this.load.image('player-jump', 'src/assets/s_player_one_jump.png');
+        this.load.image('player-hurt', 'src/assets/s_player_one_hurt.png');
+
+        this.load.image('player-attack-1', 'src/assets/s_player_one_attack.png');
+        this.load.image('player-attack-2', 'src/assets/s_player_one_attack_2.png');
+        this.load.image('player-attack-3', 'src/assets/s_player_one_attack_3.png');
+
+        // Two-frame spritesheet
+        this.load.spritesheet('player-walk', 'src/assets/s_player_one_walk.png', {
+            frameWidth: 128,
+            frameHeight: 128,
+        });
+    }
+
+    createPlayerAnimations() {
+        // Walking animation
+        this.anims.create({
+            key: 'player-walk',
+            frames: this.anims.generateFrameNumbers('player-walk', {
+                start: 0,
+                end: 1,
+            }),
+            frameRate: 8,
+            repeat: -1,
+        });
+
+        // Attack animation (used for dashing and clashing)
+        this.anims.create({
+            key: 'player-attack',
+            frames: [
+                { key: 'player-attack-1' },
+                { key: 'player-attack-2' },
+                { key: 'player-attack-3' },
+            ],
+            frameRate: 12,
+            repeat: -1,
+        });
     }
 
     create() {
+        this.createPlayerAnimations();
         this.physics.world.resume();
         this.settings = this.registry.get('gameSettings');
 

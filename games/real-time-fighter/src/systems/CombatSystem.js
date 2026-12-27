@@ -296,9 +296,9 @@ export default class CombatSystem {
 
             // White flash on press
             if (now < visual.flashUntil) {
-                player.sprite.setFillStyle(0xffffff);
+                player.sprite.setTint(0xffffff);
             } else {
-                player.sprite.setFillStyle(visual.originalColor);
+                player.sprite.setTint(visual.originalColor);
             }
         }
     }
@@ -349,7 +349,7 @@ export default class CombatSystem {
             if (!player) continue;
 
             player.sprite.setRotation(0);
-            player.sprite.setFillStyle(visual.originalColor);
+            player.sprite.setTint(visual.originalColor);
             player.sprite.setDepth(0);
         }
 
@@ -364,7 +364,7 @@ export default class CombatSystem {
         player.body.setImmovable(false);
 
         player.sprite.setRotation(0);
-        player.sprite.setFillStyle(player.color);
+        player.sprite.setTint(player.color);
         player.sprite.setDepth(0);
     }
 
