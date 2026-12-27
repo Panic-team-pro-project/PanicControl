@@ -1,4 +1,5 @@
 /* global Phaser */
+import AudioManager from '../systems/AudioManager.js';
 
 export default class CombatSystem {
     constructor(scene, playerManager) {
@@ -77,6 +78,7 @@ export default class CombatSystem {
     // START CLASH
     startClash(player1, player2) {
         if (this.activeClash) return;
+        AudioManager.playSFX(this.scene, 'clash-start');
 
         player1.dashHits.add(player2.id);
         player2.dashHits.add(player1.id);
@@ -228,6 +230,8 @@ export default class CombatSystem {
         }
 
         this.updateClashVisuals();
+        AudioManager.playSFX(this.scene, 'swing');
+        AudioManager.playSFX(this.scene, 'punch');
     }
 
     // UPDATE CLASH
@@ -315,6 +319,7 @@ export default class CombatSystem {
         const score1 = clash.score1;
         const score2 = clash.score2;
 
+        AudioManager.playSFX(this.scene, 'clash-end');
         this.destroyClashVisuals();
 
         this.activeClash = null;

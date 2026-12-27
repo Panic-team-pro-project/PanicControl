@@ -1,36 +1,11 @@
 /* global Phaser */
 import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
-
-export class GameSettings {
-    constructor() {
-        this.screenShake = true;
-        this.flashing = true;
-        this.bgmVolume = 1;
-        this.sfxVolume = 1;
-    }
-
-    toggleScreenShake() {
-        this.screenShake = !this.screenShake;
-    }
-
-    toggleFlashing() {
-        this.flashing = !this.flashing;
-    }
-
-    setBGMVolume(value) {
-        this.bgmVolume = Phaser.Math.Clamp(value, 0, 1);
-    }
-
-    setSFXVolume(value) {
-        this.sfxVolume = Phaser.Math.Clamp(value, 0, 1);
-    }
-}
+import SettingsManager from '../systems/SettingsManager.js';
 
 export default class MainMenuScene extends Phaser.Scene {
     constructor() {
         super('MainMenuScene');
         this.multiplayer = null;
-        this.settings = null;
         this.currentScreen = 'main';
         this.selectedIndex = 0;
         this.mainOptions = ['PLAY', 'SETTINGS', 'QUIT'];
@@ -49,12 +24,6 @@ export default class MainMenuScene extends Phaser.Scene {
 
     create() {
         const { width, height } = this.scale;
-        this.settings = this.registry.get('gameSettings');
-
-        if (!this.settings) {
-            this.settings = new GameSettings();
-            this.registry.set('gameSettings', this.settings);
-        }
 
         this.add.rectangle(width / 2, height / 2, width, height, 0x171727);
         this.add.circle(width * 0.15, height * 0.25, 100, 0x29294a, 0.5);
@@ -78,8 +47,11 @@ export default class MainMenuScene extends Phaser.Scene {
             .setOrigin(0.5);
 
         this.showMainMenu();
+
         this.multiplayer = new ConsoleSDK();
         this.setupSDK();
+
+        this.events.once('shutdown', this.cleanup, this);
     }
 
     setupSDK() {
@@ -107,6 +79,7 @@ export default class MainMenuScene extends Phaser.Scene {
 
     handleDPadAction(playerId, data) {
         if (!data) return;
+
         let direction = null;
 
         if (typeof data.direction === 'string') {
@@ -124,19 +97,24 @@ export default class MainMenuScene extends Phaser.Scene {
         if (!direction || ['center', 'none', 'neutral'].includes(direction)) return;
 
         const now = this.time.now;
+
         if (now - this.lastDpadInput < this.inputCooldown) return;
+
         this.lastDpadInput = now;
 
         switch (direction) {
             case 'up':
                 this.navigate(-1);
                 break;
+
             case 'down':
                 this.navigate(1);
                 break;
+
             case 'left':
                 this.adjustSetting(-1);
                 break;
+
             case 'right':
                 this.adjustSetting(1);
                 break;
@@ -151,7 +129,9 @@ export default class MainMenuScene extends Phaser.Scene {
 
     navigate(direction) {
         const options = this.currentScreen === 'main' ? this.mainOptions : this.settingsOptions;
+
         this.selectedIndex = (this.selectedIndex + direction + options.length) % options.length;
+
         this.refreshMenu();
     }
 
@@ -161,29 +141,36 @@ export default class MainMenuScene extends Phaser.Scene {
                 case 0:
                     this.startGame();
                     break;
+
                 case 1:
                     this.showSettings();
                     break;
+
                 case 2:
                     this.quitGame();
                     break;
             }
+
             return;
         }
 
         switch (this.selectedIndex) {
             case 0:
-                this.settings.toggleScreenShake();
+                SettingsManager.toggle('screenShake');
                 break;
+
             case 1:
-                this.settings.toggleFlashing();
+                SettingsManager.toggle('flashing');
                 break;
+
             case 2:
-                this.settings.setBGMVolume(this.settings.bgmVolume === 1 ? 0.3 : 1);
+                SettingsManager.set('bgmVolume', SettingsManager.get('bgmVolume') >= 1 ? 0 : 1);
                 break;
+
             case 3:
-                this.settings.setSFXVolume(this.settings.sfxVolume === 1 ? 0.3 : 1);
+                SettingsManager.set('sfxVolume', SettingsManager.get('sfxVolume') >= 1 ? 0 : 1);
                 break;
+
             case 4:
                 this.showMainMenu();
                 return;
@@ -197,11 +184,19 @@ export default class MainMenuScene extends Phaser.Scene {
 
         switch (this.selectedIndex) {
             case 2:
-                this.settings.setBGMVolume(this.settings.bgmVolume + direction * 0.1);
+                SettingsManager.set(
+                    'bgmVolume',
+                    Phaser.Math.Clamp(SettingsManager.get('bgmVolume') + direction * 0.1, 0, 1),
+                );
                 break;
+
             case 3:
-                this.settings.setSFXVolume(this.settings.sfxVolume + direction * 0.1);
+                SettingsManager.set(
+                    'sfxVolume',
+                    Phaser.Math.Clamp(SettingsManager.get('sfxVolume') + direction * 0.1, 0, 1),
+                );
                 break;
+
             default:
                 return;
         }
@@ -228,6 +223,7 @@ export default class MainMenuScene extends Phaser.Scene {
         this.menuItems = [];
 
         const options = this.currentScreen === 'main' ? this.mainOptions : this.settingsOptions;
+
         const spacing = this.currentScreen === 'main' ? 75 : 65;
         const startY = -((options.length - 1) * spacing) / 2;
 
@@ -237,17 +233,32 @@ export default class MainMenuScene extends Phaser.Scene {
             if (this.currentScreen === 'settings') {
                 switch (index) {
                     case 0:
-                        label = `SCREEN SHAKE: ${this.settings.screenShake ? 'ON' : 'OFF'}`;
+                        label = `SCREEN SHAKE: ${SettingsManager.get('screenShake') ? 'ON' : 'OFF'}`;
                         break;
+
                     case 1:
-                        label = `FLASHING EFFECTS: ${this.settings.flashing ? 'ON' : 'OFF'}`;
+                        label = `FLASHING EFFECTS: ${SettingsManager.get('flashing') ? 'ON' : 'OFF'}`;
                         break;
-                    case 2:
-                        label = `BACKGROUND MUSIC: ${Math.round(this.settings.bgmVolume * 100)}%`;
+
+                    case 2: {
+                        const volume = Phaser.Math.Clamp(
+                            SettingsManager.get('bgmVolume') || 0,
+                            0,
+                            1,
+                        );
+                        label = `BACKGROUND MUSIC: ${Math.round(volume * 100)}%`;
                         break;
-                    case 3:
-                        label = `SOUND EFFECTS: ${Math.round(this.settings.sfxVolume * 100)}%`;
+                    }
+
+                    case 3: {
+                        const volume = Phaser.Math.Clamp(
+                            SettingsManager.get('sfxVolume') || 0,
+                            0,
+                            1,
+                        );
+                        label = `SOUND EFFECTS: ${Math.round(volume * 100)}%`;
                         break;
+                    }
                 }
             }
 
@@ -255,6 +266,7 @@ export default class MainMenuScene extends Phaser.Scene {
             const y = startY + index * spacing;
 
             const background = this.add.rectangle(0, y, 430, 50, selected ? 0x7777cc : 0x303047);
+
             background.setStrokeStyle(selected ? 3 : 1, selected ? 0xffffff : 0x555577);
 
             const text = this.add
@@ -271,11 +283,21 @@ export default class MainMenuScene extends Phaser.Scene {
     }
 
     startGame() {
-        this.scene.stop('MainMenuScene');
-        this.scene.start('ArenaScene', { settings: this.settings });
+        this.multiplayer
+            .setControllerLayout({
+                components: [],
+            })
+            .catch((error) => {
+                ConsoleSDK.error('Controller setup failed:', error);
+            });
+        this.scene.start('CountdownScene');
     }
 
     quitGame() {
         this.multiplayer.stopGame();
+    }
+
+    cleanup() {
+        this.multiplayer = null;
     }
 }

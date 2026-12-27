@@ -3,16 +3,19 @@
 import ArenaScene from './src/scenes/ArenaScene.js';
 import MainMenuScene from './src/scenes/MainMenuScene.js';
 import VictoryScene from './src/scenes/VictoryScene.js';
+import CountdownScene from './src/scenes/CountdownScene.js';
+import { GameSettings } from './src/systems/GameSettings.js';
+
+const GAME_WIDTH = 1920;
+const GAME_HEIGHT = 1080;
 
 const config = {
     type: Phaser.AUTO,
 
     parent: 'game',
 
-    // eslint-disable-next-line no-undef
-    width: window.innerWidth,
-    // eslint-disable-next-line no-undef
-    height: window.innerHeight,
+    width: GAME_WIDTH,
+    height: GAME_HEIGHT,
 
     backgroundColor: '#171727',
 
@@ -28,11 +31,14 @@ const config = {
     },
 
     scale: {
-        mode: Phaser.Scale.RESIZE,
+        mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
+        width: 1920,
+        height: 1080,
     },
 
-    scene: [MainMenuScene, ArenaScene, VictoryScene],
+    scene: [MainMenuScene, ArenaScene, VictoryScene, CountdownScene],
 };
 
-new Phaser.Game(config);
+const game = new Phaser.Game(config);
+game.registry.set('gameSettings', new GameSettings());

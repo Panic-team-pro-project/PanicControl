@@ -144,7 +144,7 @@ export default class VictoryScene extends Phaser.Scene {
 
     restartArena() {
         this.scene.stop('VictoryScene');
-        this.scene.start('ArenaScene');
+        this.scene.start('CountdownScene');
     }
 
     quitGame() {

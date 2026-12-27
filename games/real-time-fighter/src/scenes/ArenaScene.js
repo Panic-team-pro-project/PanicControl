@@ -2,6 +2,7 @@
 import PlayerManager from '../systems/PlayerManager.js';
 import CombatSystem from '../systems/CombatSystem.js';
 import EffectsManager from '../systems/EffectsManager.js';
+import AudioManager from '../systems/AudioManager.js';
 import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
 
 export default class ArenaScene extends Phaser.Scene {
@@ -11,8 +12,8 @@ export default class ArenaScene extends Phaser.Scene {
         this.playerManager = null;
         this.combat = null;
         this.effects = null;
-        this.matchDuration = 180;
-        this.remainingTime = 180;
+        this.matchDuration = 5;
+        this.remainingTime = 5;
         this.matchEnding = false;
         this.timerText = null;
         this.playerHUD = new Map();
@@ -21,6 +22,8 @@ export default class ArenaScene extends Phaser.Scene {
         this.hudInterval = 150;
         this.lastDisplayedSecond = -1;
         this.settings = null;
+
+        this.matchStarted = false;
     }
 
     init() {
@@ -35,6 +38,8 @@ export default class ArenaScene extends Phaser.Scene {
         this.lastJoystick = new Map();
         this.hudAccumulator = 0;
         this.lastDisplayedSecond = -1;
+
+        this.matchStarted = false;
     }
 
     preload() {
@@ -52,6 +57,15 @@ export default class ArenaScene extends Phaser.Scene {
             frameWidth: 128,
             frameHeight: 128,
         });
+
+        // Countdown and match sounds
+        this.load.audio('arena-music', 'src/assets/mus_battle.mp3');
+        this.load.audio('jump', 'src/assets/snd_jump.wav');
+        this.load.audio('clash-start', 'src/assets/snd_clash_start.wav');
+        this.load.audio('clash-end', 'src/assets/snd_clashend.wav');
+        this.load.audio('punch', 'src/assets/snd_punch.wav');
+        this.load.audio('swing', 'src/assets/snd_swing.wav');
+        this.load.audio('stop', 'src/assets/snd_countdown.wav');
     }
 
     createPlayerAnimations() {
@@ -122,6 +136,8 @@ export default class ArenaScene extends Phaser.Scene {
         this.events.on('update', this.updateGame, this);
 
         this.events.once('shutdown', this.cleanup, this);
+
+        AudioManager.playBGM(this, 'arena-music');
     }
 
     setupSDK() {
@@ -366,6 +382,9 @@ export default class ArenaScene extends Phaser.Scene {
 
         this.matchEnding = true;
         this.physics.world.pause();
+
+        AudioManager.playSFX(this, 'stop');
+        AudioManager.stopBGM();
 
         this.playerManager.getAll().forEach((player) => {
             player.moveDirection = 0;

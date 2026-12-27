@@ -1,3 +1,5 @@
+import AudioManager from '../systems/AudioManager.js';
+
 export default class Player {
     constructor(scene, playerData, x, y, color) {
         this.scene = scene;
@@ -198,6 +200,8 @@ export default class Player {
             duration: 80,
             yoyo: true,
         });
+
+        AudioManager.playSFX(this.scene, 'jump');
     }
 
     // DASH
@@ -281,6 +285,8 @@ export default class Player {
 
         this.isStunned = true;
         this.moveDirection = 0;
+
+        AudioManager.playSFX(this.scene, 'punch');
 
         this.body.setAllowGravity(true);
         this.body.setImmovable(false);
