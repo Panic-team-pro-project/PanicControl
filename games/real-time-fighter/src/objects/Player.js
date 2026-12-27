@@ -378,6 +378,10 @@ export default class Player {
         this.scene.cameras.main.shake(250, 0.012);
 
         this.respawnAt = this.scene.time.now + 2000;
+        if (this.lastAttackerId != null) {
+            this.scene.playerManager.awardElimination(this.lastAttackerId);
+        }
+        AudioManager.playSFX(this.scene, 'ko');
     }
 
     // RESPAWN

@@ -3,6 +3,7 @@ import PlayerManager from '../systems/PlayerManager.js';
 import CombatSystem from '../systems/CombatSystem.js';
 import EffectsManager from '../systems/EffectsManager.js';
 import AudioManager from '../systems/AudioManager.js';
+import SettingsManager from '../systems/SettingsManager.js';
 import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
 
 export default class ArenaScene extends Phaser.Scene {
@@ -66,6 +67,7 @@ export default class ArenaScene extends Phaser.Scene {
         this.load.audio('punch', 'src/assets/snd_punch.wav');
         this.load.audio('swing', 'src/assets/snd_swing.wav');
         this.load.audio('stop', 'src/assets/snd_countdown.wav');
+        this.load.audio('ko', 'src/assets/snd_ko.wav');
     }
 
     createPlayerAnimations() {
@@ -406,7 +408,7 @@ export default class ArenaScene extends Phaser.Scene {
             .setOrigin(0.5)
             .setDepth(100);
 
-        if (!this.settings || this.settings.screenShake) {
+        if (!this.settings || SettingsManager.get('screenShake')) {
             this.cameras.main.shake(250, 0.004);
         }
 
