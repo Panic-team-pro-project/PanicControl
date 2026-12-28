@@ -289,3 +289,33 @@
         transition: none;
     }
 }
+
+.leaderboard-player {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.leaderboard-avatar {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.leaderboard-own-row {
+    background: rgba(163, 255, 79, 0.14);
+    font-weight: 700;
+}
+
+.leaderboard-own-row > :first-child {
+    border-left: 4px solid var(--host-green, #a3ff4f);
+}
+
+.leaderboard-separator th {
+    padding-top: 1rem;
+    border-bottom: 2px dashed var(--host-border, rgba(163, 255, 79, 0.4));
+    font-size: 0.875rem;
+    font-weight: 700;
+}

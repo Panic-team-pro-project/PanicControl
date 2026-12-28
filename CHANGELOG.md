@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Games: optional manifest field `achievements` (`{ id, name, description }`, up to 50); invalid entries are skipped with a server warning.
 - SDK: `ConsoleSDK.unlockAchievement(playerId, achievementId)` (event `unlock_achievement`, also allowed through the game bridge), with the new error code `UNKNOWN_ACHIEVEMENT`.
 - Server: an unlocked achievement is stored once per signed-in account; guests store nothing.
+- Server: per-game leaderboard `GET /api/games/:gameId/leaderboard` (signed-in players only): top 10 by best score, or by wins then win rate (from 5 games) when the game records no score, plus the caller's own rank.
+- Web: when the console is signed in to an account, each catalogue game card has a "Voir le classement" button that opens the game's leaderboard in a dialog, with the player's own row highlighted even outside the top 10.
 - Web app: an Achievements section on the profile page and the achievements list on the console catalogue cards.
 - Coucou Panique: two achievements, "Premier coucou" and "Coucou en folie", and an end: the first
   player to 20 coucous wins, and the results go to `endGame` (history and stats of signed-in players).

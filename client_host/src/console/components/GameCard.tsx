@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import type { JSX } from 'react';
 import type { GameManifest } from 'sdk';
+import { useAccount } from '../../account/hooks/useAccount';
+import LeaderboardDialog from './LeaderboardDialog';
 import { featureLabels, playersLabel } from '../logic/catalogueLabels';
 
 export default function GameCard({
@@ -9,6 +12,9 @@ export default function GameCard({
     game: GameManifest;
     isSelected: boolean;
 }): JSX.Element {
+    const { status } = useAccount();
+    const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+
     return (
         <li
             className={
@@ -43,6 +49,24 @@ export default function GameCard({
                             ))}
                         </ul>
                     </details>
+                )}
+                {status === 'signedIn' && (
+                    <>
+                        <button
+                            type="button"
+                            className="game-card-link"
+                            aria-haspopup="dialog"
+                            aria-label={`Voir le classement de ${game.name}`}
+                            onClick={() => setLeaderboardOpen(true)}
+                        >
+                            Voir le classement
+                        </button>
+                        <LeaderboardDialog
+                            game={game}
+                            open={leaderboardOpen}
+                            onClose={() => setLeaderboardOpen(false)}
+                        />
+                    </>
                 )}
             </div>
         </li>

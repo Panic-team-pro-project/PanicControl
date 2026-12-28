@@ -79,6 +79,16 @@ describe('account api', () => {
         await expect(api.listGames()).resolves.toEqual([{ id: 'g', name: 'G' }]);
     });
 
+    it('fetches the leaderboard of a game with the bearer token', async () => {
+        const body = { gameId: 'a b', mode: 'score', entries: [], me: null };
+        const { fetchFn, api } = setup(jsonResponse(200, body));
+        await expect(api.leaderboard('tok', 'a b')).resolves.toEqual(body);
+        const [url, init] = lastCall(fetchFn);
+        expect(url).toBe(`${base}/api/games/a%20b/leaderboard`);
+        expect(init.method).toBe('GET');
+        expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer tok');
+    });
+
     it('turns an error body into an AccountApiError', async () => {
         const { api } = setup(jsonResponse(409, { error: 'NICKNAME_TAKEN', message: 'Pris.' }));
         const error = await api.register('Ann', 'pw').catch((e: unknown) => e);

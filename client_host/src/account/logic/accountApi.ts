@@ -1,6 +1,7 @@
 import { apiErrorMessages } from 'common/accounts';
 import type { ApiErrorCode, AuthResponse, AvatarId, MeResponse } from 'common/accounts';
 import type { GamesListResponse, GameSummary } from 'common/gameManifest';
+import type { LeaderboardResponse } from 'common/leaderboard';
 import type { AccountApi } from '../account.types';
 import { AccountApiError } from './accountApiError';
 
@@ -100,5 +101,11 @@ export function createAccountApi(baseUrl: string, fetchFn: typeof fetch = fetch)
         },
         listGames: async (): Promise<GameSummary[]> =>
             (await requestJson<GamesListResponse>('GET', '/api/games')).games,
+        leaderboard: (token, gameId) =>
+            requestJson<LeaderboardResponse>(
+                'GET',
+                `/api/games/${encodeURIComponent(gameId)}/leaderboard`,
+                { token },
+            ),
     };
 }

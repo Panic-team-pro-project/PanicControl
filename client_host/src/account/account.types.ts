@@ -1,5 +1,6 @@
 import type { ApiErrorCode, AuthResponse, AvatarId, MeResponse } from 'common/accounts';
 import type { GameSummary } from 'common/gameManifest';
+import type { LeaderboardResponse } from 'common/leaderboard';
 
 export interface AccountSession {
     token: string;
@@ -22,6 +23,7 @@ export interface AccountApi {
     removeFavorite: (token: string, gameId: string) => Promise<MeResponse>;
     deleteAccount: (token: string, password: string) => Promise<void>;
     listGames: () => Promise<GameSummary[]>;
+    leaderboard: (token: string, gameId: string) => Promise<LeaderboardResponse>;
 }
 
 export interface AccountContextValue {

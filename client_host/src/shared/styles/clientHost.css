@@ -955,3 +955,58 @@ ul.game-grid {
     margin: 0;
     padding-left: 1.25rem;
 }
+
+.game-card-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    margin-top: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--host-green);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.game-card-link:focus-visible {
+    outline: 3px solid var(--host-green);
+    outline-offset: 3px;
+}
+
+.leaderboard-dialog {
+    width: min(92vw, 44rem);
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 1.25rem;
+    border: 2px solid var(--host-green);
+    border-radius: 13px;
+    background: var(--host-panel);
+    color: var(--host-text);
+}
+
+.leaderboard-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.75);
+}
+
+.leaderboard-dialog-close {
+    min-width: 44px;
+    min-height: 44px;
+    margin-top: 1rem;
+    padding: 0.5rem 1.25rem;
+    border: 2px solid var(--host-green);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--host-green);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.leaderboard-dialog-close:focus-visible {
+    outline: 3px solid var(--host-green);
+    outline-offset: 3px;
+}

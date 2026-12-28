@@ -13,6 +13,7 @@ import { setupAuthRoutes } from './authRoutes.js';
 import { setupCatalogueRoutes } from './catalogueRoutes.js';
 import { setupGameFileRoutes } from './gameFiles.js';
 import { notFoundHandler } from './httpErrors.js';
+import { setupLeaderboardRoutes } from './leaderboardRoutes.js';
 
 export function setupRoutes(app: Express): void {
     app.get('/', (req: Request, res: Response) => {
@@ -40,6 +41,7 @@ export function createApp(options: {
     const accounts = options.accounts ?? disabledAccounts;
     setupAuthRoutes(app, accounts, options.catalogue);
     setupCatalogueRoutes(app, options.catalogue, accounts.corsOrigin);
+    setupLeaderboardRoutes(app, accounts, options.catalogue);
     app.use('/api', cors({ origin: accounts.corsOrigin }), notFoundHandler);
     return app;
 }
