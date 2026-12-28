@@ -11,8 +11,6 @@ export const BridgeEvents = {
     error: 'bridge:error',
 } as const;
 
-export type BridgeEvent = (typeof BridgeEvents)[keyof typeof BridgeEvents];
-
 export const BridgeErrorCodes = {
     notAllowed: 'NOT_ALLOWED',
 } as const;
@@ -22,7 +20,7 @@ export type BridgeErrorCode = (typeof BridgeErrorCodes)[keyof typeof BridgeError
 export const bridgeErrorMessageMax = 500;
 export const bridgeErrorStackMax = 4000;
 
-export const gameAllowedEvents: ReadonlySet<string> = new Set<string>([
+const gameAllowedEvents: ReadonlySet<string> = new Set<string>([
     ServerEvents.broadcastMessage,
     ServerEvents.sendPrivateMessage,
     ServerEvents.setPlayerRole,

@@ -2,8 +2,8 @@ import bcrypt from 'bcryptjs';
 import { ApiErrorCodes } from 'common/accounts';
 import type { AvatarId, MeResponse } from 'common/accounts';
 import type { Db, UpdateFilter } from 'mongodb';
-import { usersCollectionName } from '../database/database.js';
-import { toMeResponse } from './accountService.js';
+import { usersCollection } from '../database/database.js';
+import { now, toMeResponse } from './accountService.js';
 import type { AccountDeletionResult, AccountsOptions, UserDocument } from './accounts.types.js';
 
 export type ProfileUpdateResult = { ok: true; response: MeResponse } | { ok: false };
@@ -14,14 +14,11 @@ async function updateUser(
     user: UserDocument,
     update: UpdateFilter<UserDocument>,
 ): Promise<ProfileUpdateResult> {
-    const date = options.now ? options.now() : new Date();
-    const updated = await db
-        .collection<UserDocument>(usersCollectionName)
-        .findOneAndUpdate(
-            { _id: user._id },
-            { ...update, $set: { ...update.$set, updatedAt: date } },
-            { returnDocument: 'after' },
-        );
+    const updated = await usersCollection(db).findOneAndUpdate(
+        { _id: user._id },
+        { ...update, $set: { ...update.$set, updatedAt: now(options) } },
+        { returnDocument: 'after' },
+    );
 
     return updated ? { ok: true, response: toMeResponse(updated) } : { ok: false };
 }
@@ -62,7 +59,7 @@ export async function deleteAccount(
         return { ok: false, code: ApiErrorCodes.wrongPassword };
     }
 
-    await db.collection<UserDocument>(usersCollectionName).deleteOne({ _id: user._id });
+    await usersCollection(db).deleteOne({ _id: user._id });
 
     return { ok: true };
 }

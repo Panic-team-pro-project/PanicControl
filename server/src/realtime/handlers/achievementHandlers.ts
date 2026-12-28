@@ -1,6 +1,7 @@
 import type { Socket } from 'socket.io';
 import { parseUnlockAchievementPayload } from 'common/achievements';
 import { ErrorCodes, ServerEvents } from 'common/events';
+import { now } from '../../accounts/accountService.js';
 import { recordAchievement } from '../../accounts/achievements.js';
 import { replyError, replyOk } from '../acks.js';
 import { requireConsoleInGame } from '../guards.js';
@@ -20,8 +21,7 @@ async function persist(
     }
 
     try {
-        const unlockedAt = realtime.accounts?.now?.() ?? new Date();
-        await recordAchievement(db, userId, gameId, achievementId, unlockedAt);
+        await recordAchievement(db, userId, gameId, achievementId, now(realtime.accounts));
     } catch (error) {
         console.warn('⚠️ Échec de l’enregistrement du succès', error);
     }

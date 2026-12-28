@@ -1,11 +1,6 @@
 import { ObjectId, type Db } from 'mongodb';
-import { usersCollectionName } from '../database/database.js';
-import type {
-    GameStatsDocument,
-    HistoryEntryDocument,
-    MatchRecord,
-    UserDocument,
-} from './accounts.types.js';
+import { usersCollection } from '../database/database.js';
+import type { GameStatsDocument, HistoryEntryDocument, MatchRecord } from './accounts.types.js';
 
 const historyLimit = 50;
 
@@ -35,7 +30,7 @@ async function updateExistingStats(
     record: MatchRecord,
     endedAt: Date,
 ): Promise<boolean> {
-    const result = await db.collection<UserDocument>(usersCollectionName).updateOne(
+    const result = await usersCollection(db).updateOne(
         { _id: userId, 'stats.gameId': gameId },
         {
             $inc: { 'stats.$.played': 1, 'stats.$.wins': record.won ? 1 : 0 },
@@ -57,7 +52,7 @@ async function insertNewStats(
     record: MatchRecord,
     endedAt: Date,
 ): Promise<boolean> {
-    const result = await db.collection<UserDocument>(usersCollectionName).updateOne(
+    const result = await usersCollection(db).updateOne(
         { _id: userId, 'stats.gameId': { $ne: gameId } },
         {
             $push: {

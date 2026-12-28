@@ -6,7 +6,7 @@ import { replyError, replyOk } from '../acks.js';
 import { requireConsole } from '../guards.js';
 import type { RealtimeManager } from '../realtimeManager.js';
 
-export const latencyPingsPerSecond = 20;
+const latencyPingsPerSecond = 20;
 
 function readPingId(payload: unknown): number | undefined {
     const pingId = isPlainObject(payload) ? payload.pingId : undefined;

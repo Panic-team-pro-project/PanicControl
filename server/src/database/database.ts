@@ -1,10 +1,15 @@
-import { MongoClient, type Db } from 'mongodb';
+import { MongoClient, type Collection, type Db } from 'mongodb';
+import type { UserDocument } from '../accounts/accounts.types.js';
 
 export const usersCollectionName = 'users';
 
+export function usersCollection(db: Db): Collection<UserDocument> {
+    return db.collection<UserDocument>(usersCollectionName);
+}
+
 const defaultServerSelectionTimeoutMs = 5000;
 
-export async function ensureUserIndexes(db: Db): Promise<void> {
+async function ensureUserIndexes(db: Db): Promise<void> {
     await db.collection(usersCollectionName).createIndexes([
         {
             name: 'nickname_unique',

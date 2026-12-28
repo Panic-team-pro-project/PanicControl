@@ -7,7 +7,6 @@ import {
 import { ClientEvents, ServerEvents } from 'common/events';
 import { type Direction, directions } from 'common/controllerLayout';
 import { isPlainObject } from 'common/validation';
-import { ignore } from '../acks.js';
 import type { RealtimeManager } from '../realtimeManager.js';
 import type { Sender } from '../realtime.types.js';
 
@@ -15,26 +14,17 @@ function isDirection(value: unknown): value is Direction {
     return directions.some((direction) => direction === value);
 }
 
-function hostInLobby(realtime: RealtimeManager, socket: Socket, event: string): Sender | null {
+function hostInLobby(realtime: RealtimeManager, socket: Socket): Sender | null {
     const sender = realtime.identify(socket);
-    if (!sender?.player?.isHost || sender.room.phase !== 'lobby') {
-        ignore(event, 'not allowed');
-        return null;
-    }
 
-    return sender;
+    return sender?.player?.isHost && sender.room.phase === 'lobby' ? sender : null;
 }
 
 // Left and right change the game, up and down move the focus inside its card.
 function navigateCatalogue(realtime: RealtimeManager, socket: Socket, payload: unknown): void {
-    const sender = hostInLobby(realtime, socket, ServerEvents.navigateCatalogue);
-    if (!sender) {
-        return;
-    }
-
+    const sender = hostInLobby(realtime, socket);
     const direction = isPlainObject(payload) ? payload.direction : undefined;
-    if (!isDirection(direction)) {
-        ignore(ServerEvents.navigateCatalogue, 'invalid direction');
+    if (!sender || !isDirection(direction)) {
         return;
     }
 
@@ -52,19 +42,14 @@ function navigateCatalogue(realtime: RealtimeManager, socket: Socket, payload: u
 }
 
 function catalogueCommand(realtime: RealtimeManager, socket: Socket, payload: unknown): void {
-    const sender = hostInLobby(realtime, socket, ServerEvents.catalogueCommand);
-    if (!sender) {
-        return;
-    }
-
+    const sender = hostInLobby(realtime, socket);
     const parsed = parseCatalogueCommandPayload(payload);
-    const { room } = sender;
-    const game = realtime.selectedGame(room);
-    if (!parsed || !game) {
-        ignore(ServerEvents.catalogueCommand, 'invalid command');
+    const game = sender ? realtime.selectedGame(sender.room) : null;
+    if (!sender || !parsed || !game) {
         return;
     }
 
+    const { room } = sender;
     const event: CatalogueCommandEvent = {
         command: parsed.command,
         gameId: game.id,
@@ -77,7 +62,6 @@ function setConsoleAccount(realtime: RealtimeManager, socket: Socket, payload: u
     const sender = realtime.identify(socket);
     const parsed = parseConsoleAccountPayload(payload);
     if (!sender?.isConsole || !parsed) {
-        ignore(ServerEvents.setConsoleAccount, 'not allowed');
         return;
     }
 

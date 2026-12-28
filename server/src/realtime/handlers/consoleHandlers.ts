@@ -11,7 +11,6 @@ function createRoom(realtime: RealtimeManager, socket: Socket): void {
     socket.join(roomCode);
     socket.data.roomCode = roomCode;
 
-    console.log(`📺 Salon créé : ${roomCode} par l'hôte ${socket.id}`);
     socket.emit(ClientEvents.roomCreated, { roomCode });
     realtime.emitCatalogue(socket, room);
 }
@@ -23,10 +22,6 @@ function resumeRoom(realtime: RealtimeManager, socket: Socket, room: Room, roomC
 
     socket.join(roomCode);
     socket.data.roomCode = roomCode;
-
-    console.log(
-        `✅ Console reconnectée avec succès sur le salon ${roomCode} (Nouveau socket: ${socket.id})`,
-    );
 
     socket.emit(ClientEvents.reconnectedToRoom, { roomCode });
     socket.emit(ClientEvents.updatePlayers, room.getPlayersInfos());
@@ -48,15 +43,11 @@ function reconnectToRoom(realtime: RealtimeManager, socket: Socket, roomCode: un
 
     const room = realtime.rooms.getRoom(roomCode);
     if (!room) {
-        console.log(`❌ Salon introuvable pour la reconnexion : ${roomCode}`);
         socket.emit(ClientEvents.error, { message: 'Room not found for reconnection' });
         return;
     }
 
     if (room.isConnected) {
-        console.log(
-            `⚠️ Tentative de reconnexion sur le salon ${roomCode}, mais l'hôte est déjà connecté.`,
-        );
         socket.emit(ClientEvents.error, { message: 'Room is already connected' });
         return;
     }

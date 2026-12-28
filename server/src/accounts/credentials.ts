@@ -1,18 +1,23 @@
 import { ApiErrorCodes } from 'common/accounts';
+import { isPlainObject } from 'common/validation';
 import { validatePlayerName } from '../moderation/pseudoFilter.js';
 import type { CredentialsResult } from './accounts.types.js';
 
 const minPasswordLength = 8;
 const maxPasswordBytes = 72;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+export function isCheckablePassword(password: unknown): password is string {
+    return (
+        typeof password === 'string' &&
+        password !== '' &&
+        Buffer.byteLength(password, 'utf8') <= maxPasswordBytes
+    );
 }
 
 function isValidPassword(password: string): boolean {
     return (
         password.length >= minPasswordLength &&
-        Buffer.byteLength(password, 'utf8') <= maxPasswordBytes &&
+        isCheckablePassword(password) &&
         /\p{L}/u.test(password) &&
         /\p{Nd}/u.test(password)
     );
@@ -40,13 +45,7 @@ export function parseLogin(body: unknown): CredentialsResult {
     }
 
     const { nickname, password } = body;
-    if (
-        typeof nickname !== 'string' ||
-        typeof password !== 'string' ||
-        nickname.trim() === '' ||
-        password === '' ||
-        Buffer.byteLength(password, 'utf8') > maxPasswordBytes
-    ) {
+    if (typeof nickname !== 'string' || nickname.trim() === '' || !isCheckablePassword(password)) {
         return { ok: false, code: ApiErrorCodes.invalidPayload };
     }
 

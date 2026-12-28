@@ -1,5 +1,5 @@
 import { ApiErrorCodes } from 'common/accounts';
-import type { Request, RequestHandler, Response, Router } from 'express';
+import type { RequestHandler, Response, Router } from 'express';
 import type { AccountsOptions } from '../accounts/accounts.types.js';
 import { parseAccountDeletion, parseProfileUpdate } from '../accounts/profilePayloads.js';
 import {
@@ -10,7 +10,7 @@ import {
     type ProfileUpdateResult,
 } from '../accounts/profileService.js';
 import type { Catalogue } from '../games/catalogue.js';
-import { requireSession, withAccounts } from './accountGuard.js';
+import { readGameId, withSession } from './accountGuard.js';
 import { sendError } from './httpErrors.js';
 
 function sendProfile(res: Response, result: ProfileUpdateResult): void {
@@ -21,12 +21,6 @@ function sendProfile(res: Response, result: ProfileUpdateResult): void {
     res.status(200).json(result.response);
 }
 
-function readGameId(req: Request): string {
-    const { gameId } = req.params;
-
-    return typeof gameId === 'string' ? gameId : '';
-}
-
 export function registerProfileRoutes(
     router: Router,
     options: AccountsOptions,
@@ -35,12 +29,7 @@ export function registerProfileRoutes(
 ): void {
     router.patch(
         '/me',
-        withAccounts(options, async (req, res, db, secret) => {
-            const session = await requireSession(options, db, secret, req, res);
-            if (!session) {
-                return;
-            }
-
+        withSession(options, async (req, res, db, session) => {
             const parsed = parseProfileUpdate(req.body);
             if (!parsed.ok) {
                 sendError(res, parsed.code);
@@ -52,12 +41,7 @@ export function registerProfileRoutes(
 
     router.put(
         '/me/favorites/:gameId',
-        withAccounts(options, async (req, res, db, secret) => {
-            const session = await requireSession(options, db, secret, req, res);
-            if (!session) {
-                return;
-            }
-
+        withSession(options, async (req, res, db, session) => {
             const gameId = readGameId(req);
             if (!catalogue.get(gameId)) {
                 sendError(res, ApiErrorCodes.unknownGame);
@@ -69,11 +53,7 @@ export function registerProfileRoutes(
 
     router.delete(
         '/me/favorites/:gameId',
-        withAccounts(options, async (req, res, db, secret) => {
-            const session = await requireSession(options, db, secret, req, res);
-            if (!session) {
-                return;
-            }
+        withSession(options, async (req, res, db, session) => {
             sendProfile(res, await removeFavorite(options, db, session.user, readGameId(req)));
         }),
     );
@@ -81,12 +61,7 @@ export function registerProfileRoutes(
     router.delete(
         '/me',
         limiter,
-        withAccounts(options, async (req, res, db, secret) => {
-            const session = await requireSession(options, db, secret, req, res);
-            if (!session) {
-                return;
-            }
-
+        withSession(options, async (req, res, db, session) => {
             const parsed = parseAccountDeletion(req.body);
             if (!parsed.ok) {
                 sendError(res, parsed.code);

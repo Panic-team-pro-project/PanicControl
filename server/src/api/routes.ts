@@ -1,5 +1,5 @@
 import cors from 'cors';
-import express, { type Express, type Request, type Response } from 'express';
+import express, { type Express } from 'express';
 import type { AccountsOptions } from '../accounts/accounts.types.js';
 import {
     authRateLimitMax,
@@ -14,12 +14,6 @@ import { setupCatalogueRoutes } from './catalogueRoutes.js';
 import { setupGameFileRoutes } from './gameFiles.js';
 import { notFoundHandler } from './httpErrors.js';
 import { setupLeaderboardRoutes } from './leaderboardRoutes.js';
-
-export function setupRoutes(app: Express): void {
-    app.get('/', (req: Request, res: Response) => {
-        res.json({ message: 'Serveur Express + TS opérationnel ! 🚀' });
-    });
-}
 
 const disabledAccounts: AccountsOptions = {
     getDb: () => null,
@@ -36,12 +30,16 @@ export function createApp(options: {
     accounts?: AccountsOptions;
 }): Express {
     const app = express();
-    setupRoutes(app);
+    // Health check used by Docker and the CI smoke test.
+    app.get('/', (_req, res) => {
+        res.json({ status: 'ok' });
+    });
     setupGameFileRoutes(app, options);
     const accounts = options.accounts ?? disabledAccounts;
     setupAuthRoutes(app, accounts, options.catalogue);
     setupCatalogueRoutes(app, options.catalogue, accounts.corsOrigin);
     setupLeaderboardRoutes(app, accounts, options.catalogue);
     app.use('/api', cors({ origin: accounts.corsOrigin }), notFoundHandler);
+
     return app;
 }

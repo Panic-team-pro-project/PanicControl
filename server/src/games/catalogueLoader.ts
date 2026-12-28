@@ -22,53 +22,52 @@ async function isFile(filePath: string): Promise<boolean> {
     }
 }
 
-async function readManifest(dir: string, folder: string): Promise<LoadedGame | undefined> {
+function skip(folder: string, reason: string): undefined {
+    console.warn(`⚠️ Game "${folder}" skipped: ${reason}`);
+
+    return undefined;
+}
+
+async function readJson(file: string): Promise<{ value: unknown } | string> {
     let raw: string;
     try {
-        raw = await readFile(path.join(dir, folder, 'manifest.json'), 'utf-8');
+        raw = await readFile(file, 'utf-8');
     } catch {
-        console.warn(`⚠️ Game "${folder}" skipped: manifest.json not found`);
-        return undefined;
+        return 'manifest.json not found';
     }
-
-    let parsed: unknown;
     try {
-        parsed = JSON.parse(raw);
+        return { value: JSON.parse(raw) as unknown };
     } catch {
-        console.warn(`⚠️ Game "${folder}" skipped: manifest.json is not valid JSON`);
-        return undefined;
+        return 'manifest.json is not valid JSON';
+    }
+}
+
+async function readManifest(dir: string, folder: string): Promise<LoadedGame | undefined> {
+    const json = await readJson(path.join(dir, folder, 'manifest.json'));
+    if (typeof json === 'string') {
+        return skip(folder, json);
     }
 
-    const result = validateGameManifest(parsed);
+    const result = validateGameManifest(json.value);
     if (!result.ok) {
-        console.warn(`⚠️ Game "${folder}" skipped: ${result.reason}`);
-        return undefined;
+        return skip(folder, result.reason);
     }
-    if (result.manifest.id !== folder) {
-        console.warn(
-            `⚠️ Game "${folder}" skipped: id "${result.manifest.id}" must match the folder name`,
-        );
-        return undefined;
-    }
-
     const { manifest } = result;
+    if (manifest.id !== folder) {
+        return skip(folder, `id "${manifest.id}" must match the folder name`);
+    }
     for (const warning of result.warnings ?? []) {
         console.warn(`⚠️ Game "${folder}": achievement skipped — ${warning}`);
     }
-
     if (!(await isFile(path.join(dir, folder, manifest.entry.screen)))) {
-        console.warn(
-            `⚠️ Game "${folder}" skipped: entry file "${manifest.entry.screen}" not found`,
-        );
-        return undefined;
+        return skip(folder, `entry file "${manifest.entry.screen}" not found`);
     }
 
     let directory: string;
     try {
         directory = await realpath(path.join(dir, folder));
     } catch {
-        console.warn(`⚠️ Game "${folder}" skipped: folder cannot be resolved`);
-        return undefined;
+        return skip(folder, 'folder cannot be resolved');
     }
 
     return {

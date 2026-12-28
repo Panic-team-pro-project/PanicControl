@@ -1,6 +1,5 @@
 import { ObjectId, type Db } from 'mongodb';
-import { usersCollectionName } from '../database/database.js';
-import type { UserDocument } from './accounts.types.js';
+import { usersCollection } from '../database/database.js';
 
 export async function recordAchievement(
     db: Db,
@@ -13,7 +12,7 @@ export async function recordAchievement(
         return;
     }
 
-    await db.collection<UserDocument>(usersCollectionName).updateOne(
+    await usersCollection(db).updateOne(
         {
             _id: new ObjectId(userId),
             achievements: { $not: { $elemMatch: { gameId, achievementId } } },

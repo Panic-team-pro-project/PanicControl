@@ -52,7 +52,6 @@ function startGame(realtime: RealtimeManager, socket: Socket, ack: unknown): voi
     }
 
     room.startGame(game);
-    console.log(`🎮 Partie ${game.id} lancée dans le salon ${roomCode}`);
     realtime.io.to(roomCode).emit(ClientEvents.gameStarted, game);
     realtime.emitPlayers(room);
     replyOk(ack);
@@ -96,7 +95,6 @@ function stopGame(realtime: RealtimeManager, socket: Socket, payload: unknown, a
     }
 
     room.stopGame();
-    console.log(`🛑 Partie arrêtée dans le salon ${roomCode} (${reason})`);
     const stopped: GameStoppedPayload = { reason };
     realtime.io.to(roomCode).emit(ClientEvents.gameStopped, stopped);
     realtime.emitPlayers(room);

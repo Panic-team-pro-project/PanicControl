@@ -1,13 +1,13 @@
 import bcrypt from 'bcryptjs';
 import { ApiErrorCodes } from 'common/accounts';
 import type { MeResponse } from 'common/accounts';
-import { ObjectId, type Collection, type Db } from 'mongodb';
-import { usersCollectionName } from '../database/database.js';
+import { ObjectId, type Db } from 'mongodb';
+import { usersCollection as users } from '../database/database.js';
 import type {
     AccountsOptions,
     AuthResult,
     Credentials,
-    SessionClaims,
+    Session,
     UserDocument,
 } from './accounts.types.js';
 import { signSessionToken, verifySessionToken } from './sessionTokens.js';
@@ -16,7 +16,7 @@ const nicknameCollation = { locale: 'en', strength: 2 } as const;
 const duplicateKeyCode = 11000;
 const dummyHashes = new Map<number, Promise<string>>();
 
-// simulate valid pseudo to avoid timing attacks on login
+// Compared against when the nickname is unknown, so a login takes the same time either way
 export function getDummyHash(cost: number): Promise<string> {
     let hash = dummyHashes.get(cost);
     if (!hash) {
@@ -28,12 +28,8 @@ export function getDummyHash(cost: number): Promise<string> {
     return hash;
 }
 
-function users(db: Db): Collection<UserDocument> {
-    return db.collection<UserDocument>(usersCollectionName);
-}
-
-function now(options: AccountsOptions): Date {
-    return options.now ? options.now() : new Date();
+export function now(options: AccountsOptions | undefined): Date {
+    return options?.now?.() ?? new Date();
 }
 
 async function startSession(
@@ -121,7 +117,7 @@ export async function loginAccount(
     return startSession(options, secret, user);
 }
 
-export function readBearerToken(header: string | undefined): string | null {
+function readBearerToken(header: string | undefined): string | null {
     const match = /^bearer +(\S+)$/i.exec(header ?? '');
 
     return match?.[1] ?? null;
@@ -132,7 +128,7 @@ export async function authenticate(
     db: Db,
     secret: string,
     header: string | undefined,
-): Promise<{ user: UserDocument; claims: SessionClaims } | null> {
+): Promise<Session | null> {
     const token = readBearerToken(header);
     if (!token) {
         return null;
@@ -154,7 +150,7 @@ export async function authenticate(
 export async function logoutAccount(
     options: AccountsOptions,
     db: Db,
-    session: { user: UserDocument; claims: SessionClaims },
+    session: Session,
 ): Promise<void> {
     await users(db).updateOne(
         { _id: session.user._id, sessionVersion: session.claims.ver },

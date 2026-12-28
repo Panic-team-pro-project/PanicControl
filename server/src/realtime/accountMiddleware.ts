@@ -34,10 +34,9 @@ export function registerAccountMiddleware(io: Server, accounts: AccountsOptions 
             const account = await readAccount(accounts, socket.handshake.auth.token);
             if (account) {
                 socket.data.account = account;
-                console.log(`🔐 Compte lié à la connexion ${socket.id}`);
             }
         } catch {
-            console.log(`⚠️ Jeton de compte illisible pour ${socket.id}, connexion en invité`);
+            // An unreadable token falls back to a guest connection.
         }
         next();
     });

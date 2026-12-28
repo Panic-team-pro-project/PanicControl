@@ -16,7 +16,7 @@ export interface GameStatsDocument {
     lastPlayedAt: Date;
 }
 
-export interface UnlockedAchievementDocument {
+interface UnlockedAchievementDocument {
     gameId: string;
     achievementId: string;
     unlockedAt: Date;

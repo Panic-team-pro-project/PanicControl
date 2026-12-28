@@ -7,8 +7,7 @@ import {
 } from 'common/leaderboard';
 import type { AvatarId } from 'common/accounts';
 import type { Db, Document, ObjectId } from 'mongodb';
-import { usersCollectionName } from '../database/database.js';
-import type { UserDocument } from './accounts.types.js';
+import { usersCollection } from '../database/database.js';
 
 interface RankedRow {
     _id: ObjectId;
@@ -32,12 +31,10 @@ const winsSort: Document = {
 };
 
 async function readMode(db: Db, gameId: string): Promise<LeaderboardMode> {
-    const scored = await db
-        .collection<UserDocument>(usersCollectionName)
-        .findOne(
-            { stats: { $elemMatch: { gameId, bestScore: { $exists: true } } } },
-            { projection: { _id: 1 } },
-        );
+    const scored = await usersCollection(db).findOne(
+        { stats: { $elemMatch: { gameId, bestScore: { $exists: true } } } },
+        { projection: { _id: 1 } },
+    );
 
     return scored ? 'score' : 'wins';
 }
@@ -108,8 +105,7 @@ export async function getLeaderboard(
     userId: ObjectId,
 ): Promise<LeaderboardResponse> {
     const mode = await readMode(db, gameId);
-    const [facet] = await db
-        .collection<UserDocument>(usersCollectionName)
+    const [facet] = await usersCollection(db)
         .aggregate<{ top: RankedRow[]; me: RankedRow[] }>(buildPipeline(gameId, mode, userId))
         .toArray();
     const me = facet?.me[0];

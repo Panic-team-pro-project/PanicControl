@@ -50,8 +50,8 @@ function readPath(name: string, fallback: string): string {
     return path.resolve(process.cwd(), readString(name, fallback));
 }
 
-export const defaultMaxPlayersPerRoom = 8;
-export const defaultMaxMessageBytes = 65536;
+const defaultMaxPlayersPerRoom = 8;
+const defaultMaxMessageBytes = 65536;
 
 export const port = readInteger('PORT', 3000);
 

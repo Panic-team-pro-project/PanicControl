@@ -11,7 +11,7 @@ import {
 import type { AccountsOptions, AuthResult } from '../accounts/accounts.types.js';
 import { parseLogin, parseRegistration } from '../accounts/credentials.js';
 import type { Catalogue } from '../games/catalogue.js';
-import { requireSession, withAccounts } from './accountGuard.js';
+import { withAccounts, withSession } from './accountGuard.js';
 import { jsonErrorHandler, sendError } from './httpErrors.js';
 import { registerProfileRoutes } from './profileRoutes.js';
 
@@ -84,11 +84,7 @@ export function setupAuthRoutes(
 
     router.post(
         '/logout',
-        withAccounts(options, async (req, res, db, secret) => {
-            const session = await requireSession(options, db, secret, req, res);
-            if (!session) {
-                return;
-            }
+        withSession(options, async (_req, res, db, session) => {
             await logoutAccount(options, db, session);
             res.status(204).end();
         }),
@@ -96,11 +92,7 @@ export function setupAuthRoutes(
 
     router.get(
         '/me',
-        withAccounts(options, async (req, res, db, secret) => {
-            const session = await requireSession(options, db, secret, req, res);
-            if (!session) {
-                return;
-            }
+        withSession(options, async (_req, res, _db, session) => {
             res.status(200).json(toMeResponse(session.user));
         }),
     );

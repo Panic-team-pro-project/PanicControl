@@ -1,17 +1,11 @@
 import { ApiErrorCodes } from 'common/accounts';
 import cors from 'cors';
-import express, { type Express, type Request } from 'express';
+import express, { type Express } from 'express';
 import { getLeaderboard } from '../accounts/leaderboard.js';
 import type { AccountsOptions } from '../accounts/accounts.types.js';
 import type { Catalogue } from '../games/catalogue.js';
-import { requireSession, withAccounts } from './accountGuard.js';
+import { readGameId, withSession } from './accountGuard.js';
 import { jsonErrorHandler, sendError } from './httpErrors.js';
-
-function readGameId(req: Request): string {
-    const { gameId } = req.params;
-
-    return typeof gameId === 'string' ? gameId : '';
-}
 
 export function setupLeaderboardRoutes(
     app: Express,
@@ -23,12 +17,7 @@ export function setupLeaderboardRoutes(
 
     router.get(
         '/:gameId/leaderboard',
-        withAccounts(options, async (req, res, db, secret) => {
-            const session = await requireSession(options, db, secret, req, res);
-            if (!session) {
-                return;
-            }
-
+        withSession(options, async (req, res, db, session) => {
             const gameId = readGameId(req);
             if (!catalogue.get(gameId)) {
                 sendError(res, ApiErrorCodes.unknownGame);

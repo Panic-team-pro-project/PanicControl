@@ -7,13 +7,10 @@ import type { PlayerInfo } from 'common/players';
 import type { RoomPhase } from './room.types.js';
 
 export class Room {
-    roomCode: string;
-    roomSocketId: string;
-    players: Player[];
-    lastActionTimestamp: number;
-    isConnected: boolean = true;
+    players: Player[] = [];
+    lastActionTimestamp = Date.now();
+    isConnected = true;
     disconnectTimer?: NodeJS.Timeout | undefined;
-    readonly maxPlayers: number;
     phase: RoomPhase = 'lobby';
     selectedGameId: string | null = null;
     catalogueFocus: CatalogueFocus = 'game';
@@ -21,13 +18,11 @@ export class Room {
     game: GameInfo | null = null;
     controllerLayout: ControllerLayout | null = null;
 
-    constructor(roomCode: string, roomSocketId: string, maxPlayers: number = maxPlayersPerRoom) {
-        this.roomCode = roomCode;
-        this.roomSocketId = roomSocketId;
-        this.players = [];
-        this.lastActionTimestamp = Date.now();
-        this.maxPlayers = maxPlayers;
-    }
+    constructor(
+        readonly roomCode: string,
+        public roomSocketId: string,
+        readonly maxPlayers: number = maxPlayersPerRoom,
+    ) {}
 
     resetDisconnectTimer(): void {
         if (this.disconnectTimer) {
@@ -125,6 +120,10 @@ export class Room {
     startGame(manifest: GameInfo): void {
         this.phase = 'playing';
         this.game = manifest;
+        this.resetGameState();
+    }
+
+    private resetGameState(): void {
         this.controllerLayout = null;
         this.players.forEach((player) => player.resetGameState());
         this.updateLastActionTimestamp();
@@ -134,9 +133,7 @@ export class Room {
         this.phase = 'lobby';
         this.catalogueFocus = 'game';
         this.game = null;
-        this.controllerLayout = null;
-        this.players.forEach((player) => player.resetGameState());
-        this.updateLastActionTimestamp();
+        this.resetGameState();
     }
 
     layoutFor(player: Player): ControllerLayout | null {
@@ -152,11 +149,9 @@ export class Room {
 
     migrateHost(): Player | undefined {
         const newHost = this.players[0];
-        if (!newHost) {
-            console.log(`⚠️ Aucun joueur restant pour devenir l'hôte du salon ${this.roomCode}.`);
-            return undefined;
+        if (newHost) {
+            newHost.isHost = true;
         }
-        newHost.isHost = true;
 
         return newHost;
     }

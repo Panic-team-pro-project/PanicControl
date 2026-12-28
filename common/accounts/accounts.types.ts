@@ -40,10 +40,6 @@ export interface MeResponse {
     };
 }
 
-export interface UpdateProfileBody {
-    avatar: AvatarId | null;
-}
-
 export interface DeleteAccountBody {
     password: string;
 }

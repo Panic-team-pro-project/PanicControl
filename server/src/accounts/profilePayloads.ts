@@ -1,11 +1,11 @@
 import { ApiErrorCodes, isAvatarId } from 'common/accounts';
 import type { AvatarId, DeleteAccountBody } from 'common/accounts';
+import { isPlainObject } from 'common/validation';
 import type { ProfilePayloadResult } from './accounts.types.js';
-
-const maxPasswordBytes = 72;
+import { isCheckablePassword } from './credentials.js';
 
 function hasExactKey(body: unknown, key: string): body is Record<string, unknown> {
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    if (!isPlainObject(body)) {
         return false;
     }
     const keys = Object.keys(body);
@@ -38,11 +38,7 @@ export function parseAccountDeletion(body: unknown): ProfilePayloadResult<Delete
     }
 
     const { password } = body;
-    if (
-        typeof password !== 'string' ||
-        password === '' ||
-        Buffer.byteLength(password, 'utf8') > maxPasswordBytes
-    ) {
+    if (!isCheckablePassword(password)) {
         return { ok: false, code: ApiErrorCodes.invalidPayload };
     }
 

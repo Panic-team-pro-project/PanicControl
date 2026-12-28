@@ -1,6 +1,7 @@
 import type { Socket } from 'socket.io';
 import { ErrorCodes, ServerEvents } from 'common/events';
 import { parseEndGamePayload } from 'common/gameResults';
+import { now } from '../../accounts/accountService.js';
 import { recordMatchResults } from '../../accounts/matchResults.js';
 import type { MatchRecord } from '../../accounts/accounts.types.js';
 import { replyError, replyOk } from '../acks.js';
@@ -24,8 +25,7 @@ async function persist(
     }
 
     try {
-        const endedAt = realtime.accounts?.now?.() ?? new Date();
-        await recordMatchResults(db, gameId, records, endedAt);
+        await recordMatchResults(db, gameId, records, now(realtime.accounts));
     } catch (error) {
         console.warn('⚠️ Échec de l’enregistrement des résultats de la partie', error);
     }

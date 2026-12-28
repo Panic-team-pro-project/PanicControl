@@ -5,7 +5,9 @@ import { authenticate } from '../accounts/accountService.js';
 import type { AccountsOptions, Session } from '../accounts/accounts.types.js';
 import { sendError } from './httpErrors.js';
 
-export type AccountHandler = (req: Request, res: Response, db: Db, secret: string) => Promise<void>;
+type AccountHandler = (req: Request, res: Response, db: Db, secret: string) => Promise<void>;
+
+type SessionHandler = (req: Request, res: Response, db: Db, session: Session) => Promise<void>;
 
 export function withAccounts(options: AccountsOptions, handler: AccountHandler): RequestHandler {
     return (req, res, next) => {
@@ -18,18 +20,19 @@ export function withAccounts(options: AccountsOptions, handler: AccountHandler):
     };
 }
 
-export async function requireSession(
-    options: AccountsOptions,
-    db: Db,
-    secret: string,
-    req: Request,
-    res: Response,
-): Promise<Session | null> {
-    const session = await authenticate(options, db, secret, req.headers.authorization);
-    if (!session) {
-        sendError(res, ApiErrorCodes.unauthenticated);
-        return null;
-    }
+export function withSession(options: AccountsOptions, handler: SessionHandler): RequestHandler {
+    return withAccounts(options, async (req, res, db, secret) => {
+        const session = await authenticate(options, db, secret, req.headers.authorization);
+        if (!session) {
+            sendError(res, ApiErrorCodes.unauthenticated);
+            return;
+        }
+        await handler(req, res, db, session);
+    });
+}
 
-    return session;
+export function readGameId(req: Request): string {
+    const { gameId } = req.params;
+
+    return typeof gameId === 'string' ? gameId : '';
 }

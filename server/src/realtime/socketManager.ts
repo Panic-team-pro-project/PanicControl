@@ -39,7 +39,6 @@ export class SocketManager {
         this.realtime = new RealtimeManager(io, new RoomManager(io), catalogue, accounts);
         registerAccountMiddleware(io, accounts);
         io.on('connection', (socket: Socket) => {
-            console.log(`🟢 Un client connecté : ${socket.id}`);
             for (const register of handlerGroups) {
                 register(socket, this.realtime);
             }

@@ -33,7 +33,3 @@ export function replyError(
     }
     return undefined;
 }
-
-export function ignore(event: string, reason: string): void {
-    console.warn(`⚠️ ${event} ignoré : ${reason}`);
-}
