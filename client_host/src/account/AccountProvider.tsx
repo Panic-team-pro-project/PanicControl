@@ -68,6 +68,7 @@ export default function AccountProvider({ children }: { children: ReactNode }): 
                 avatar: null,
                 favoriteGames: [],
                 history: [],
+                achievements: [],
                 stats: [],
             });
             setStatus('signedIn');

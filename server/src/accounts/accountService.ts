@@ -183,6 +183,11 @@ export function toMeResponse(user: UserDocument): MeResponse {
                 ...(stats.bestScore === undefined ? {} : { bestScore: stats.bestScore }),
                 lastPlayedAt: stats.lastPlayedAt.toISOString(),
             })),
+            achievements: (user.achievements ?? []).map((unlocked) => ({
+                gameId: unlocked.gameId,
+                achievementId: unlocked.achievementId,
+                unlockedAt: unlocked.unlockedAt.toISOString(),
+            })),
         },
     };
 }

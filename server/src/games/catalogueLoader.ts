@@ -52,6 +52,10 @@ async function readManifest(dir: string, folder: string): Promise<LoadedGame | u
     }
 
     const { manifest } = result;
+    for (const warning of result.warnings ?? []) {
+        console.warn(`⚠️ Game "${folder}": achievement skipped — ${warning}`);
+    }
+
     if (!(await isFile(path.join(dir, folder, manifest.entry.screen)))) {
         console.warn(
             `⚠️ Game "${folder}" skipped: entry file "${manifest.entry.screen}" not found`,

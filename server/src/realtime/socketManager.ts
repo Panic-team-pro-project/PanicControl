@@ -3,6 +3,7 @@ import type { AccountsOptions } from '../accounts/accounts.types.js';
 import type { Catalogue } from '../games/catalogue.js';
 import { RoomManager } from '../rooms/roomManager.js';
 import { registerAccountMiddleware } from './accountMiddleware.js';
+import { registerAchievementHandlers } from './handlers/achievementHandlers.js';
 import { registerCatalogueHandlers } from './handlers/catalogueHandlers.js';
 import { registerConsoleHandlers } from './handlers/consoleHandlers.js';
 import { registerControllerLayoutHandlers } from './handlers/controllerLayoutHandlers.js';
@@ -27,6 +28,7 @@ const handlerGroups: RegisterHandlers[] = [
     registerPlayerLabelHandlers,
     registerControllerLayoutHandlers,
     registerGameResultHandlers,
+    registerAchievementHandlers,
     registerLatencyHandlers,
 ];
 

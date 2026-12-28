@@ -5,6 +5,8 @@ import bcrypt from 'bcryptjs';
 import { MongoClient, ObjectId, type Db } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MeResponse } from 'common/accounts';
+import { recordAchievement } from '../../src/accounts/achievements.js';
 import type { AccountsOptions } from '../../src/accounts/accounts.types.js';
 import { getDummyHash } from '../../src/accounts/accountService.js';
 import { signSessionToken } from '../../src/accounts/sessionTokens.js';
@@ -226,6 +228,28 @@ describe('POST /logout and GET /me', () => {
         expect((await post(base, '/logout', {}, token)).status).toBe(204);
         await expectError(await me(base, `Bearer ${token}`), 401, 'unauthenticated');
         await expectError(await post(base, '/logout', {}, token), 401, 'unauthenticated');
+    });
+
+    it('returns the unlocked achievements with ISO dates, empty for a new account', async () => {
+        const base = await start();
+        const { token } = await register(base);
+        const headers = `Bearer ${token}`;
+        const fresh = (await (await me(base, headers)).json()) as MeResponse;
+        expect(fresh.user.achievements).toEqual([]);
+
+        const db = await connect();
+        await recordAchievement(
+            db,
+            fresh.user.id,
+            'party',
+            'first-win',
+            new Date('2026-01-01T10:00:00Z'),
+        );
+
+        const profile = (await (await me(base, headers)).json()) as MeResponse;
+        expect(profile.user.achievements).toEqual([
+            { gameId: 'party', achievementId: 'first-win', unlockedAt: '2026-01-01T10:00:00.000Z' },
+        ]);
     });
 
     it('refuses requests without a valid token', async () => {

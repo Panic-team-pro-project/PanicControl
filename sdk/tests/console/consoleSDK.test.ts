@@ -519,6 +519,29 @@ describe('ConsoleSDK stopGame and stop reason', () => {
         expect(error).toMatchObject({ code: 'INVALID_PAYLOAD' });
     });
 
+    it('unlockAchievement sends the player and achievement and resolves on an ok ack', async () => {
+        const sdk = create();
+
+        await expect(sdk.unlockAchievement('p1', 'first-win')).resolves.toBeUndefined();
+
+        expect(socket.requests).toEqual([
+            ['unlock_achievement', { playerId: 'p1', achievementId: 'first-win' }],
+        ]);
+    });
+
+    it('unlockAchievement rejects with the server code', async () => {
+        const sdk = create();
+        socket.ack = {
+            ok: false,
+            error: { code: 'UNKNOWN_ACHIEVEMENT', message: 'Unknown achievement' },
+        };
+
+        const error = await sdk.unlockAchievement('p1', 'nope').catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(PanicControlError);
+        expect(error).toMatchObject({ code: 'UNKNOWN_ACHIEVEMENT' });
+    });
+
     it('onGameStopped receives the reason', () => {
         const sdk = create();
         const seen: string[] = [];

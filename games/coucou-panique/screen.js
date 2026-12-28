@@ -7,6 +7,8 @@ import { ConsoleSDK } from '/sdk/panic-control-sdk.js';
 /* global document, setTimeout, console -- browser page: tells ESLint these globals exist. */
 
 const ANNOUNCE_INTERVAL_MS = 1000;
+// The first player to reach this number of coucous wins the game.
+const WINNING_COUNT = 20;
 
 const statusEl = document.getElementById('status');
 const lastWaveEl = document.getElementById('last-wave');
@@ -17,8 +19,36 @@ const announcerEl = document.getElementById('announcer');
 let players = new Map();
 // playerId -> number of coucous
 const counters = new Map();
+// Set once a player has won: later presses are ignored until the host restarts the game.
+let finished = false;
 
 const sdk = new ConsoleSDK();
+
+// Unlocks an achievement for a player; a failure must never break the game.
+function unlock(playerId, achievementId) {
+    sdk.unlockAchievement(playerId, achievementId).catch((error) => {
+        console.warn('unlockAchievement failed:', error.code ?? error);
+    });
+}
+
+// Sends the results to the platform (history and stats of players with an account).
+// Only players still in the room are listed: the server refuses unknown ids.
+function finish(winnerId, winnerName) {
+    finished = true;
+    const ids = new Set([...players.keys(), winnerId]);
+    const results = [...ids].map((playerId) => ({
+        playerId,
+        won: playerId === winnerId,
+        score: counters.get(playerId) ?? 0,
+    }));
+    sdk.endGame({ results }).catch((error) => {
+        console.warn('endGame failed:', error.code ?? error);
+    });
+    const text = `🏆 ${winnerName} gagne avec ${WINNING_COUNT} coucous !`;
+    statusEl.textContent = `${text} L’hôte peut relancer une partie.`;
+    showWave(text);
+    announce(text);
+}
 
 function render() {
     playersEl.replaceChildren();
@@ -109,11 +139,25 @@ sdk.onUpdatePlayers((list) => {
 
 // A press of the "coucou" button, from any player.
 sdk.onAction('button', (playerId, data) => {
-    if (data?.id !== 'coucou') return;
+    if (data?.id !== 'coucou' || finished) {
+        return;
+    }
     const player = players.get(playerId);
     // Unknown player (not in the list yet): still greet, with a neutral name
     const name = player ? player.name : 'un joueur';
-    counters.set(playerId, (counters.get(playerId) ?? 0) + 1);
+    const count = (counters.get(playerId) ?? 0) + 1;
+    counters.set(playerId, count);
+    if (count === 1) {
+        unlock(playerId, 'premier-coucou');
+    }
+    if (count === 10) {
+        unlock(playerId, 'coucou-en-folie');
+    }
+    if (count === WINNING_COUNT) {
+        render();
+        finish(playerId, name);
+        return;
+    }
     const text = `Coucou de ${name} !`;
     showWave(text);
     announce(text);

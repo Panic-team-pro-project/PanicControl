@@ -16,6 +16,12 @@ export interface GameStatsDocument {
     lastPlayedAt: Date;
 }
 
+export interface UnlockedAchievementDocument {
+    gameId: string;
+    achievementId: string;
+    unlockedAt: Date;
+}
+
 export interface MatchRecord {
     userId: string;
     won: boolean;
@@ -31,7 +37,7 @@ export interface UserDocument {
     favoriteGames: string[];
     history: HistoryEntryDocument[];
     stats: GameStatsDocument[];
-    achievements: string[];
+    achievements: UnlockedAchievementDocument[];
     createdAt: Date;
     updatedAt: Date;
 }

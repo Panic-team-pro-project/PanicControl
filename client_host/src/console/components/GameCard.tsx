@@ -32,6 +32,18 @@ export default function GameCard({
                         ))}
                     </ul>
                 )}
+                {game.achievements !== undefined && game.achievements.length > 0 && (
+                    <details className="achievement-list">
+                        <summary>Succès ({game.achievements.length})</summary>
+                        <ul>
+                            {game.achievements.map((achievement) => (
+                                <li key={achievement.id}>
+                                    <strong>{achievement.name}</strong> — {achievement.description}
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
             </div>
         </li>
     );

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
@@ -58,6 +58,45 @@ describe('GET /api/games', () => {
         for (const game of body.games) {
             expect(Object.keys(game).sort()).toEqual(['id', 'name']);
         }
+    });
+});
+
+describe('GET /api/games achievements', () => {
+    it('exposes the achievements of a game that declares them only', async () => {
+        const dir = await mkdtemp(path.join(tmp, 'games-'));
+        const manifest = {
+            version: '1.0.0',
+            minPlayers: 1,
+            maxPlayers: 2,
+            durationMinutes: 5,
+            controllerComponents: ['button'],
+            accessibilityFeatures: [],
+            entry: { screen: 'screen.html' },
+        };
+        const achievements = [{ id: 'first-win', name: 'First win', description: 'Win a match' }];
+        for (const [id, extra] of [
+            ['with-achievements', { achievements }],
+            ['without-achievements', {}],
+        ] as const) {
+            await mkdir(path.join(dir, id));
+            await writeFile(path.join(dir, id, 'screen.html'), '<html></html>');
+            await writeFile(
+                path.join(dir, id, 'manifest.json'),
+                JSON.stringify({ ...manifest, id, name: id, ...extra }),
+            );
+        }
+        const app = createApp({ catalogue: await loadCatalogue(dir), sdkBundlePath: sdkBundle });
+        const server = http.createServer(app);
+        servers.push(server);
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+        const body = (await (await fetch(`${base}/api/games`)).json()) as GamesListResponse;
+
+        expect(body.games).toEqual([
+            { id: 'with-achievements', name: 'with-achievements', achievements },
+            { id: 'without-achievements', name: 'without-achievements' },
+        ]);
     });
 });
 

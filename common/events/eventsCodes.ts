@@ -46,6 +46,7 @@ export const ServerEvents = {
     setPlayerStatus: 'set_player_status',
     setControllerLayout: 'set_controller_layout',
     endGame: 'end_game',
+    unlockAchievement: 'unlock_achievement',
 
     // latency (developer mode)
     pingServer: 'ping_server',
@@ -67,6 +68,7 @@ export const ErrorCodes = {
     playerNotFound: 'PLAYER_NOT_FOUND',
     playerDisconnected: 'PLAYER_DISCONNECTED',
     componentNotAllowed: 'COMPONENT_NOT_ALLOWED',
+    unknownAchievement: 'UNKNOWN_ACHIEVEMENT',
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

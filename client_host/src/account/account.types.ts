@@ -43,3 +43,18 @@ export interface StatsSummary {
     winRate: number | null;
     mostPlayedGameId: string | null;
 }
+
+export interface AchievementItem {
+    id: string;
+    name: string;
+    description: string;
+    unlockedAt: string;
+}
+
+export interface AchievementGroup {
+    gameId: string;
+    gameName: string;
+    unlockedCount: number;
+    total: number;
+    items: AchievementItem[];
+}

@@ -46,7 +46,13 @@ export function manifest(
 
 // Sorted by name by the catalogue: Duo, Party, Zeta. Duo is selected when a room is created.
 export const DUO = manifest('duo', 'Duo', 2, 2);
-export const PARTY = manifest('party', 'Party', 1, 8);
+export const PARTY: GameInfo = {
+    ...manifest('party', 'Party', 1, 8),
+    achievements: [
+        { id: 'first-win', name: 'First win', description: 'Win a match' },
+        { id: 'perfect-round', name: 'Perfect round', description: 'Lose no life' },
+    ],
+};
 export const ZETA = manifest('zeta', 'Zeta', 1, 8);
 // Alone in its catalogue in the controller layout tests
 export const RICH = manifest('rich', 'Rich', 1, 8, ['button', 'choice', 'text']);

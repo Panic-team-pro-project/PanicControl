@@ -152,8 +152,8 @@ short: `id`, `name`, `version`, `minPlayers`, `maxPlayers`, `durationMinutes`,
 
 ## Accounts (MongoDB)
 
-Account fields, history and stats are implemented (#84 to #87); achievements and leaderboards are
-still to come (#88, #89). Guests are never stored. The choice is explained in
+Account fields, history and stats are implemented (#84 to #87); achievements (#88) are
+implemented; leaderboards are still to come (#89). Guests are never stored. The choice is explained in
 [ADR 0003](../adr/0003-account-storage-single-users-collection.md).
 
 ```mermaid
@@ -276,7 +276,7 @@ bestScore?, lastPlayedAt } } })`. If that also matches 0 (a concurrent insert), 
   meanwhile), it is a no-op. When the stats entry exists, the history push and the stats update can be one `updateOne`.
 - Achievements, a conditional push so that an achievement is unlocked at most once:
   `updateOne({ _id, achievements: { $not: { $elemMatch: { gameId, achievementId } } } }, { $push: {
-achievements: { gameId, achievementId, unlockedAt: now } } })`. Issue #88 mentions `$addToSet`,
+achievements: { gameId, achievementId, unlockedAt: now } }, $set: { updatedAt: now } })`. Issue #88 mentions `$addToSet`,
   but `unlockedAt` differs on each call, so `$addToSet` would never detect a duplicate: the
   conditional push replaces it.
 - Leaderboard (#89), not stored: aggregation `$match { 'stats.gameId': g }` (the only stage that uses an index: it narrows the candidate users),

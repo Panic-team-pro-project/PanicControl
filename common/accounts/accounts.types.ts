@@ -1,3 +1,4 @@
+import type { UnlockedAchievement } from '../achievements/index.js';
 import type { ApiErrorCode, avatarIds } from './accounts.js';
 
 export type AvatarId = (typeof avatarIds)[number];
@@ -35,6 +36,7 @@ export interface MeResponse {
         favoriteGames: string[];
         history: HistoryEntry[];
         stats: GameStats[];
+        achievements: UnlockedAchievement[];
     };
 }
 

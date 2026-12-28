@@ -35,6 +35,7 @@ function setup(callbacksOptions: Partial<GameBridgeOptions> = {}) {
         setPlayerStatus: vi.fn().mockResolvedValue(undefined),
         setControllerLayout: vi.fn().mockResolvedValue(undefined),
         endGame: vi.fn().mockResolvedValue(undefined),
+        unlockAchievement: vi.fn().mockResolvedValue(undefined),
         measureServerLatency: vi.fn().mockResolvedValue(5),
         measureLatency: vi.fn().mockResolvedValue(5),
         onAnyAction: vi.fn((cb) => {
@@ -323,6 +324,38 @@ describe('game bridge', () => {
         expect(t.target.postMessage).toHaveBeenCalledWith(
             envelope('response', 'end_game', {
                 id: '31',
+                error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
+            }),
+            '*',
+        );
+    });
+
+    it('relays unlock_achievement and acknowledges it', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'unlock_achievement', {
+                id: '32',
+                payload: { playerId: 'p1', achievementId: 'first' },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.unlockAchievement).toHaveBeenCalledWith('p1', 'first');
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'unlock_achievement', { id: '32' }),
+            '*',
+        );
+    });
+
+    it('rejects an invalid unlock_achievement payload without relaying it', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'unlock_achievement', { id: '33', payload: { playerId: 'p1' } }),
+        );
+        await t.flush();
+        expect(t.sdk.unlockAchievement).not.toHaveBeenCalled();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'unlock_achievement', {
+                id: '33',
                 error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
             }),
             '*',

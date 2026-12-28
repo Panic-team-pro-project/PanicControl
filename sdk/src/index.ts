@@ -45,6 +45,12 @@ export {
 
 export { type GameStopReason, gameStopReasons, isGameStopReason } from 'common/gameStop';
 export { type EndGamePayload, type GameResult, parseEndGamePayload } from 'common/gameResults';
+export {
+    type AchievementDefinition,
+    type UnlockAchievementPayload,
+    type UnlockedAchievement,
+    parseUnlockAchievementPayload,
+} from 'common/achievements';
 
 export {
     BridgeErrorCodes,

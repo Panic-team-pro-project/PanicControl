@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { UserRound } from 'lucide-react';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
 import AvatarPicker from './components/AvatarPicker';
+import PlayerAchievements from './components/PlayerAchievements';
 import FavoriteGames from './components/FavoriteGames';
 import MatchHistory from './components/MatchHistory';
 import PlayerStats from './components/PlayerStats';
@@ -57,6 +58,8 @@ export default function ProfilePage(): JSX.Element | null {
             />
             <h2>Statistics</h2>
             <PlayerStats stats={user.stats} games={profile.games} />
+            <h2>Achievements</h2>
+            <PlayerAchievements games={profile.games} achievements={user.achievements} />
             <h2>Match history</h2>
             <MatchHistory history={user.history} games={profile.games} />
             <div aria-live="polite" className="account-status">

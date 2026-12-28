@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Games: optional manifest field `achievements` (`{ id, name, description }`, up to 50); invalid entries are skipped with a server warning.
+- SDK: `ConsoleSDK.unlockAchievement(playerId, achievementId)` (event `unlock_achievement`, also allowed through the game bridge), with the new error code `UNKNOWN_ACHIEVEMENT`.
+- Server: an unlocked achievement is stored once per signed-in account; guests store nothing.
+- Web app: an Achievements section on the profile page and the achievements list on the console catalogue cards.
+- Coucou Panique: two achievements, "Premier coucou" and "Coucou en folie", and an end: the first
+  player to 20 coucous wins, and the results go to `endGame` (history and stats of signed-in players).
+
 ### Changed
 
 - Web app: code organised by domain (`home/`, `console/`, `controller/`, `devtools/`, `shared/`), each split into `components/`, `hooks/` and `logic/`, with one folder per controller widget (`controller/widgets/<type>/`, CSS included) and tests mirroring `src/`; types in `*.types.ts`; the controls share one send rate limiter (`controller/logic/rateLimiter.ts`). No behaviour change. Unused template assets, unused CSS files and the unused `@use-gesture/react` dependency removed.

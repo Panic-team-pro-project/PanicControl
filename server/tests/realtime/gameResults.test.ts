@@ -248,9 +248,10 @@ describe('end_game', () => {
 
     it('records a signed-in player who is disconnected but still in grace time', async () => {
         const { console_, host, hostId, userId } = await playing();
-        const dropped = collect<[{ playerId: string; isConnected: boolean }[]]>((cb) =>
-            console_.socket.on(ClientEvents.updatePlayers, cb),
-        );
+        const dropped = collect<[{ playerId: string; isConnected: boolean }[]]>((cb) => {
+            console_.socket.on(ClientEvents.updatePlayers, cb);
+            return () => console_.socket.off(ClientEvents.updatePlayers, cb);
+        });
         host.disconnect();
         await vi.waitFor(() =>
             expect(dropped.at(-1)?.[0]).toContainEqual(

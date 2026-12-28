@@ -18,6 +18,11 @@ describe('isGameAllowedEvent', () => {
         expect(isGameAllowedEvent('end_game')).toBe(true);
     });
 
+    it('allows the achievement unlock event', () => {
+        expect(isGameAllowedEvent(ServerEvents.unlockAchievement)).toBe(true);
+        expect(isGameAllowedEvent('unlock_achievement')).toBe(true);
+    });
+
     it('refuses platform events', () => {
         const refused = [
             'create_room',

@@ -6,8 +6,10 @@ import {
 } from 'common/gameManifest';
 import { isPlainObject } from 'common/validation';
 import { maxPlayersPerRoom } from '../config.js';
+import { readAchievements } from './achievementsValidator.js';
 
-export type ManifestResult = { ok: true; manifest: GameManifest } | { ok: false; reason: string };
+export type ManifestResult =
+    { ok: true; manifest: GameManifest; warnings?: string[] } | { ok: false; reason: string };
 
 const idPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const versionPattern = /^\d+\.\d+\.\d+$/;
@@ -203,5 +205,10 @@ export function validateGameManifest(
         manifest.description = description;
     }
 
-    return { ok: true, manifest };
+    const { achievements, warnings } = readAchievements(raw.achievements);
+    if (achievements) {
+        manifest.achievements = achievements;
+    }
+
+    return warnings.length > 0 ? { ok: true, manifest, warnings } : { ok: true, manifest };
 }

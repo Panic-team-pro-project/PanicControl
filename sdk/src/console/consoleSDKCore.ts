@@ -188,6 +188,17 @@ export class ConsoleSDKCore<
     }
 
     /**
+     * Unlocks an achievement for a player. Console only, during a running game; the achievement
+     * must be declared in the manifest `achievements`. It is stored once on the player's account
+     * and accepted without effect for a guest. Rejects with a `PanicControlError` (`NOT_IN_ROOM`,
+     * `NOT_CONSOLE`, `NO_GAME_RUNNING`, `INVALID_PAYLOAD`, `PLAYER_NOT_FOUND`,
+     * `UNKNOWN_ACHIEVEMENT`).
+     */
+    unlockAchievement(playerId: string, achievementId: string): Promise<void> {
+        return this.channel.request(ServerEvents.unlockAchievement, { playerId, achievementId });
+    }
+
+    /**
      * Called each time a player sends an action of this type.
      * The player identity comes from the server, a controller cannot pretend to be another one.
      */

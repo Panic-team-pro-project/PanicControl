@@ -106,6 +106,7 @@ yours, so a callback always reads the new state. State is not reset on disconnec
 | `setPlayerStatus(playerId: string, status: string \| null): Promise<void>`             | Status shared with the screen (`onUpdatePlayers`) and that player (`onPlayerStateChanged`); other phones do not get it.    |
 | `setControllerLayout(layout: ControllerLayout, playerId?: string): Promise<void>`      | Set the controller drawn on the phones: every player, or only `playerId`. See [controller layouts](controller-layouts.md). |
 | `endGame(payload: EndGamePayload): Promise<void>`                                      | Report the match results; signed-in players get history and stats.                                                         |
+| `unlockAchievement(playerId: string, achievementId: string): Promise<void>`            | Unlock an achievement declared in the manifest for a player; stored once per signed-in account.                            |
 
 Details:
 
@@ -127,6 +128,13 @@ Details:
   shape, `won` not a boolean, `score` not a finite number, duplicate `playerId`),
   `PLAYER_NOT_FOUND` (nothing is recorded) or `TIMEOUT`. If the database is down it still resolves.
   Games are not told who has an account.
+- `unlockAchievement` unlocks one achievement declared in the manifest `achievements` for one
+  player. Call it when the player earns it; calling again is harmless. For a player linked to an
+  account the server stores it once (game id, achievement id, unlock date) and it shows on the
+  profile; for a guest it resolves and nothing is stored. Games are not told who has an account.
+  It rejects with `NOT_IN_ROOM`, `NOT_CONSOLE`, `NO_GAME_RUNNING`, `INVALID_PAYLOAD` (bad shape),
+  `PLAYER_NOT_FOUND`, `UNKNOWN_ACHIEVEMENT` (id not declared by the running game) or `TIMEOUT`.
+  Catch the error so a failure never stops the game.
 - `onGameStopped` receives a `GameStopReason`: `stopped` (the host stopped it), `crashed` (the
   watchdog saw the game freeze) or `timeout` (the game never became ready). It falls back to
   `stopped` for a missing or invalid payload. A callback that ignores the argument keeps working.
@@ -148,6 +156,10 @@ await sdk.endGame({
     { playerId: other, won: false },
   ],
 });
+```
+
+```ts
+await sdk.unlockAchievement(playerId, 'first-win').catch(() => undefined);
 ```
 
 ```ts
@@ -393,24 +405,25 @@ relative.
 
 `SdkErrorCode = ErrorCode | 'TIMEOUT' | 'BAD_RESPONSE' | 'DISCONNECTED' | 'NOT_ALLOWED'`.
 
-| Code                    | Meaning                                | Typical cause                                                       | Methods                                                                   |
-| ----------------------- | -------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `NOT_CONSOLE`           | Only the console may do this           | Controller-side call to a console-only action                       | `sendToPlayer`, role and status setters, `setControllerLayout`, `endGame` |
-| `NOT_HOST`              | Only the host may do this              | A non-host starts or stops a game                                   | `startGame`, `stopGame`                                                   |
-| `NOT_IN_ROOM`           | The socket is not in a room            | Call before joining or after leaving                                | any room method                                                           |
-| `INVALID_PAYLOAD`       | Payload rejected                       | Bad `type`, too large, role or status length                        | `sendToPlayer`, `setPlayerRole`, `setPlayerStatus`, `endGame`             |
-| `NO_GAME_SELECTED`      | No game highlighted in the catalogue   | Start with an empty selection                                       | `startGame`                                                               |
-| `GAME_ALREADY_RUNNING`  | A game is already running              | Start twice                                                         | `startGame`                                                               |
-| `NO_GAME_RUNNING`       | No game is running                     | Messaging or stopping in the lobby                                  | `stopGame`, `sendToPlayer`, `endGame`                                     |
-| `NOT_ENOUGH_PLAYERS`    | Below the game's `minPlayers`          | Too few players in the room                                         | `startGame`                                                               |
-| `TOO_MANY_PLAYERS`      | Above the game's `maxPlayers`          | Too many players in the room                                        | `startGame`                                                               |
-| `PLAYER_NOT_FOUND`      | Unknown player id                      | Wrong or stale `playerId`                                           | `sendToPlayer`, role and status setters, `endGame`                        |
-| `COMPONENT_NOT_ALLOWED` | A component type is not declared       | Layout uses a type missing from the manifest `controllerComponents` | `setControllerLayout`                                                     |
-| `PLAYER_DISCONNECTED`   | The player is in the 30 s grace period | Phone lost its connection                                           | `sendToPlayer`                                                            |
-| `TIMEOUT`               | No answer within 5000 ms               | Network or server problem                                           | any method waiting for an answer                                          |
-| `BAD_RESPONSE`          | Malformed answer from the server       | Version mismatch                                                    | any method waiting for an answer                                          |
-| `DISCONNECTED`          | The SDK was disconnected               | `disconnect()` called before the answer                             | `measureLatency`, `measureServerLatency`                                  |
-| `NOT_ALLOWED`           | Refused in a game                      | Console platform-only method called from a game                     | `createRoom`, `reconnectToRoom` (see [Channel](#channel))                 |
+| Code                    | Meaning                                | Typical cause                                                       | Methods                                                                                        |
+| ----------------------- | -------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `NOT_CONSOLE`           | Only the console may do this           | Controller-side call to a console-only action                       | `sendToPlayer`, role and status setters, `setControllerLayout`, `endGame`, `unlockAchievement` |
+| `NOT_HOST`              | Only the host may do this              | A non-host starts or stops a game                                   | `startGame`, `stopGame`                                                                        |
+| `NOT_IN_ROOM`           | The socket is not in a room            | Call before joining or after leaving                                | any room method                                                                                |
+| `UNKNOWN_ACHIEVEMENT`   | Achievement not declared               | Id missing from the running game's manifest `achievements`          | `unlockAchievement`                                                                            |
+| `INVALID_PAYLOAD`       | Payload rejected                       | Bad `type`, too large, role or status length                        | `sendToPlayer`, `setPlayerRole`, `setPlayerStatus`, `endGame`, `unlockAchievement`             |
+| `NO_GAME_SELECTED`      | No game highlighted in the catalogue   | Start with an empty selection                                       | `startGame`                                                                                    |
+| `GAME_ALREADY_RUNNING`  | A game is already running              | Start twice                                                         | `startGame`                                                                                    |
+| `NO_GAME_RUNNING`       | No game is running                     | Messaging or stopping in the lobby                                  | `stopGame`, `sendToPlayer`, `endGame`, `unlockAchievement`                                     |
+| `NOT_ENOUGH_PLAYERS`    | Below the game's `minPlayers`          | Too few players in the room                                         | `startGame`                                                                                    |
+| `TOO_MANY_PLAYERS`      | Above the game's `maxPlayers`          | Too many players in the room                                        | `startGame`                                                                                    |
+| `PLAYER_NOT_FOUND`      | Unknown player id                      | Wrong or stale `playerId`                                           | `sendToPlayer`, role and status setters, `endGame`, `unlockAchievement`                        |
+| `COMPONENT_NOT_ALLOWED` | A component type is not declared       | Layout uses a type missing from the manifest `controllerComponents` | `setControllerLayout`                                                                          |
+| `PLAYER_DISCONNECTED`   | The player is in the 30 s grace period | Phone lost its connection                                           | `sendToPlayer`                                                                                 |
+| `TIMEOUT`               | No answer within 5000 ms               | Network or server problem                                           | any method waiting for an answer                                                               |
+| `BAD_RESPONSE`          | Malformed answer from the server       | Version mismatch                                                    | any method waiting for an answer                                                               |
+| `DISCONNECTED`          | The SDK was disconnected               | `disconnect()` called before the answer                             | `measureLatency`, `measureServerLatency`                                                       |
+| `NOT_ALLOWED`           | Refused in a game                      | Console platform-only method called from a game                     | `createRoom`, `reconnectToRoom` (see [Channel](#channel))                                      |
 
 `createRoom` and `reconnectToRoom` rely on `waitFor`, so they reject with a plain `Error`, not a
 `PanicControlError`, whose message names `NOT_ALLOWED`, when called from a game.

@@ -16,6 +16,7 @@ export interface BridgeConsole {
     setPlayerStatus(playerId: string, status: string | null): Promise<void>;
     setControllerLayout(layout: ControllerLayout, playerId?: string): Promise<void>;
     endGame(payload: EndGamePayload): Promise<void>;
+    unlockAchievement(playerId: string, achievementId: string): Promise<void>;
     measureServerLatency(timeoutMs?: number): Promise<number>;
     measureLatency(playerId: string, timeoutMs?: number): Promise<number>;
     onAnyAction(callback: (playerId: string, type: string, data: unknown) => void): () => void;
