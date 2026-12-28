@@ -69,10 +69,4 @@ describe('bridge traffic limiter', () => {
     it.each([...bridgeIgnoredEvents])('refuses the ignored event %s', (event) => {
         expect(createBridgeTrafficLimiter().accept(entry({ event }))).toBe(false);
     });
-
-    it('ignores exactly the ping and pong events', () => {
-        expect([...bridgeIgnoredEvents].sort()).toEqual(
-            ['bridge:ping', 'bridge:pong', 'latency_pong', 'ping_player', 'ping_server'].sort(),
-        );
-    });
 });

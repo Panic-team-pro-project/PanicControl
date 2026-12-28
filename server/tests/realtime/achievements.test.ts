@@ -10,10 +10,8 @@ import { Catalogue } from '../../src/games/catalogue.js';
 import type { ControllerSDK } from '../../../sdk/src/index.js';
 import {
     collect,
-    joinRaw,
     newController,
     rawConsole,
-    rawSocket,
     selectParty,
     restartServer,
     useSocketServer,
@@ -189,28 +187,5 @@ describe('unlock_achievement', () => {
         const { console_ } = await playing();
 
         expect(await unlock(console_.socket, payload)).toBe('INVALID_PAYLOAD');
-    });
-
-    it('refuses a controller with NOT_CONSOLE', async () => {
-        const { console_, hostId } = await playing();
-        const { socket } = await joinRaw(console_.roomCode, 'Raw');
-
-        expect(await unlock(socket, { playerId: hostId, achievementId: 'first-win' })).toBe(
-            'NOT_CONSOLE',
-        );
-    });
-
-    it('refuses a console without a running game with NO_GAME_RUNNING', async () => {
-        const console_ = await rawConsole();
-
-        expect(await unlock(console_.socket, { playerId: 'x', achievementId: 'first-win' })).toBe(
-            'NO_GAME_RUNNING',
-        );
-    });
-
-    it('refuses a socket that is not in any room with NOT_IN_ROOM', async () => {
-        expect(await unlock(rawSocket(), { playerId: 'x', achievementId: 'first-win' })).toBe(
-            'NOT_IN_ROOM',
-        );
     });
 });

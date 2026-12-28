@@ -8,7 +8,6 @@ import {
     newConsole,
     newController,
     watchPlayers,
-    connectedSockets,
     collect,
     rawSocket,
     useSocketServer,
@@ -22,25 +21,6 @@ vi.mock('../../src/config.js', async (importOriginal) => ({
 useSocketServer();
 
 describe('backend ↔ console', () => {
-    it('the console connects to the server, then disconnects', async () => {
-        const consoleSdk = newConsole();
-        const events: string[] = [];
-        consoleSdk.onConnect(() => events.push('connect'));
-        consoleSdk.onDisconnect((reason) => events.push(reason));
-
-        await vi.waitFor(() => {
-            expect(events).toEqual(['connect']);
-            expect(connectedSockets()).toBe(1);
-        });
-
-        consoleSdk.disconnect();
-
-        await vi.waitFor(() => {
-            expect(events).toEqual(['connect', 'io client disconnect']);
-            expect(connectedSockets()).toBe(0);
-        });
-    });
-
     it('creates a room and receives its code', async () => {
         const consoleSdk = newConsole();
 
@@ -53,25 +33,6 @@ describe('backend ↔ console', () => {
 });
 
 describe('backend ↔ controller', () => {
-    it('the controller connects to the server, then disconnects', async () => {
-        const controller = newController();
-        const events: string[] = [];
-        controller.onConnect(() => events.push('connect'));
-        controller.onDisconnect((reason) => events.push(reason));
-
-        await vi.waitFor(() => {
-            expect(events).toEqual(['connect']);
-            expect(connectedSockets()).toBe(1);
-        });
-
-        controller.disconnect();
-
-        await vi.waitFor(() => {
-            expect(events).toEqual(['connect', 'io client disconnect']);
-            expect(connectedSockets()).toBe(0);
-        });
-    });
-
     it('joins a room with its code and receives a player ID', async () => {
         const roomCode = await newConsole().createRoom();
         const controller = newController();

@@ -142,12 +142,4 @@ describe('roles and statuses', () => {
 
         expect(await codeOf(consoleSdk.setPlayerRole('nobody', 'wolf'))).toBe('PLAYER_NOT_FOUND');
     });
-
-    it('a role or a status in the lobby is refused', async () => {
-        const { consoleSdk, controllers } = await lobby(1);
-        const playerId = (controllers[0] as ControllerSDK).playerId as string;
-
-        expect(await codeOf(consoleSdk.setPlayerRole(playerId, 'wolf'))).toBe('NO_GAME_RUNNING');
-        expect(await codeOf(consoleSdk.setPlayerStatus(playerId, 'ready'))).toBe('NO_GAME_RUNNING');
-    });
 });

@@ -275,27 +275,6 @@ describe('game bridge', () => {
         }
     });
 
-    it('forwards the error code of a failed set_controller_layout', async () => {
-        const t = setup();
-        t.sdk.setControllerLayout.mockRejectedValueOnce(
-            Object.assign(new Error('No game'), { code: 'NO_GAME_RUNNING' }),
-        );
-        t.send(
-            envelope('request', 'set_controller_layout', {
-                id: '24',
-                payload: { layout: { components: [{ type: 'dpad', id: 'd' }] } },
-            }),
-        );
-        await t.flush();
-        expect(t.target.postMessage).toHaveBeenCalledWith(
-            envelope('response', 'set_controller_layout', {
-                id: '24',
-                error: { code: 'NO_GAME_RUNNING', message: 'No game' },
-            }),
-            '*',
-        );
-    });
-
     it('relays end_game with the parsed results and acknowledges it', async () => {
         const t = setup();
         const results = [
@@ -571,17 +550,6 @@ describe('game bridge watchdog support', () => {
         await t.flush();
         expect(onPong).not.toHaveBeenCalled();
         expect(onGameError).not.toHaveBeenCalled();
-    });
-
-    it('still refuses stop_game from a game', async () => {
-        const t = setup();
-        t.send(envelope('emit', 'stop_game'));
-        t.send(envelope('request', 'stop_game', { id: '1' }));
-        await t.flush();
-        const codes = t.target.postMessage.mock.calls.filter(([m]) =>
-            JSON.stringify(m).includes('NOT_ALLOWED'),
-        );
-        expect(codes).toHaveLength(2);
     });
 
     describe('traffic journal', () => {

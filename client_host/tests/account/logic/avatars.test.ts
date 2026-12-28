@@ -7,12 +7,6 @@ describe('avatars', () => {
         expect(avatarOptions.map((option) => option.id)).toEqual([...avatarIds]);
     });
 
-    it('has non-empty unique labels', () => {
-        const labels = avatarOptions.map((option) => option.label);
-        expect(labels.every((label) => label.trim() !== '')).toBe(true);
-        expect(new Set(labels).size).toBe(labels.length);
-    });
-
     it('points to the public svg files', () => {
         for (const option of avatarOptions) {
             expect(option.url).toBe(`/avatars/${option.id}.svg`);

@@ -93,13 +93,7 @@ const player = {
 };
 
 describe('parseBridgeSnapshot', () => {
-    it('accepts a snapshot', () => {
-        const parsed = parseBridgeSnapshot({ game, players: [player] });
-        expect(parsed?.players).toEqual([player]);
-        expect(parsed).not.toHaveProperty('self');
-    });
-
-    it('drops an extra self key', () => {
+    it('accepts a snapshot and drops unknown keys', () => {
         const self = { playerId: 'p1', role: 'wolf', status: null };
         const parsed = parseBridgeSnapshot({ game, players: [player], self });
         expect(parsed?.players).toEqual([player]);

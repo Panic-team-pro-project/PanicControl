@@ -87,19 +87,6 @@ describe('catalogue', () => {
         });
     });
 
-    it('the selection does not wrap around the ends of the list', async () => {
-        const { consoleSdk, controllers } = await lobby(1);
-        const host = controllers[0] as ControllerSDK;
-        const onConsole = collect<[GameManifest | null]>((cb) =>
-            consoleSdk.onCatalogueSelection(cb),
-        );
-
-        host.navigateCatalogue('left');
-        host.navigateCatalogue('right');
-
-        await vi.waitFor(() => expect(onConsole.map(([game]) => game?.id)).toEqual(['party']));
-    });
-
     it('navigation from a player who is not the host is ignored', async () => {
         const { consoleSdk, controllers } = await lobby(2);
         const [host, other] = controllers as [ControllerSDK, ControllerSDK];

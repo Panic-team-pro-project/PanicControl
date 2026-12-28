@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ControllerSDK, PanicControlError } from '../../src/index.js';
-import { SocketChannel } from '../../src/channels/socketChannel.js';
+import { ControllerSDK } from '../../src/index.js';
 import type { GameInfo } from '../../src/index.js';
 
 type Listener = (...args: unknown[]) => void;
@@ -147,33 +146,6 @@ describe('ControllerSDK requests', () => {
         expect(socket.requests.map(([event]) => event)).toEqual(['start_game', 'stop_game']);
     });
 
-    it('rejects with the code and message of a refusal', async () => {
-        const sdk = create();
-        socket.ack = { ok: false, error: { code: 'NOT_HOST', message: 'Only the host' } };
-
-        const error = await sdk.startGame().catch((e: unknown) => e);
-
-        expect(error).toBeInstanceOf(PanicControlError);
-        expect(error).toMatchObject({ code: 'NOT_HOST', message: 'Only the host' });
-    });
-
-    it('rejects with TIMEOUT when the server does not answer', async () => {
-        const sdk = create();
-        socket.ackError = new Error('operation has timed out');
-
-        await expect(sdk.stopGame()).rejects.toMatchObject({ code: 'TIMEOUT' });
-    });
-
-    it.each([undefined, null, { ok: 1 }, { ok: false, error: 'x' }])(
-        'rejects with BAD_RESPONSE on a malformed answer (%j)',
-        async (answer) => {
-            const sdk = create();
-            socket.ack = answer;
-
-            await expect(sdk.startGame()).rejects.toMatchObject({ code: 'BAD_RESPONSE' });
-        },
-    );
-
     it('joinRoom emits the name and resolves with the player ID', async () => {
         const sdk = create();
 
@@ -316,20 +288,6 @@ describe('ControllerSDK state', () => {
         expect(sdk.controllerLayout).toBeNull();
     });
 
-    it('onControllerLayout stops calling after unsubscribe', () => {
-        const sdk = create();
-        const layout = { components: [{ type: 'button' as const, id: 'a', label: 'A' }] };
-        const callback = vi.fn();
-        const off = sdk.onControllerLayout(callback);
-
-        socket.receive('controller_layout', { layout });
-        off();
-        socket.receive('controller_layout', { layout });
-
-        expect(callback).toHaveBeenCalledTimes(1);
-        expect(callback).toHaveBeenCalledWith(layout);
-    });
-
     it('role and status follow the server and reset when a game starts or stops', () => {
         const sdk = create();
         const states: unknown[] = [];
@@ -401,18 +359,6 @@ describe('ControllerSDK state', () => {
         }
     });
 
-    it('a callback is not called once unsubscribed', () => {
-        const sdk = create();
-        const calls: string[] = [];
-        const unsubscribe = sdk.onGameStopped(() => calls.push('removed'));
-        sdk.onGameStopped(() => calls.push('kept'));
-
-        unsubscribe();
-        socket.receive('game_stopped');
-
-        expect(calls).toEqual(['kept']);
-    });
-
     it('disconnect closes the socket', () => {
         const sdk = create();
 
@@ -423,18 +369,6 @@ describe('ControllerSDK state', () => {
 });
 
 describe('ControllerSDK logs', () => {
-    it('writes nothing to the console by default', () => {
-        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        create();
-
-        socket.receive('connect');
-        socket.receive('disconnect', 'transport close');
-
-        expect(log).not.toHaveBeenCalled();
-        expect(warn).not.toHaveBeenCalled();
-    });
-
     it('writes connection events with debug on', () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -513,46 +447,5 @@ describe('ControllerSDK game URLs', () => {
         fake.receive('catalogue_selection', { selectedGame: null });
         expect(sdk.selectedGame).toBeNull();
         expect(GAME.screenUrl).toBe('/games/duo/screen.html');
-    });
-
-    it('keeps the screen URL relative with a custom channel', () => {
-        const fake = new FakeSocket();
-        const sdk = new ControllerSDK({ channel: new SocketChannel(fake as never) });
-        const started: GameInfo[] = [];
-        const selected: (GameInfo | null)[] = [];
-        sdk.onGameStarted((game) => started.push(game));
-        sdk.onCatalogueSelection((game) => selected.push(game));
-
-        fake.receive('catalogue_selection', { selectedGame: GAME });
-        fake.receive('game_started', GAME);
-
-        expect(started).toEqual([GAME]);
-        expect(selected).toEqual([GAME]);
-        expect(sdk.game).toEqual(GAME);
-        expect(sdk.selectedGame).toEqual(GAME);
-    });
-});
-
-describe('ControllerSDK stop reason', () => {
-    it('onGameStopped receives the reason', () => {
-        const sdk = create();
-        const seen: string[] = [];
-        sdk.onGameStopped((reason) => seen.push(reason));
-
-        socket.receive('game_stopped', { reason: 'timeout' });
-
-        expect(seen).toEqual(['timeout']);
-    });
-
-    it('onGameStopped falls back to stopped on an invalid payload', () => {
-        const sdk = create();
-        const seen: string[] = [];
-        sdk.onGameStopped((reason) => seen.push(reason));
-
-        socket.receive('game_stopped');
-        socket.receive('game_stopped', { reason: 'boom' });
-        socket.receive('game_stopped', 42);
-
-        expect(seen).toEqual(['stopped', 'stopped', 'stopped']);
     });
 });

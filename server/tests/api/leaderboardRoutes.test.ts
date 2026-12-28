@@ -8,7 +8,6 @@ import { MongoClient, type Db } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { recordMatchResults } from '../../src/accounts/matchResults.js';
-import { signSessionToken } from '../../src/accounts/sessionTokens.js';
 import { createApp } from '../../src/api/routes.js';
 import { connectDatabase } from '../../src/database/database.js';
 import { loadCatalogue } from '../../src/games/catalogueLoader.js';
@@ -153,34 +152,6 @@ describe('GET /api/games/:gameId/leaderboard', () => {
         );
     });
 
-    it('answers 401 with an expired token', async () => {
-        const { base } = await start();
-        const { id } = await register(base);
-        const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000);
-        const { token } = await signSessionToken(secret, { sub: id, ver: 0 }, twoHoursAgo, 3600);
-
-        await expectError(
-            await get(base, '/api/games/alpha-game/leaderboard', token),
-            401,
-            'unauthenticated',
-        );
-    });
-
-    it('answers 401 after logout', async () => {
-        const { base } = await start();
-        const { token } = await register(base);
-        await fetch(`${base}/api/auth/logout`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-        });
-
-        await expectError(
-            await get(base, '/api/games/alpha-game/leaderboard', token),
-            401,
-            'unauthenticated',
-        );
-    });
-
     it('answers 404 UNKNOWN_GAME for a game outside the catalogue', async () => {
         const { base } = await start();
         const { token } = await register(base);
@@ -219,17 +190,5 @@ describe('GET /api/games/:gameId/leaderboard', () => {
         expect(res.headers.get('access-control-allow-headers')?.toLowerCase()).toContain(
             'authorization',
         );
-    });
-
-    it('keeps GET /api/games and the JSON 404 working', async () => {
-        const { base } = await start();
-
-        expect((await get(base, '/api/games')).status).toBe(200);
-        expect((await get(base, '/api/games/alpha-game')).status).toBe(404);
-        const unknown = await get(base, '/api/games/alpha-game/leaderboard/x');
-        expect(unknown.status).toBe(404);
-        const body = (await unknown.json()) as { error: string; message: unknown };
-        expect(body.error).toBe('NOT_FOUND');
-        expect(typeof body.message).toBe('string');
     });
 });

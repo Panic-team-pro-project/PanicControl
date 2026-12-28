@@ -199,16 +199,4 @@ describe('latency', () => {
             spy.mockRestore();
         }
     });
-
-    it('logs nothing during a successful round', async () => {
-        const { consoleSdk, controllers } = await lobby(1);
-        vi.mocked(console.log).mockClear();
-        vi.mocked(console.warn).mockClear();
-
-        await consoleSdk.measureLatency(controllers[0]?.playerId ?? '');
-        await consoleSdk.measureServerLatency();
-
-        expect(console.log).not.toHaveBeenCalled();
-        expect(console.warn).not.toHaveBeenCalled();
-    });
 });

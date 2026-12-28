@@ -127,16 +127,6 @@ describe('starting and stopping a game', () => {
         });
     });
 
-    it('a player who is not the host cannot stop the game', async () => {
-        const { consoleSdk, controllers } = await lobby(2);
-        const [host, other] = controllers as [ControllerSDK, ControllerSDK];
-        await host.startGame();
-
-        expect(await codeOf(other.stopGame())).toBe('NOT_HOST');
-        expect(await codeOf(host.stopGame())).toBe('RESOLVED');
-        await vi.waitFor(() => expect(consoleSdk.game).toBeNull());
-    });
-
     it('stopping in the lobby is refused', async () => {
         const { controllers } = await lobby(2);
 

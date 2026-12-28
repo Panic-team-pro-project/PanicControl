@@ -80,7 +80,6 @@ async function stopServer(): Promise<void> {
 // Starts a server with the Duo, Party and Zeta games before each test and stops it after
 export function useSocketServer(accounts?: () => AccountsOptions | undefined): void {
     beforeEach(async () => {
-        vi.spyOn(console, 'log').mockImplementation(() => {});
         vi.spyOn(console, 'warn').mockImplementation(() => {});
 
         await startServer(new Catalogue([ZETA, DUO, PARTY]), accounts?.());
@@ -113,11 +112,6 @@ export function watchPlayers(consoleSdk: ConsoleSDK): PlayerListInfo[][] {
     const updates: PlayerListInfo[][] = [];
     consoleSdk.onUpdatePlayers((players) => updates.push(players));
     return updates;
-}
-
-// Number of sockets connected to the server
-export function connectedSockets(): number {
-    return io.sockets.sockets.size;
 }
 
 // Arguments of every call of a listener, in order

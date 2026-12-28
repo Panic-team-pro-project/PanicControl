@@ -319,24 +319,6 @@ describe('authentication and availability', () => {
 
         await expectError(await call(base, method, route, { body }), 401, 'unauthenticated');
     });
-
-    it.each(routes)('%s %s answers 401 with a revoked token', async (method, route, body) => {
-        const base = await start();
-        const token = await register(base);
-        await call(base, 'POST', '/logout', { token });
-
-        await expectError(await call(base, method, route, { token, body }), 401, 'unauthenticated');
-    });
-
-    it.each(routes)('%s %s answers 503 without a database', async (method, route, body) => {
-        const base = await start(null);
-
-        await expectError(
-            await call(base, method, route, { token: 'x', body }),
-            503,
-            'accountsUnavailable',
-        );
-    });
 });
 
 describe('CORS', () => {

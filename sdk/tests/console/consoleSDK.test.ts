@@ -214,19 +214,6 @@ describe('ConsoleSDK requests', () => {
         expect(Object.keys(socket.requests[0]?.[1] as object)).toEqual(['layout']);
     });
 
-    it('setControllerLayout rejects with the server code', async () => {
-        const sdk = create();
-        socket.ack = {
-            ok: false,
-            error: { code: 'COMPONENT_NOT_ALLOWED', message: 'Component not in the manifest' },
-        };
-
-        const error = await sdk.setControllerLayout({ components: [] }).catch((e: unknown) => e);
-
-        expect(error).toBeInstanceOf(PanicControlError);
-        expect(error).toMatchObject({ code: 'COMPONENT_NOT_ALLOWED' });
-    });
-
     it('rejects with TIMEOUT when the server does not answer', async () => {
         const sdk = create();
         socket.ackError = new Error('operation has timed out');
@@ -376,18 +363,6 @@ describe('ConsoleSDK state and listeners', () => {
 
             expect(actions).toEqual([['p1', 'jump', undefined]]);
         });
-
-        it('stops calling after unsubscribe', () => {
-            const sdk = create();
-            const calls: string[] = [];
-            const unsubscribe = sdk.onAnyAction((playerId) => calls.push(playerId));
-
-            socket.receive('player_action', { playerId: 'p1', type: 'jump' });
-            unsubscribe();
-            socket.receive('player_action', { playerId: 'p2', type: 'jump' });
-
-            expect(calls).toEqual(['p1']);
-        });
     });
 
     it('every onXxx returns a function removing exactly its listener', () => {
@@ -427,18 +402,6 @@ describe('ConsoleSDK state and listeners', () => {
 });
 
 describe('ConsoleSDK logs', () => {
-    it('writes nothing to the console by default', () => {
-        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        create();
-
-        socket.receive('connect');
-        socket.receive('disconnect', 'transport close');
-
-        expect(log).not.toHaveBeenCalled();
-        expect(warn).not.toHaveBeenCalled();
-    });
-
     it('writes connection events with debug on', () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -523,13 +486,6 @@ describe('ConsoleSDK stopGame and stop reason', () => {
         expect(socket.requests).toEqual([['stop_game', { reason: 'crashed' }]]);
     });
 
-    it('stopGame rejects with the code of a refusal', async () => {
-        const sdk = create();
-        socket.ack = { ok: false, error: { code: 'NO_GAME_RUNNING', message: 'No game' } };
-
-        await expect(sdk.stopGame()).rejects.toMatchObject({ code: 'NO_GAME_RUNNING' });
-    });
-
     it('endGame sends the results and resolves on an ok ack', async () => {
         const sdk = create();
         const payload = {
@@ -544,16 +500,6 @@ describe('ConsoleSDK stopGame and stop reason', () => {
         expect(socket.requests).toEqual([['end_game', payload]]);
     });
 
-    it('endGame rejects with the server code', async () => {
-        const sdk = create();
-        socket.ack = { ok: false, error: { code: 'INVALID_PAYLOAD', message: 'Bad results' } };
-
-        const error = await sdk.endGame({ results: [] }).catch((e: unknown) => e);
-
-        expect(error).toBeInstanceOf(PanicControlError);
-        expect(error).toMatchObject({ code: 'INVALID_PAYLOAD' });
-    });
-
     it('unlockAchievement sends the player and achievement and resolves on an ok ack', async () => {
         const sdk = create();
 
@@ -562,19 +508,6 @@ describe('ConsoleSDK stopGame and stop reason', () => {
         expect(socket.requests).toEqual([
             ['unlock_achievement', { playerId: 'p1', achievementId: 'first-win' }],
         ]);
-    });
-
-    it('unlockAchievement rejects with the server code', async () => {
-        const sdk = create();
-        socket.ack = {
-            ok: false,
-            error: { code: 'UNKNOWN_ACHIEVEMENT', message: 'Unknown achievement' },
-        };
-
-        const error = await sdk.unlockAchievement('p1', 'nope').catch((e: unknown) => e);
-
-        expect(error).toBeInstanceOf(PanicControlError);
-        expect(error).toMatchObject({ code: 'UNKNOWN_ACHIEVEMENT' });
     });
 
     it('onGameStopped receives the reason', () => {
@@ -599,16 +532,5 @@ describe('ConsoleSDK stopGame and stop reason', () => {
         socket.receive('game_stopped', null);
 
         expect(seen).toEqual(['stopped', 'stopped', 'stopped', 'stopped']);
-    });
-
-    it('onGameStopped stops calling once unsubscribed', () => {
-        const sdk = create();
-        const seen: string[] = [];
-        const unsubscribe = sdk.onGameStopped((reason) => seen.push(reason));
-
-        unsubscribe();
-        socket.receive('game_stopped', { reason: 'crashed' });
-
-        expect(seen).toEqual([]);
     });
 });

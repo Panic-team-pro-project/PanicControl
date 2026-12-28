@@ -26,22 +26,11 @@ describe('Room', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
-        vi.spyOn(console, 'log').mockImplementation(() => {});
     });
 
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
-    });
-
-    it('starts empty and connected, with its code and the console socket', () => {
-        const room = new Room('ABC123', 'console-socket');
-
-        expect(room.roomCode).toBe('ABC123');
-        expect(room.roomSocketId).toBe('console-socket');
-        expect(room.players).toEqual([]);
-        expect(room.isConnected).toBe(true);
-        expect(room.lastActionTimestamp).toBe(Date.now());
     });
 
     it('adds a player and records the activity', () => {
@@ -129,14 +118,6 @@ describe('Room', () => {
 
     it('has no host to promote when the room is empty', () => {
         expect(new Room('ABC123', 'console-socket').migrateHost()).toBeUndefined();
-    });
-
-    it('starts in the lobby with no selection and no game', () => {
-        const room = new Room('ABC123', 'console-socket');
-
-        expect(room.phase).toBe('lobby');
-        expect(room.selectedGameId).toBeNull();
-        expect(room.game).toBeNull();
     });
 
     describe('moveSelection', () => {

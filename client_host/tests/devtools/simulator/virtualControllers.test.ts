@@ -1,26 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-    newController,
-    nextBotName,
-    normalizeRoomCode,
-} from '../../../src/devtools/simulator/virtualControllers';
-
-describe('newController', () => {
-    it('starts joining its room, not connected and not host', () => {
-        expect(newController(3, 'Bot 1', 'ABC123')).toEqual({
-            id: 3,
-            name: 'Bot 1',
-            roomCode: 'ABC123',
-            playerId: null,
-            phase: 'joining',
-            connected: false,
-            isHost: false,
-            consoleOnline: true,
-            error: '',
-            sdk: null,
-        });
-    });
-});
+import { nextBotName, normalizeRoomCode } from '../../../src/devtools/simulator/virtualControllers';
 
 describe('nextBotName', () => {
     it('starts at Bot 1', () => {

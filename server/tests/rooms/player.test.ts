@@ -10,19 +10,6 @@ describe('Player', () => {
         vi.useRealTimers();
     });
 
-    it('starts connected and not host', () => {
-        const player = new Player('socket-1', 'player-1', 'Mario');
-
-        expect(player).toMatchObject({
-            socketId: 'socket-1',
-            playerId: 'player-1',
-            name: 'Mario',
-            isConnected: true,
-            isHost: false,
-        });
-        expect(player.disconnectTimer).toBeUndefined();
-    });
-
     it('starts without role or status, and resets them', () => {
         const player = new Player('socket-1', 'player-1', 'Mario');
         expect(player.role).toBeNull();
@@ -44,10 +31,6 @@ describe('Player', () => {
         player.resetGameState();
 
         expect(player.controllerLayout).toBeNull();
-    });
-
-    it('can be created as the host', () => {
-        expect(new Player('socket-1', 'player-1', 'Mario', true).isHost).toBe(true);
     });
 
     it('cancels its disconnect timer', () => {

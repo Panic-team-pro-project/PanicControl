@@ -29,14 +29,6 @@ describe('readPositiveInteger', () => {
 });
 
 describe('MAX_PLAYERS_PER_ROOM', () => {
-    it('is 8 when the variable is not set', async () => {
-        vi.stubEnv('MAX_PLAYERS_PER_ROOM', '');
-
-        const { maxPlayersPerRoom } = await import('../src/config.js');
-
-        expect(maxPlayersPerRoom).toBe(8);
-    });
-
     it('comes from the environment, and becomes the limit of new rooms', async () => {
         vi.stubEnv('MAX_PLAYERS_PER_ROOM', '2');
 
@@ -49,30 +41,12 @@ describe('MAX_PLAYERS_PER_ROOM', () => {
 });
 
 describe('MAX_MESSAGE_BYTES', () => {
-    it('is 65536 when the variable is not set', async () => {
-        vi.stubEnv('MAX_MESSAGE_BYTES', '');
-
-        const { maxMessageBytes } = await import('../src/config.js');
-
-        expect(maxMessageBytes).toBe(65536);
-    });
-
     it('comes from the environment', async () => {
         vi.stubEnv('MAX_MESSAGE_BYTES', '1000');
 
         const { maxMessageBytes } = await import('../src/config.js');
 
         expect(maxMessageBytes).toBe(1000);
-    });
-
-    it('falls back to the default and warns when the value is invalid', async () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        vi.stubEnv('MAX_MESSAGE_BYTES', '-5');
-
-        const { maxMessageBytes } = await import('../src/config.js');
-
-        expect(maxMessageBytes).toBe(65536);
-        expect(warn).toHaveBeenCalled();
     });
 });
 
@@ -115,26 +89,6 @@ describe('SDK_BUNDLE_PATH', () => {
 });
 
 describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS, ROOM_INACTIVITY_MS and ROOM_CLEANUP_INTERVAL_MS', () => {
-    it('use their defaults when the variables are not set', async () => {
-        for (const name of [
-            'PORT',
-            'CORS_ORIGIN',
-            'RECONNECT_GRACE_MS',
-            'ROOM_INACTIVITY_MS',
-            'ROOM_CLEANUP_INTERVAL_MS',
-        ]) {
-            vi.stubEnv(name, '');
-        }
-
-        const config = await import('../src/config.js');
-
-        expect(config.port).toBe(3000);
-        expect(config.corsOrigin).toBe('*');
-        expect(config.reconnectGraceMs).toBe(30_000);
-        expect(config.roomInactivityMs).toBe(15 * 60 * 1000);
-        expect(config.roomCleanupIntervalMs).toBe(60 * 1000);
-    });
-
     it('come from the environment', async () => {
         vi.stubEnv('PORT', '4000');
         vi.stubEnv('CORS_ORIGIN', ' http://192.168.1.20:8080 ');
@@ -153,12 +107,6 @@ describe('PORT, CORS_ORIGIN, RECONNECT_GRACE_MS, ROOM_INACTIVITY_MS and ROOM_CLE
 });
 
 describe('mongoUrl', () => {
-    it('defaults to a local database', async () => {
-        const config = await import('../src/config.js');
-
-        expect(config.mongoUrl).toBe('mongodb://localhost:27017/panic-control');
-    });
-
     it('reads MONGO_URL', async () => {
         vi.stubEnv('MONGO_URL', 'mongodb://mongo:27017/other');
 

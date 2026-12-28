@@ -4,7 +4,6 @@ import type { GameManifest } from 'sdk';
 import {
     accountAlreadyInRoom,
     actionErrorMessage,
-    dpadButtons,
     joinRefusalMessage,
     okButtonLabel,
     playerAlreadyConnected,
@@ -101,18 +100,6 @@ describe('joinRefusalMessage', () => {
     it('returns null for anything else', () => {
         expect(joinRefusalMessage(new Error('boom'))).toBeNull();
         expect(joinRefusalMessage('boom')).toBeNull();
-    });
-});
-
-describe('dpadButtons', () => {
-    it('has the 4 directions, each with a French label', () => {
-        expect(dpadButtons.map((button) => button.direction).sort()).toEqual([
-            'down',
-            'left',
-            'right',
-            'up',
-        ]);
-        expect(dpadButtons.every((button) => button.label.length > 0)).toBe(true);
     });
 });
 

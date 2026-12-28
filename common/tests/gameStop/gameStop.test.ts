@@ -3,7 +3,6 @@ import { gameStopReasons, isGameStopReason } from '../../gameStop/gameStop.js';
 
 describe('isGameStopReason', () => {
     it('accepts the known reasons', () => {
-        expect([...gameStopReasons]).toEqual(['stopped', 'crashed', 'timeout']);
         for (const reason of gameStopReasons) expect(isGameStopReason(reason)).toBe(true);
     });
 

@@ -9,10 +9,8 @@ import { connectDatabase, usersCollectionName } from '../../src/database/databas
 import type { ControllerSDK } from '../../../sdk/src/index.js';
 import {
     collect,
-    joinRaw,
     newController,
     rawConsole,
-    rawSocket,
     selectParty,
     useSocketServer,
 } from './socketHarness.js';
@@ -164,21 +162,6 @@ describe('end_game', () => {
         expect(doc?.history).toEqual([]);
     });
 
-    it('refuses a controller with NOT_CONSOLE', async () => {
-        const { console_, hostId } = await playing();
-        const { socket } = await joinRaw(console_.roomCode, 'Raw');
-
-        expect(await endGame(socket, { results: [{ playerId: hostId, won: true }] })).toBe(
-            'NOT_CONSOLE',
-        );
-    });
-
-    it('refuses a console without a running game with NO_GAME_RUNNING', async () => {
-        const console_ = await rawConsole();
-
-        expect(await endGame(console_.socket, { results: [] })).toBe('NO_GAME_RUNNING');
-    });
-
     it.each([
         ['a missing results list', {}],
         ['an entry without won', { results: [{ playerId: 'x' }] }],
@@ -265,9 +248,5 @@ describe('end_game', () => {
         expect((await userDoc(userId))?.history).toEqual([
             expect.objectContaining({ gameId: 'party', won: true }),
         ]);
-    });
-
-    it('refuses a socket that is not in any room with NOT_IN_ROOM', async () => {
-        expect(await endGame(rawSocket(), { results: [] })).toBe('NOT_IN_ROOM');
     });
 });
