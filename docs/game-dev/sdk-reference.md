@@ -17,7 +17,7 @@ import { ConsoleSDK, ControllerSDK, PanicControlError } from 'sdk';
 Options:
 
 - `ConsoleSDKOptions { serverUrl | channel; debug?: boolean }` (the whole object is optional)
-- `ControllerSDKOptions { serverUrl | channel; playerId?: string; debug?: boolean }`
+- `ControllerSDKOptions { serverUrl | channel; playerId?: string; debug?: boolean; token?: string }` (`token` is a signed-in account's session token, sent in the handshake so the player is linked to the account: its nickname and avatar are used; ignored with `channel`)
 
 Pass at most one of `serverUrl` (the SDK opens a Socket.IO connection to the server) or `channel`
 (a ready-made `Channel`, to plug another transport). `disconnect()` also closes a provided channel.
@@ -353,6 +353,7 @@ type PlayerListInfo = {
   isHost: boolean;
   role: string | null;
   status: string | null;
+  avatar: AvatarId | null; // preset avatar of the linked account, null for a guest
 };
 ```
 

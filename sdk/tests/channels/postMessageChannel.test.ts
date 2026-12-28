@@ -43,7 +43,15 @@ const envelope = (extra: Record<string, unknown>) => ({
 
 const manifest = { id: 'demo', name: 'Demo' };
 const players = [
-    { name: 'A', playerId: 'p1', isConnected: true, isHost: true, role: null, status: null },
+    {
+        name: 'A',
+        playerId: 'p1',
+        isConnected: true,
+        isHost: true,
+        role: null,
+        status: null,
+        avatar: null,
+    },
 ];
 const snapshot = () => ({ game: manifest, players });
 const snapshotMessage = (payload: unknown) =>

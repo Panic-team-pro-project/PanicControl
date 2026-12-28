@@ -2,7 +2,7 @@
 
 Rooms, players and the catalogue live in the server's memory (restarting the server closes every
 room). Optional player accounts are stored in MongoDB, in one `users` collection (see
-[ADR 0003](../adr/0003-account-storage-single-users-collection.md)). Source files are in `server/src/rooms/` and `server/src/games/`; the shared `PlayerInfo` type is in `common/players`.
+[ADR 0003](../adr/0003-account-storage-single-users-collection.md)). Source files are in `server/src/rooms/` and `server/src/games/`; the shared `PlayerInfo` type is in `common/players` (it carries `avatar: AvatarId | null`, null for a guest, but never the account id).
 
 ```mermaid
 classDiagram
@@ -32,6 +32,11 @@ classDiagram
         boolean isHost
         string role
         string status
+        PlayerAccount account
+    }
+    class PlayerAccount {
+        string userId
+        string avatar
     }
     class Catalogue {
         list() GameManifest[]
@@ -105,16 +110,17 @@ Methods:
 
 ### Player
 
-| Field             | Type            | Meaning                                                               |
-| ----------------- | --------------- | --------------------------------------------------------------------- |
-| `socketId`        | string          | Current socket id; changes on reconnection                            |
-| `playerId`        | string          | Stable id: supplied by the client when rejoining, otherwise generated |
-| `name`            | string          | Player name, validated by the profanity filter                        |
-| `isConnected`     | boolean         | False during the grace period after a disconnection                   |
-| `isHost`          | boolean         | The host starts and stops games and moves the catalogue selection     |
-| `role`            | string or null  | Private: visible to that player and to the console only               |
-| `status`          | string or null  | Shared with the console (player list) and that player                 |
-| `disconnectTimer` | timer, optional | 30-second timer started when the player disconnects                   |
+| Field             | Type                    | Meaning                                                                                                  |
+| ----------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `socketId`        | string                  | Current socket id; changes on reconnection                                                               |
+| `playerId`        | string                  | Stable id: supplied by the client when rejoining, otherwise generated                                    |
+| `name`            | string                  | Player name, validated by the profanity filter                                                           |
+| `isConnected`     | boolean                 | False during the grace period after a disconnection                                                      |
+| `isHost`          | boolean                 | The host starts and stops games and moves the catalogue selection                                        |
+| `role`            | string or null          | Private: visible to that player and to the console only                                                  |
+| `status`          | string or null          | Shared with the console (player list) and that player                                                    |
+| `account`         | `PlayerAccount` or null | Server only, never sent to clients: `userId` and preset `avatar` of the linked account, null for a guest |
+| `disconnectTimer` | timer, optional         | 30-second timer started when the player disconnects                                                      |
 
 ### RoomManager
 
@@ -294,16 +300,16 @@ There is no sessions collection.
 
 ### Link with room players
 
-The in-memory `Player` will get an optional `accountId`, set by the server from the session token received in the
+The in-memory `Player` has an optional `account` (`{ userId, avatar }`), set by the server from the session token received in the
 Socket.IO handshake `auth` payload (decided in #86) when the player joins, never from an id sent by the client. It is not
-persisted and guests have none. The game only learns whether a player has an account.
+persisted and guests have none. The game only learns the preset avatar (null for a guest or an account without avatar), never the account id.
 
 ## Spec entities and where they live
 
 | Entity                   | Where                                                                                                                                       | Notes                                                                                                    |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Room (salon)             | Memory, `Room`                                                                                                                              | Lost when the server restarts                                                                            |
-| Player (joueur)          | Memory, `Player`                                                                                                                            | Plus `accountId` when logged in (#86)                                                                    |
+| Player (joueur)          | Memory, `Player`                                                                                                                            | Plus `account` when logged in (#86)                                                                      |
 | Account (compte)         | `users` document                                                                                                                            | See [Accounts](#accounts-mongodb) and [ADR 0003](../adr/0003-account-storage-single-users-collection.md) |
 | Game (jeu)               | Manifest files, `Catalogue`                                                                                                                 | Not in the database, referenced by `gameId`                                                              |
 | Match (partie)           | While running: `Room.phase` `playing` and `Room.game`; after it ends: one `HistoryEntry` in each participant's account, plus a stats update | Nothing for guests, no match document                                                                    |

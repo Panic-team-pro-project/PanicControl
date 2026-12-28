@@ -1,6 +1,8 @@
 import type { Server, Socket } from 'socket.io';
+import type { AccountsOptions } from '../accounts/accounts.types.js';
 import type { Catalogue } from '../games/catalogue.js';
 import { RoomManager } from '../rooms/roomManager.js';
+import { registerAccountMiddleware } from './accountMiddleware.js';
 import { registerCatalogueHandlers } from './handlers/catalogueHandlers.js';
 import { registerConsoleHandlers } from './handlers/consoleHandlers.js';
 import { registerControllerLayoutHandlers } from './handlers/controllerLayoutHandlers.js';
@@ -29,8 +31,9 @@ const handlerGroups: RegisterHandlers[] = [
 export class SocketManager {
     private readonly realtime: RealtimeManager;
 
-    constructor(io: Server, catalogue: Catalogue) {
+    constructor(io: Server, catalogue: Catalogue, accounts?: AccountsOptions) {
         this.realtime = new RealtimeManager(io, new RoomManager(io), catalogue);
+        registerAccountMiddleware(io, accounts);
         io.on('connection', (socket: Socket) => {
             console.log(`🟢 Un client connecté : ${socket.id}`);
             for (const register of handlerGroups) {

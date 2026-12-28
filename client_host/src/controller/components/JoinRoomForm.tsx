@@ -1,10 +1,17 @@
 import type { JSX } from 'react';
+import { Link } from 'react-router-dom';
+import type { JoinIdentity } from '../controller.types';
+import { JoinIdentityBar } from './JoinIdentityBar';
+
 interface JoinRoomFormProps {
     roomCode: string;
     playerName: string;
     error: string;
     joining: boolean;
     connected: boolean;
+    identity: JoinIdentity;
+    signedIn: boolean;
+    onPlayAsGuestChange: (value: boolean) => void;
     onRoomCodeChange: (value: string) => void;
     onPlayerNameChange: (value: string) => void;
     onSubmit: (event: React.SubmitEvent<HTMLFormElement>) => Promise<void>;
@@ -16,6 +23,9 @@ export function JoinRoomForm({
     error,
     joining,
     connected,
+    identity,
+    signedIn,
+    onPlayAsGuestChange,
     onRoomCodeChange,
     onPlayerNameChange,
     onSubmit,
@@ -24,6 +34,11 @@ export function JoinRoomForm({
         event.preventDefault();
         onSubmit(event);
     }
+
+    const locked = identity.lockedName !== null;
+    const loginTarget = `/login?returnTo=${encodeURIComponent(
+        `/controller${roomCode ? `?roomCode=${encodeURIComponent(roomCode)}` : ''}`,
+    )}`;
 
     return (
         <section className="card">
@@ -34,6 +49,13 @@ export function JoinRoomForm({
             <p className="description">
                 Entre le code affiché sur l'écran de la console pour connecter ta manette.
             </p>
+
+            <JoinIdentityBar
+                identity={identity}
+                signedIn={signedIn}
+                disabled={joining}
+                onPlayAsGuestChange={onPlayAsGuestChange}
+            />
 
             <form onSubmit={handleSubmit}>
                 <label htmlFor="room-code">Code du salon</label>
@@ -60,11 +82,23 @@ export function JoinRoomForm({
                     maxLength={15}
                     autoComplete="nickname"
                     required
-                    value={playerName}
+                    readOnly={locked}
+                    aria-describedby={locked ? 'join-identity-text' : undefined}
+                    value={identity.lockedName ?? playerName}
                     onChange={(e) => onPlayerNameChange(e.target.value)}
                 />
 
-                <button className="primary-button" type="submit" disabled={joining || !connected}>
+                {!signedIn && identity.mode !== 'pending' && (
+                    <Link className="join-identity-link" to={loginTarget}>
+                        Se connecter pour utiliser mon compte
+                    </Link>
+                )}
+
+                <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={joining || !connected || identity.mode === 'pending'}
+                >
                     {joining ? 'Connexion...' : 'Rejoindre la partie →'}
                 </button>
 

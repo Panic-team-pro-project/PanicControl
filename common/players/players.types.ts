@@ -1,3 +1,5 @@
+import type { AvatarId } from '../accounts/index.js';
+
 /** A player as the console sees it in the player list. */
 export interface PlayerInfo {
     name: string;
@@ -8,4 +10,5 @@ export interface PlayerInfo {
     role: string | null;
     /** Short state of the player (alive, ready...), set by the game. */
     status: string | null;
+    avatar: AvatarId | null;
 }

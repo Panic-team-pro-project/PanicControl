@@ -74,6 +74,7 @@ describe('Room', () => {
                 isHost: true,
                 role: null,
                 status: null,
+                avatar: null,
             },
             {
                 name: 'Player 2',
@@ -82,8 +83,21 @@ describe('Room', () => {
                 isHost: false,
                 role: null,
                 status: null,
+                avatar: null,
             },
         ]);
+    });
+
+    it('lists the avatar of a linked account and finds the player by account', () => {
+        const room = new Room('ABC123', 'console-socket');
+        const linked = makePlayer(1, true);
+        linked.account = { userId: 'user-1', avatar: 'avatar-03' };
+        room.addPlayer(linked);
+        room.addPlayer(makePlayer(2));
+
+        expect(room.getPlayersInfos().map((info) => info.avatar)).toEqual(['avatar-03', null]);
+        expect(room.findPlayerByAccount('user-1')).toBe(linked);
+        expect(room.findPlayerByAccount('user-2')).toBeUndefined();
     });
 
     it('promotes the first player to host', () => {

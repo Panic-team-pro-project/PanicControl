@@ -6,8 +6,10 @@ import type { GameInfo } from '../../src/index.js';
 type Listener = (...args: unknown[]) => void;
 
 // Stand-in for a socket.io-client socket
-const { FakeSocket, sockets } = vi.hoisted(() => {
+const { FakeSocket, sockets, ioCalls } = vi.hoisted(() => {
     const sockets: InstanceType<typeof FakeSocket>[] = [];
+    // Arguments of every `io(...)` call
+    const ioCalls: unknown[][] = [];
 
     class FakeSocket {
         id = 'fake-id';
@@ -70,10 +72,15 @@ const { FakeSocket, sockets } = vi.hoisted(() => {
         }
     }
 
-    return { FakeSocket, sockets };
+    return { FakeSocket, sockets, ioCalls };
 });
 
-vi.mock('socket.io-client', () => ({ io: () => new FakeSocket() }));
+vi.mock('socket.io-client', () => ({
+    io: (...args: unknown[]) => {
+        ioCalls.push(args);
+        return new FakeSocket();
+    },
+}));
 
 const GAME: GameInfo = {
     id: 'duo',
@@ -103,6 +110,30 @@ beforeEach(() => {
 afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+});
+
+describe('ControllerSDK handshake token', () => {
+    beforeEach(() => {
+        ioCalls.length = 0;
+    });
+
+    it('sends the token in the Socket.IO handshake auth', () => {
+        new ControllerSDK({ serverUrl: 'x', token: 'jwt' });
+
+        expect(ioCalls).toEqual([['x', { auth: { token: 'jwt' } }]]);
+    });
+
+    it('connects without auth when there is no token', () => {
+        new ControllerSDK({ serverUrl: 'x' });
+
+        expect(ioCalls).toEqual([['x']]);
+    });
+
+    it('connects without auth when the token is an empty string', () => {
+        new ControllerSDK({ serverUrl: 'x', token: '' });
+
+        expect(ioCalls).toEqual([['x']]);
+    });
 });
 
 describe('ControllerSDK requests', () => {

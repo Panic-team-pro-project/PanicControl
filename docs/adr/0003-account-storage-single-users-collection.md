@@ -79,7 +79,7 @@ token issued before is rejected (logout signs out every device). No `sessions` c
 needed: `ver` against `sessionVersion` handles logout. To link a room player to the account (#86),
 the token is sent in the Socket.IO handshake and the server derives the account from it, never from
 a user id sent by the client. A Socket.IO connection already linked to the account keeps its link
-until it disconnects: unlinking live sockets on logout is decided in #86 (known limit).
+until it disconnects (decided in #86): logout does not unlink live sockets (known limit).
 
 No cookie is used, so there is no CSRF to handle, no same-site constraint between the web app and
 the server, and no credentialed CORS: the account routes use the existing `CORS_ORIGIN` setting and

@@ -21,6 +21,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Controller linked to a signed-in account: the phone join form uses the account nickname and avatar, lets the player choose "Jouer en invité" instead, and guests get a sign-in link that returns to the room (`returnTo`). The console player chips show avatars. `PlayerInfo.avatar` (`AvatarId | null`) and the `ControllerSDK` `token` option (sent in the Socket.IO handshake) are new.
 - Server: profile routes under `/api/auth/me` (preset avatar, favourite games, account deletion with password), public `GET /api/games`, JSON 404 for unknown `/api/*`; account error codes renamed `ApiErrorCodes`.
 - Web app: sign-up, sign-in and profile pages (avatar, favourite games, account deletion) at `/register`, `/login`, `/profile`.
 - Server: account registration, login and logout under `/api/auth` with bearer tokens (bcrypt passwords, 24 hour JWT, rate limited, disabled without `JWT_SECRET` or MongoDB), with `GET /api/auth/me`.

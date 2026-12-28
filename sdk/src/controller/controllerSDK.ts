@@ -16,6 +16,10 @@ import type { ControllerSDKOptions, MessageMeta, PlayerState } from './controlle
 
 function createChannel(options: ControllerSDKOptions): Channel {
     if (options.serverUrl !== undefined) {
+        if (options.token !== undefined && options.token !== '') {
+            return new SocketChannel(io(options.serverUrl, { auth: { token: options.token } }));
+        }
+
         return new SocketChannel(io(options.serverUrl));
     }
     if (options.channel === undefined) {

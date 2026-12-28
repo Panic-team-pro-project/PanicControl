@@ -60,11 +60,16 @@ export class Room {
             isHost: player.isHost,
             role: player.role,
             status: player.status,
+            avatar: player.account?.avatar ?? null,
         }));
     }
 
     findPlayer(playerId: string): Player | undefined {
         return this.players.find((player) => player.playerId === playerId);
+    }
+
+    findPlayerByAccount(userId: string): Player | undefined {
+        return this.players.find((player) => player.account?.userId === userId);
     }
 
     moveSelection(direction: Direction, gameIds: string[]): boolean {

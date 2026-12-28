@@ -1,4 +1,5 @@
 import type { ControllerLayout } from 'common/controllerLayout';
+import type { PlayerAccount } from './room.types.js';
 
 export class Player {
     socketId: string;
@@ -10,6 +11,7 @@ export class Player {
     role: string | null = null;
     status: string | null = null;
     controllerLayout: ControllerLayout | null = null;
+    account: PlayerAccount | null = null;
 
     constructor(socketId: string, playerId: string, name: string, isHost: boolean = false) {
         this.socketId = socketId;

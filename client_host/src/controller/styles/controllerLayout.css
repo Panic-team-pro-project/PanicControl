@@ -449,3 +449,51 @@ button:focus-visible {
         width: min(48vh, 210px);
     }
 }
+
+.join-identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.join-identity p {
+    margin: 0;
+    flex: 1 1 8rem;
+}
+
+.join-identity-avatar {
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.secondary-button,
+.join-identity-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--controller-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--controller-text);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.join-identity-link {
+    margin-top: 12px;
+    width: 100%;
+    text-decoration: underline;
+}
+
+.secondary-button:focus-visible,
+.join-identity-link:focus-visible {
+    outline: 3px solid var(--controller-text);
+    outline-offset: 2px;
+}

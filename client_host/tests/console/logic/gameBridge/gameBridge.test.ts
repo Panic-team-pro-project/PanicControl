@@ -5,7 +5,15 @@ import type { BridgeConsole, GameBridgeOptions } from '../../../../src/console/l
 
 const game = { id: 'demo', name: 'Demo' } as unknown as GameManifest;
 const players: PlayerListInfo[] = [
-    { name: 'Ada', playerId: 'p1', isConnected: true, isHost: true, role: null, status: null },
+    {
+        name: 'Ada',
+        playerId: 'p1',
+        isConnected: true,
+        isHost: true,
+        role: null,
+        status: null,
+        avatar: null,
+    },
 ];
 
 function envelope(kind: string, event: string, extra: Record<string, unknown> = {}) {

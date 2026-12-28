@@ -351,6 +351,13 @@
     font-weight: 700;
 }
 
+.player-chip-avatar {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
 .host-crown {
     color: var(--host-green);
 }

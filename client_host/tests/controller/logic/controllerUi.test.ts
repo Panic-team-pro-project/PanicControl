@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PanicControlError } from 'sdk';
 import type { GameManifest } from 'sdk';
-import { dpadButtons, actionErrorMessage } from '../../../src/controller/logic/controllerUi';
+import {
+    accountAlreadyInRoom,
+    actionErrorMessage,
+    dpadButtons,
+    joinRefusalMessage,
+    playerAlreadyConnected,
+    playerLinkedToOtherAccount,
+} from '../../../src/controller/logic/controllerUi';
 
 const DUO: GameManifest = {
     id: 'duo',
@@ -74,6 +81,25 @@ describe('actionErrorMessage', () => {
         expect(actionErrorMessage(refused('BAD_RESPONSE'), DUO)).toBe(
             'Une erreur est survenue. Réessaie.',
         );
+    });
+});
+
+describe('joinRefusalMessage', () => {
+    it('translates the account and seat refusals', () => {
+        expect(joinRefusalMessage(new Error(accountAlreadyInRoom))).toBe(
+            'Ton compte est déjà dans ce salon sur un autre appareil.',
+        );
+        expect(joinRefusalMessage(new Error(playerLinkedToOtherAccount))).toBe(
+            'Cette place appartient à un autre compte.',
+        );
+        expect(joinRefusalMessage(new Error(playerAlreadyConnected))).toBe(
+            'Ta place est encore active. Réessaie dans quelques secondes.',
+        );
+    });
+
+    it('returns null for anything else', () => {
+        expect(joinRefusalMessage(new Error('boom'))).toBeNull();
+        expect(joinRefusalMessage('boom')).toBeNull();
     });
 });
 

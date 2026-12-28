@@ -89,6 +89,7 @@ const player = {
     isHost: false,
     role: null,
     status: 'alive',
+    avatar: null,
 };
 
 describe('parseBridgeSnapshot', () => {
@@ -103,6 +104,18 @@ describe('parseBridgeSnapshot', () => {
         const parsed = parseBridgeSnapshot({ game, players: [player], self });
         expect(parsed?.players).toEqual([player]);
         expect(parsed).not.toHaveProperty('self');
+    });
+
+    it('keeps a preset avatar and turns an unknown one into null', () => {
+        const parsed = parseBridgeSnapshot({
+            game,
+            players: [
+                { ...player, avatar: 'avatar-01' },
+                { ...player, avatar: 'evil.png' },
+                { ...player, avatar: undefined },
+            ],
+        });
+        expect(parsed?.players.map((p) => p.avatar)).toEqual(['avatar-01', null, null]);
     });
 
     it('rejects invalid snapshots', () => {

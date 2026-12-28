@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { Db } from 'mongodb';
 import { Server } from 'socket.io';
+import type { AccountsOptions } from './accounts/accounts.types.js';
 import { createApp } from './api/routes.js';
 import {
     authRateLimitMax,
@@ -42,26 +43,22 @@ connectDatabase(mongoUrl)
     })
     .catch(() => undefined);
 
-const server = createServer(
-    createApp({
-        catalogue,
-        sdkBundlePath,
-        accounts: {
-            getDb: () => database,
-            jwtSecret,
-            bcryptCost,
-            sessionTtlSeconds,
-            rateLimit: { windowMs: authRateLimitWindowMs, limit: authRateLimitMax },
-            corsOrigin,
-        },
-    }),
-);
+const accounts: AccountsOptions = {
+    getDb: () => database,
+    jwtSecret,
+    bcryptCost,
+    sessionTtlSeconds,
+    rateLimit: { windowMs: authRateLimitWindowMs, limit: authRateLimitMax },
+    corsOrigin,
+};
+
+const server = createServer(createApp({ catalogue, sdkBundlePath, accounts }));
 const io = new Server(server, {
     cors: { origin: corsOrigin },
     maxHttpBufferSize: maxMessageBytes + packetOverheadBytes,
 });
 
-new SocketManager(io, catalogue);
+new SocketManager(io, catalogue, accounts);
 
 server.listen(port, () => {
     console.log(`Serveur en cours d'exécution sur le port ${port}`);

@@ -4,6 +4,8 @@ import { ControllerHeader } from './components/ControllerHeader';
 import { JoinRoomForm } from './components/JoinRoomForm';
 import { RoomBanner } from './components/RoomBanner';
 import ControllerControls from './components/ControllerControls';
+import { useAccount } from '../account/hooks/useAccount';
+import { joinIdentity } from './logic/joinIdentity';
 import { useControllerSession } from './hooks/useControllerSession';
 import { useTouchProtection } from './hooks/useTouchProtection';
 import './styles/controllerLayout.css';
@@ -12,7 +14,16 @@ import './styles/controllerRemote.css';
 
 export default function Controller(): JSX.Element {
     useTouchProtection();
-    const { connected, joinedSdk, error, feedback, joining, join } = useControllerSession();
+    const account = useAccount();
+    const [playAsGuest, setPlayAsGuest] = useState(false);
+    const identity = joinIdentity({
+        status: account.status,
+        nickname: account.user?.nickname ?? null,
+        avatar: account.user?.avatar ?? null,
+        token: account.token,
+        playAsGuest,
+    });
+    const { connected, joinedSdk, error, feedback, joining, join } = useControllerSession(identity);
     const [roomCode, setRoomCode] = useState(
         () => new URLSearchParams(window.location.search).get('roomCode')?.toUpperCase() ?? '',
     );
@@ -22,7 +33,7 @@ export default function Controller(): JSX.Element {
     async function handleJoin(event: SubmitEvent<HTMLFormElement>): Promise<void> {
         event.preventDefault();
         const code = roomCode.trim().toUpperCase();
-        const name = playerName.trim();
+        const name = identity.lockedName ?? playerName.trim();
         if (await join(code, name)) {
             setRoomCode(code);
             setDisplayName(name);
@@ -40,6 +51,9 @@ export default function Controller(): JSX.Element {
                     error={error}
                     joining={joining}
                     connected={connected}
+                    identity={identity}
+                    signedIn={account.status === 'signedIn'}
+                    onPlayAsGuestChange={setPlayAsGuest}
                     onRoomCodeChange={setRoomCode}
                     onPlayerNameChange={setPlayerName}
                     onSubmit={handleJoin}

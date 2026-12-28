@@ -103,6 +103,16 @@ Details:
 - The three latency events share a rate limit of 20 per second per socket. Extra events are dropped
   without answer, relay or log. Nothing is logged for latency messages.
 
+### Account link (handshake)
+
+A controller socket may send a session token in the Socket.IO handshake: `io(url, { auth: { token } })`
+(`ControllerSDK` option `token`). The token is optional and never causes a rejection: a valid one links
+the socket to the account, an invalid, expired or missing one makes the player a guest. A linked
+player gets the account nickname (the `playerName` sent in `join_room` is ignored) and its preset
+avatar, which `update_players` entries expose as `avatar` (`null` for a guest). Two refusals are sent
+as `error { message }`: `This account is already in the room.` and `This player is linked to another
+account.` (rejoining with a `playerId` that belongs to another account).
+
 ## Server to client (`ClientEvents`)
 
 | Event                  | Recipients                                      | Payload                                                          | Sent when                                                              |

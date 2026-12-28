@@ -2,6 +2,22 @@ import { PanicControlError } from 'sdk';
 import type { Direction, GameManifest } from 'sdk';
 
 export const playerAlreadyConnected = 'This player is already connected.';
+export const accountAlreadyInRoom = 'This account is already in the room.';
+export const playerLinkedToOtherAccount = 'This player is linked to another account.';
+
+const joinRefusals: Record<string, string> = {
+    [playerAlreadyConnected]: 'Ta place est encore active. Réessaie dans quelques secondes.',
+    [accountAlreadyInRoom]: 'Ton compte est déjà dans ce salon sur un autre appareil.',
+    [playerLinkedToOtherAccount]: 'Cette place appartient à un autre compte.',
+};
+
+export function joinRefusalMessage(err: unknown): string | null {
+    if (!(err instanceof Error)) {
+        return null;
+    }
+
+    return joinRefusals[err.message] ?? null;
+}
 
 export const dpadButtons: { direction: Direction; label: string; glyph: string }[] = [
     { direction: 'up', label: 'Haut', glyph: '▲' },

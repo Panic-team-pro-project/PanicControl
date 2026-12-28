@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import AuthForm from './components/AuthForm';
+import { safeReturnTo } from './logic/returnTo';
 import { useAccount } from './hooks/useAccount';
 import { useFocusHeading } from './hooks/useFocusHeading';
 import './styles/account.css';
@@ -8,9 +9,12 @@ import './styles/account.css';
 export default function RegisterPage(): JSX.Element {
     const { status } = useAccount();
     const heading = useFocusHeading();
+    const [params] = useSearchParams();
+    const returnTo = safeReturnTo(params.get('returnTo'));
+    const crossLink = returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : '/login';
 
     if (status === 'signedIn') {
-        return <Navigate to="/profile" replace />;
+        return <Navigate to={returnTo ?? '/profile'} replace />;
     }
 
     return (
@@ -20,7 +24,7 @@ export default function RegisterPage(): JSX.Element {
             </h1>
             <AuthForm mode="register" />
             <p>
-                Already registered? <Link to="/login">Sign in</Link>
+                Already registered? <Link to={crossLink}>Sign in</Link>
             </p>
         </section>
     );

@@ -12,6 +12,7 @@ import type {
     BridgePlayer,
     BridgeSnapshot,
 } from './bridge.types.js';
+import { isAvatarId } from '../accounts/index.js';
 import { ErrorCodes } from '../events/index.js';
 import type { GameManifest } from '../gameManifest/index.js';
 import { isNonEmptyString, isPlainObject, isStringOrNull } from '../validation/index.js';
@@ -130,6 +131,7 @@ export function parseBridgeSnapshot(payload: unknown): BridgeSnapshot | null {
             isHost: p.isHost,
             role: p.role,
             status: p.status,
+            avatar: isAvatarId(p.avatar) ? p.avatar : null,
         })),
     };
 }
