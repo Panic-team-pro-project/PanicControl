@@ -1,3 +1,4 @@
+import { catalogueFocusOptions, moveCatalogueFocus, type CatalogueFocus } from 'common/catalogue';
 import type { ControllerLayout, Direction } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
 import { maxPlayersPerRoom } from '../config.js';
@@ -15,6 +16,8 @@ export class Room {
     readonly maxPlayers: number;
     phase: RoomPhase = 'lobby';
     selectedGameId: string | null = null;
+    catalogueFocus: CatalogueFocus = 'game';
+    consoleSignedIn = false;
     game: GameInfo | null = null;
     controllerLayout: ControllerLayout | null = null;
 
@@ -91,6 +94,30 @@ export class Room {
         }
 
         this.selectedGameId = next;
+        this.catalogueFocus = 'game';
+
+        return true;
+    }
+
+    /** Moves the focus inside the selected card; `false` when it stays where it was. */
+    moveFocus(step: -1 | 1, game: GameInfo | null): boolean {
+        const options = catalogueFocusOptions(game, this.consoleSignedIn);
+        const next = moveCatalogueFocus(options, this.catalogueFocus, step);
+        if (next === this.catalogueFocus) {
+            return false;
+        }
+        this.catalogueFocus = next;
+
+        return true;
+    }
+
+    /** Records whether the console is signed in; `true` when the focus had to move back. */
+    setConsoleSignedIn(signedIn: boolean, game: GameInfo | null): boolean {
+        this.consoleSignedIn = signedIn;
+        if (catalogueFocusOptions(game, signedIn).includes(this.catalogueFocus)) {
+            return false;
+        }
+        this.catalogueFocus = 'game';
 
         return true;
     }
@@ -105,6 +132,7 @@ export class Room {
 
     stopGame(): void {
         this.phase = 'lobby';
+        this.catalogueFocus = 'game';
         this.game = null;
         this.controllerLayout = null;
         this.players.forEach((player) => player.resetGameState());

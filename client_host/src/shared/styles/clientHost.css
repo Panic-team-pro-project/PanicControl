@@ -972,9 +972,50 @@ ul.game-grid {
     cursor: pointer;
 }
 
+.game-card-favorite {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    min-width: 44px;
+    margin-top: 10px;
+    margin-right: 1rem;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--host-green);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--host-green);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.game-card-favorite[aria-pressed='true'] {
+    background: var(--host-green);
+    color: #080b08;
+}
+
+.game-card-favorite:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.game-card-favorite:focus-visible,
 .game-card-link:focus-visible {
     outline: 3px solid var(--host-green);
     outline-offset: 3px;
+}
+
+.remote-focus {
+    outline: 4px solid var(--host-text);
+    outline-offset: 4px;
+    border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .remote-focus {
+        transition: outline-offset 120ms ease-out;
+    }
 }
 
 .leaderboard-dialog {

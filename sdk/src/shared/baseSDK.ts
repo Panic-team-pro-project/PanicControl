@@ -1,3 +1,8 @@
+import {
+    isCatalogueFocus,
+    type CatalogueFocus,
+    type CatalogueSelectionEvent,
+} from 'common/catalogue';
 import { ClientEvents } from 'common/events';
 import type { GameInfo } from 'common/gameManifest';
 import type { GameStopReason } from 'common/gameStop';
@@ -65,12 +70,18 @@ export abstract class BaseSDK {
         return this.channel.onTraffic(callback);
     }
 
-    /** Called when the highlighted game of the catalogue changes. */
-    onCatalogueSelection(callback: (selectedGame: GameInfo | null) => void): () => void {
-        return this.channel.on(
-            ClientEvents.catalogueSelection,
-            (data: { selectedGame: GameInfo | null }) =>
-                callback(resolveOptionalGameUrl(data.selectedGame, this.serverUrl)),
+    /**
+     * Called when the highlighted game of the catalogue changes, or the host moves the focus
+     * inside its card (`focus`: `game`, `achievements`, `favorite` or `leaderboard`).
+     */
+    onCatalogueSelection(
+        callback: (selectedGame: GameInfo | null, focus: CatalogueFocus) => void,
+    ): () => void {
+        return this.channel.on(ClientEvents.catalogueSelection, (data: CatalogueSelectionEvent) =>
+            callback(
+                resolveOptionalGameUrl(data.selectedGame, this.serverUrl),
+                isCatalogueFocus(data.focus) ? data.focus : 'game',
+            ),
         );
     }
 

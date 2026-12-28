@@ -201,8 +201,8 @@ Socket end-to-end tests use the real SDK against a real server: one file per dom
   disconnect sockets.
 - `migrateHost` picks `players[0]` even if offline (no `promote_to_host` then).
 - Only the host player can start or stop a game. The console cannot.
-- `navigate_catalogue`, `send_action` and `broadcast_message` drop invalid input silently, with a
-  server warning only.
+- `navigate_catalogue`, `catalogue_command`, `set_console_account`, `send_action` and
+  `broadcast_message` drop invalid input silently, with a server warning only.
 - Player-typed text inside generic message `data` is not filtered by the server.
 - Logs are in French with emoji. HTTP has a health route and the static routes for games and the SDK bundle. CORS is open (`*`) by default (`CORS_ORIGIN`).
 

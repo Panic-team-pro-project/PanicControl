@@ -49,13 +49,7 @@ export default function ProfilePage(): JSX.Element | null {
                 onSelect={(avatar) => void profile.selectAvatar(avatar)}
             />
             <h2>Favourite games</h2>
-            <FavoriteGames
-                games={profile.games}
-                error={profile.gamesError}
-                favorites={user.favoriteGames}
-                disabled={profile.pending}
-                onToggle={(game, favorite) => void profile.toggleFavorite(game, favorite)}
-            />
+            <FavoriteGames games={profile.games} favorites={user.favoriteGames} />
             <h2>Statistics</h2>
             <PlayerStats stats={user.stats} games={profile.games} />
             <h2>Achievements</h2>

@@ -19,6 +19,7 @@ export const ClientEvents = {
     // game events
     catalogue: 'catalogue',
     catalogueSelection: 'catalogue_selection',
+    catalogueCommand: 'catalogue_command',
     gameStarted: 'game_started',
     gameStopped: 'game_stopped',
     playerAction: 'player_action',
@@ -37,6 +38,8 @@ export const ServerEvents = {
     joinRoom: 'join_room',
     reconnectToRoom: 'reconnect_to_room',
     navigateCatalogue: 'navigate_catalogue',
+    catalogueCommand: 'catalogue_command',
+    setConsoleAccount: 'set_console_account',
     startGame: 'start_game',
     stopGame: 'stop_game',
     sendAction: 'send_action',

@@ -14,12 +14,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Server: an unlocked achievement is stored once per signed-in account; guests store nothing.
 - Server: per-game leaderboard `GET /api/games/:gameId/leaderboard` (signed-in players only): top 10 by best score, or by wins then win rate (from 5 games) when the game records no score, plus the caller's own rank.
 - Web: when the console is signed in to an account, each catalogue game card has a "Voir le classement" button that opens the game's leaderboard in a dialog, with the player's own row highlighted even outside the top 10.
+- Controller: the host reaches every button of the selected catalogue card from the phone. Left and right change the game, up and down move a visible focus inside the card (game, achievements, favourite, leaderboard), OK activates the focused element (or starts the game), and a new "Retour" button closes what is open. Favourite and leaderboard act for the account signed in on the console.
+- Protocol: `catalogue_selection` carries `focus`; new `catalogue_command` (host → server → console) and `set_console_account` (console). SDK: `ControllerSDK.catalogueFocus` and `sendCatalogueCommand`, `ConsoleSDK.setAccountSignedIn` and `onCatalogueCommand` (not in the game bundle), and `onCatalogueSelection` passes the focus as a second argument.
+- Web: signed-in players add or remove a favourite game with a star button on each catalogue game card ("Ajouter aux favoris" / "Favori"); the profile page now only lists the favourite games.
 - Web app: an Achievements section on the profile page and the achievements list on the console catalogue cards.
 - Coucou Panique: two achievements, "Premier coucou" and "Coucou en folie", and an end: the first
   player to 20 coucous wins, and the results go to `endGame` (history and stats of signed-in players).
 
 ### Changed
 
+- Controller: on the host's catalogue d-pad, up and down no longer change the game (left and right do); they move the focus inside the selected card.
 - Web app: code organised by domain (`home/`, `console/`, `controller/`, `devtools/`, `shared/`), each split into `components/`, `hooks/` and `logic/`, with one folder per controller widget (`controller/widgets/<type>/`, CSS included) and tests mirroring `src/`; types in `*.types.ts`; the controls share one send rate limiter (`controller/logic/rateLimiter.ts`). No behaviour change. Unused template assets, unused CSS files and the unused `@use-gesture/react` dependency removed.
 - SDK: re-exports `isPlainObject`, `isNonEmptyString` and `isStringOrNull` from `common/validation` for the platform page (the web app no longer keeps its own copies).
 - Code rules: errors in the source files of every package, a new package included; the progressive setup (`cleanedPackages`, `npm run lint:cleanup`) is removed.

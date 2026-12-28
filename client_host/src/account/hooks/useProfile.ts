@@ -11,7 +11,6 @@ export interface ProfileState {
     message: string;
     error: string | null;
     selectAvatar: (avatar: AvatarId) => Promise<void>;
-    toggleFavorite: (game: { id: string; name: string }, favorite: boolean) => Promise<void>;
 }
 
 function useRefreshProfile(): void {
@@ -97,21 +96,5 @@ export function useProfile(): ProfileState {
         [run, api, updateUser],
     );
 
-    const toggleFavorite = useCallback(
-        (game: { id: string; name: string }, favorite: boolean): Promise<void> =>
-            run(
-                async (t) =>
-                    updateUser(
-                        favorite
-                            ? await api.addFavorite(t, game.id)
-                            : await api.removeFavorite(t, game.id),
-                    ),
-                favorite
-                    ? `${game.name} added to favourites`
-                    : `${game.name} removed from favourites`,
-            ),
-        [run, api, updateUser],
-    );
-
-    return { games, gamesError, pending, message, error, selectAvatar, toggleFavorite };
+    return { games, gamesError, pending, message, error, selectAvatar };
 }

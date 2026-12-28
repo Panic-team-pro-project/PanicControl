@@ -182,9 +182,18 @@ Used by the platform console page, not by games.
 - `reconnectToRoom(roomCode: string): Promise<string>`: takes the room back after a reload.
   Rejects with a plain `Error` carrying the server message (`Room not found for reconnection`,
   `Room is already connected`) or a timeout message after 5 s.
+- `setAccountSignedIn(signedIn: boolean): void`: tells the server whether the console is signed in
+  to an account, so the host can reach the favourite and leaderboard buttons of the catalogue
+  cards. Send it after creating or taking back the room, and on each change. Not in the game
+  bundle.
+- `onCatalogueCommand(cb: (event: CatalogueCommandEvent) => void)`: the host pressed OK
+  (`activate`) or Back (`back`) on the focused element of the selected card; the event carries
+  `{ command, gameId, focus }`. Not in the game bundle.
 - `get catalogue(): CatalogueState | null` and `onCatalogue(cb: (state: CatalogueState) => void)`:
   the games list and the selection.
-- `onCatalogueSelection(cb: (selectedGame: GameInfo | null) => void)`: selection moved.
+- `onCatalogueSelection(cb: (selectedGame: GameInfo | null, focus: CatalogueFocus) => void)`:
+  selection moved, or the host moved the focus inside the selected card (`game`, `achievements`,
+  `favorite`, `leaderboard`).
 - `onReconnectedToRoom(cb: (roomCode: string) => void)`: the room was recovered; receives its code.
 - `onRoomClosed(cb: (message: string) => void)`: the room was closed.
 - `measureLatency(playerId: string, timeoutMs = 2000): Promise<number>`: round trip in ms
@@ -250,8 +259,12 @@ pad.onMessage('score', (data, meta) => {
 The server enforces host rights and answers `NOT_HOST` otherwise. These are driven by the platform
 controller page, not by game pages.
 
-- `navigateCatalogue(direction: Direction): void`: `up` / `left` select the previous game, `down` /
-  `right` the next. Fire-and-forget.
+- `navigateCatalogue(direction: Direction): void`: `left` / `right` select the previous or next
+  game; `up` / `down` move the focus inside the selected card (`catalogueFocus`). Fire-and-forget.
+- `get catalogueFocus(): CatalogueFocus`: element of the selected card the host points at; `game`
+  means OK starts the game.
+- `sendCatalogueCommand(command: 'activate' | 'back'): void`: asks the console to activate the
+  focused element (achievements, favourite, leaderboard) or to close what is open. Fire-and-forget.
 - `startGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST`, `GAME_ALREADY_RUNNING`,
   `NO_GAME_SELECTED`, `NOT_ENOUGH_PLAYERS` or `TOO_MANY_PLAYERS`.
 - `stopGame(): Promise<void>`: rejects with `NOT_IN_ROOM`, `NOT_HOST` or `NO_GAME_RUNNING`. The

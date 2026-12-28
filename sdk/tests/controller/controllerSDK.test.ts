@@ -223,6 +223,31 @@ describe('ControllerSDK sending', () => {
         expect(socket.sent).toEqual([['navigate_catalogue', { direction: 'left' }]]);
     });
 
+    it('sendCatalogueCommand sends the command', () => {
+        const sdk = create();
+
+        sdk.sendCatalogueCommand('activate');
+        sdk.sendCatalogueCommand('back');
+
+        expect(socket.sent).toEqual([
+            ['catalogue_command', { command: 'activate' }],
+            ['catalogue_command', { command: 'back' }],
+        ]);
+    });
+
+    it('keeps the catalogue focus and resets it when a game starts', () => {
+        const sdk = create();
+        expect(sdk.catalogueFocus).toBe('game');
+
+        socket.receive('catalogue_selection', { selectedGame: null, focus: 'leaderboard' });
+        expect(sdk.catalogueFocus).toBe('leaderboard');
+        socket.receive('catalogue_selection', { selectedGame: null, focus: 'unknown' });
+        expect(sdk.catalogueFocus).toBe('game');
+        socket.receive('catalogue_selection', { selectedGame: null, focus: 'favorite' });
+        socket.receive('game_started', GAME);
+        expect(sdk.catalogueFocus).toBe('game');
+    });
+
     it('sendAction sends the type, and the data when there is some', () => {
         const sdk = create();
 

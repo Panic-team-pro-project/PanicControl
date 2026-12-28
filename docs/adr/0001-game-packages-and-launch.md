@@ -47,9 +47,12 @@ authoritative: it cannot trust what a client says about a game.
 - A room has a phase: `lobby` or `playing`.
 - The console receives the catalogue (`catalogue`) when the room is created or when the console
   reconnects.
-- Only the host's phone drives the catalogue, as a remote: the d-pad (`navigate_catalogue`; up or
-  left selects the previous game, down or right the next one; linear, clamped) and OK
-  (`start_game`).
+- Only the host's phone drives the catalogue, as a remote: the d-pad (`navigate_catalogue`; left
+  selects the previous game, right the next one, linear and clamped; up and down move the focus
+  inside the selected card: game, achievements, favourite, leaderboard) and OK (`start_game` on
+  the game itself, else `catalogue_command` relayed to the console). The favourite and leaderboard
+  buttons act for the account signed in on the console, which reports it with
+  `set_console_account`.
 - The server picks the selected game from its own catalogue (the client never sends a manifest),
   checks host rights and the min/max player count, then broadcasts `game_started`.
 - The host can send `stop_game` to go back to the lobby. Roles and statuses reset on start and

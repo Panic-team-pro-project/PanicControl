@@ -17,7 +17,8 @@ export function useConsoleSdk(
     const { registerConsole } = useDevTools();
     const { setPlayers, setError, enterRoom, leaveRoom } = room;
     const { announce, start, stop, clear } = run;
-    const { setConnected, setGames, setSelectedGameId, setIsReconnecting } = catalogue;
+    const { setConnected, setGames, setSelectedGameId, setCatalogueFocus, setIsReconnecting } =
+        catalogue;
 
     useEffect(() => {
         const sdk = new ConsoleSDK({ serverUrl, debug: sdkDebug });
@@ -48,6 +49,7 @@ export function useConsoleSdk(
             setPlayers,
             setGames,
             setSelectedGameId,
+            setCatalogueFocus,
             gameStarted: (game) => start(sdk, game),
             gameStopped: stop,
             roomClosed(message) {
@@ -74,6 +76,7 @@ export function useConsoleSdk(
         setConnected,
         setGames,
         setSelectedGameId,
+        setCatalogueFocus,
         setIsReconnecting,
     ]);
 

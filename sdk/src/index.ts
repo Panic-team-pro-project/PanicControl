@@ -6,6 +6,7 @@ import { ConsoleSDKCore } from './console/consoleSDKCore.js';
 import type { ConsoleSDKOptions } from './console/console.types.js';
 import type { ControllerSDKOptions } from './controller/controller.types.js';
 import type { MessageMap } from './shared/shared.types.js';
+import type { CatalogueCommandEvent } from 'common/catalogue';
 
 export type { Channel } from './channels/channel.js';
 export { ControllerSDK } from './controller/controllerSDK.js';
@@ -73,6 +74,13 @@ export type { ConsoleSDKOptions, ControllerSDKOptions };
 export type { CatalogueState, MessageMap } from './shared/shared.types.js';
 export type { MessageMeta, PlayerState } from './controller/controller.types.js';
 export type { TrafficDirection, TrafficEntry, TransportOptions } from './channels/channel.types.js';
+export {
+    type CatalogueCommand,
+    type CatalogueCommandEvent,
+    type CatalogueFocus,
+    catalogueFocuses,
+    catalogueFocusOptions,
+} from 'common/catalogue';
 
 const createSocketChannel: SocketFactory = (url) => new SocketChannel(io(url));
 
@@ -89,5 +97,22 @@ export class ConsoleSDK<
 > extends ConsoleSDKCore<A, M> {
     constructor(options: ConsoleSDKOptions = {}) {
         super(options, createSocketChannel);
+    }
+
+    /**
+     * Platform console only: tells the server whether this console is signed in to an account,
+     * which makes the favourite and leaderboard buttons of the catalogue cards reachable from
+     * the host's controller. Send it after creating or taking back the room, and on each change.
+     */
+    setAccountSignedIn(signedIn: boolean): void {
+        this.channel.emit(ServerEvents.setConsoleAccount, { signedIn });
+    }
+
+    /**
+     * Platform console only: called when the host presses OK or Back on the focused element of
+     * the selected catalogue card. Returns the unsubscribe function.
+     */
+    onCatalogueCommand(callback: (event: CatalogueCommandEvent) => void): () => void {
+        return this.channel.on(ClientEvents.catalogueCommand, callback);
     }
 }

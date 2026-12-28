@@ -146,7 +146,7 @@ export async function lobby(
 
 // The host moves the selection from Duo to Party, which accepts any number of players
 export async function selectParty(host: ControllerSDK): Promise<void> {
-    host.navigateCatalogue('down');
+    host.navigateCatalogue('right');
     await vi.waitFor(() => expect(host.selectedGame?.id).toBe('party'));
 }
 

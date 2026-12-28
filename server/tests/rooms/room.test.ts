@@ -1,7 +1,22 @@
 import type { ControllerLayout } from 'common/controllerLayout';
+import type { GameInfo } from 'common/gameManifest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Player } from '../../src/rooms/player.js';
 import { Room } from '../../src/rooms/room.js';
+
+const manifestWithAchievements: GameInfo = {
+    id: 'a',
+    name: 'A',
+    version: '1.0.0',
+    minPlayers: 1,
+    maxPlayers: 8,
+    durationMinutes: 5,
+    controllerComponents: ['button'],
+    accessibilityFeatures: [],
+    entry: { screen: 'screen.html' },
+    screenUrl: '/games/a/screen.html',
+    achievements: [{ id: 'first', name: 'First', description: 'Do it once' }],
+};
 
 function makePlayer(n: number, isHost = false): Player {
     return new Player(`socket-${n}`, `player-${n}`, `Player ${n}`, isHost);
@@ -164,6 +179,53 @@ describe('Room', () => {
 
             expect(room.moveSelection('down', [])).toBe(false);
             expect(room.selectedGameId).toBeNull();
+        });
+    });
+
+    describe('catalogue focus', () => {
+        const game = { ...manifestWithAchievements };
+
+        it('moves inside the card and back to the game when the selection changes', () => {
+            const room = new Room('ABC123', 'console-socket');
+            room.selectedGameId = 'a';
+            room.consoleSignedIn = true;
+
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.catalogueFocus).toBe('achievements');
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.catalogueFocus).toBe('leaderboard');
+            expect(room.moveFocus(1, game)).toBe(false);
+
+            room.moveSelection('right', ['a', 'b']);
+            expect(room.catalogueFocus).toBe('game');
+        });
+
+        it('skips the account buttons while the console is signed out', () => {
+            const room = new Room('ABC123', 'console-socket');
+
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.moveFocus(1, game)).toBe(false);
+            expect(room.catalogueFocus).toBe('achievements');
+        });
+
+        it('moves the focus back to the game when the console signs out', () => {
+            const room = new Room('ABC123', 'console-socket');
+            room.setConsoleSignedIn(true, game);
+            room.catalogueFocus = 'favorite';
+
+            expect(room.setConsoleSignedIn(false, game)).toBe(true);
+            expect(room.catalogueFocus).toBe('game');
+            expect(room.setConsoleSignedIn(false, game)).toBe(false);
+        });
+
+        it('resets the focus when a game stops', () => {
+            const room = new Room('ABC123', 'console-socket');
+            room.catalogueFocus = 'achievements';
+
+            room.stopGame();
+
+            expect(room.catalogueFocus).toBe('game');
         });
     });
 

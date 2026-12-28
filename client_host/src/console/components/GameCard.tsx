@@ -1,25 +1,36 @@
-import { useState } from 'react';
 import type { JSX } from 'react';
-import type { GameManifest } from 'sdk';
+import type { CatalogueFocus, GameManifest } from 'sdk';
 import { useAccount } from '../../account/hooks/useAccount';
-import LeaderboardDialog from './LeaderboardDialog';
+import GameCardActions from './GameCardActions';
 import { featureLabels, playersLabel } from '../logic/catalogueLabels';
+import type { CardPanel, GameCardFavorite } from '../console.types';
+
+function cardClass(isSelected: boolean, focused: boolean): string {
+    const selected = isSelected ? ' console-game-card-selected' : '';
+
+    return `console-game-card${selected}${focused ? ' remote-focus-card' : ''}`;
+}
 
 export default function GameCard({
     game,
     isSelected,
+    favorite,
+    remoteFocus,
+    panel,
+    onPanelChange,
 }: {
     game: GameManifest;
     isSelected: boolean;
+    favorite?: GameCardFavorite;
+    remoteFocus: CatalogueFocus;
+    panel: CardPanel | null;
+    onPanelChange: (panel: CardPanel | null) => void;
 }): JSX.Element {
     const { status } = useAccount();
-    const [leaderboardOpen, setLeaderboardOpen] = useState(false);
 
     return (
         <li
-            className={
-                isSelected ? 'console-game-card console-game-card-selected' : 'console-game-card'
-            }
+            className={cardClass(isSelected, isSelected && remoteFocus === 'game')}
             aria-current={isSelected ? 'true' : undefined}
         >
             <div className="game-details">
@@ -38,36 +49,14 @@ export default function GameCard({
                         ))}
                     </ul>
                 )}
-                {game.achievements !== undefined && game.achievements.length > 0 && (
-                    <details className="achievement-list">
-                        <summary>Succès ({game.achievements.length})</summary>
-                        <ul>
-                            {game.achievements.map((achievement) => (
-                                <li key={achievement.id}>
-                                    <strong>{achievement.name}</strong> — {achievement.description}
-                                </li>
-                            ))}
-                        </ul>
-                    </details>
-                )}
-                {status === 'signedIn' && (
-                    <>
-                        <button
-                            type="button"
-                            className="game-card-link"
-                            aria-haspopup="dialog"
-                            aria-label={`Voir le classement de ${game.name}`}
-                            onClick={() => setLeaderboardOpen(true)}
-                        >
-                            Voir le classement
-                        </button>
-                        <LeaderboardDialog
-                            game={game}
-                            open={leaderboardOpen}
-                            onClose={() => setLeaderboardOpen(false)}
-                        />
-                    </>
-                )}
+                <GameCardActions
+                    game={game}
+                    remoteFocus={isSelected ? remoteFocus : null}
+                    panel={panel}
+                    onPanelChange={onPanelChange}
+                    favorite={favorite}
+                    signedIn={status === 'signedIn'}
+                />
             </div>
         </li>
     );

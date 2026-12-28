@@ -6,6 +6,7 @@ import {
     actionErrorMessage,
     dpadButtons,
     joinRefusalMessage,
+    okButtonLabel,
     playerAlreadyConnected,
     playerLinkedToOtherAccount,
 } from '../../../src/controller/logic/controllerUi';
@@ -112,5 +113,14 @@ describe('dpadButtons', () => {
             'up',
         ]);
         expect(dpadButtons.every((button) => button.label.length > 0)).toBe(true);
+    });
+});
+
+describe('okButtonLabel', () => {
+    it('names what OK does on the focused element', () => {
+        expect(okButtonLabel('game', false)).toBe('OK — Lancer le jeu');
+        expect(okButtonLabel('leaderboard', false)).toBe('OK — Voir le classement');
+        expect(okButtonLabel('favorite', false)).toBe('OK — Ajouter ou retirer des favoris');
+        expect(okButtonLabel('game', true)).toBe('Lancement…');
     });
 });

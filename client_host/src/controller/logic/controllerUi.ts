@@ -1,5 +1,5 @@
 import { PanicControlError } from 'sdk';
-import type { Direction, GameManifest } from 'sdk';
+import type { CatalogueFocus, Direction, GameManifest } from 'sdk';
 
 export const playerAlreadyConnected = 'This player is already connected.';
 export const accountAlreadyInRoom = 'This account is already in the room.';
@@ -25,6 +25,22 @@ export const dpadButtons: { direction: Direction; label: string; glyph: string }
     { direction: 'right', label: 'Droite', glyph: '▶' },
     { direction: 'down', label: 'Bas', glyph: '▼' },
 ];
+
+const okLabels: Record<CatalogueFocus, string> = {
+    game: 'OK — Lancer le jeu',
+    achievements: 'OK — Afficher les succès',
+    favorite: 'OK — Ajouter ou retirer des favoris',
+    leaderboard: 'OK — Voir le classement',
+};
+
+// Label of the host's OK button: it acts on the element focused in the selected card.
+export function okButtonLabel(focus: CatalogueFocus, pending: boolean): string {
+    if (pending) {
+        return 'Lancement…';
+    }
+
+    return okLabels[focus];
+}
 
 function playerNoun(n: number): string {
     return n > 1 ? 'joueurs' : 'joueur';

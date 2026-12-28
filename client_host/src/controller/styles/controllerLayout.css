@@ -379,6 +379,13 @@ button:disabled {
     text-align: center;
 }
 
+.dpad-help {
+    margin: 0;
+    font-size: 0.875rem;
+    text-align: center;
+    color: var(--controller-text);
+}
+
 .dpad {
     display: grid;
     grid-template-columns: repeat(3, 4rem);

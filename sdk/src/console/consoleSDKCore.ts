@@ -1,6 +1,6 @@
+import type { CatalogueSelectionEvent } from 'common/catalogue';
 import { ClientEvents, ServerEvents } from 'common/events';
 import type { ControllerLayout } from 'common/controllerLayout';
-import type { GameInfo } from 'common/gameManifest';
 import type { EndGamePayload } from 'common/gameResults';
 import type { GameStopReason, StopGamePayload } from 'common/gameStop';
 import { selectChannel, type SocketFactory } from '../channels/channelFactory.js';
@@ -39,17 +39,14 @@ export class ConsoleSDKCore<
         this.channel.on(ClientEvents.catalogue, (state: CatalogueState) => {
             this.currentCatalogue = resolveCatalogueUrls(state, this.serverUrl);
         });
-        this.channel.on(
-            ClientEvents.catalogueSelection,
-            (data: { selectedGame: GameInfo | null }) => {
-                if (this.currentCatalogue) {
-                    this.currentCatalogue = {
-                        ...this.currentCatalogue,
-                        selectedGameId: data.selectedGame?.id ?? null,
-                    };
-                }
-            },
-        );
+        this.channel.on(ClientEvents.catalogueSelection, (data: CatalogueSelectionEvent) => {
+            if (this.currentCatalogue) {
+                this.currentCatalogue = {
+                    ...this.currentCatalogue,
+                    selectedGameId: data.selectedGame?.id ?? null,
+                };
+            }
+        });
     }
 
     /** The games available and the one selected, `null` until the server sent them. */

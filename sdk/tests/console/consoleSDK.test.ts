@@ -107,6 +107,41 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+describe('ConsoleSDK catalogue remote', () => {
+    it('setAccountSignedIn sends the account state', () => {
+        const sdk = create();
+
+        sdk.setAccountSignedIn(true);
+
+        expect(socket.sent).toContainEqual(['set_console_account', { signedIn: true }]);
+    });
+
+    it('onCatalogueCommand passes the command relayed by the server', () => {
+        const sdk = create();
+        const received: unknown[] = [];
+        sdk.onCatalogueCommand((event) => received.push(event));
+
+        socket.receive('catalogue_command', {
+            command: 'activate',
+            gameId: 'g',
+            focus: 'favorite',
+        });
+
+        expect(received).toEqual([{ command: 'activate', gameId: 'g', focus: 'favorite' }]);
+    });
+
+    it('onCatalogueSelection passes the focus, the game when it is unknown', () => {
+        const sdk = create();
+        const focuses: string[] = [];
+        sdk.onCatalogueSelection((_game, focus) => focuses.push(focus));
+
+        socket.receive('catalogue_selection', { selectedGame: null, focus: 'achievements' });
+        socket.receive('catalogue_selection', { selectedGame: null });
+
+        expect(focuses).toEqual(['achievements', 'game']);
+    });
+});
+
 describe('ConsoleSDK requests', () => {
     it('sendToPlayer sends the payload and resolves on an accepted answer', async () => {
         const sdk = create();

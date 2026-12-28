@@ -74,7 +74,7 @@ describe('catalogue', () => {
         );
         const onOther = collect<[GameManifest | null]>((cb) => other.onCatalogueSelection(cb));
 
-        host.navigateCatalogue('down');
+        host.navigateCatalogue('right');
         await vi.waitFor(() => expect(onConsole.map(([game]) => game?.id)).toEqual(['party']));
         host.navigateCatalogue('right');
         host.navigateCatalogue('left');
@@ -94,8 +94,8 @@ describe('catalogue', () => {
             consoleSdk.onCatalogueSelection(cb),
         );
 
-        host.navigateCatalogue('up');
-        host.navigateCatalogue('down');
+        host.navigateCatalogue('left');
+        host.navigateCatalogue('right');
 
         await vi.waitFor(() => expect(onConsole.map(([game]) => game?.id)).toEqual(['party']));
     });
@@ -107,10 +107,10 @@ describe('catalogue', () => {
             consoleSdk.onCatalogueSelection(cb),
         );
 
-        other.navigateCatalogue('down');
+        other.navigateCatalogue('right');
         // Same socket, same order: once this answer is back, the navigation has been handled
         await codeOf(other.startGame());
-        host.navigateCatalogue('down');
+        host.navigateCatalogue('right');
 
         // If the first navigation had been accepted, the host would land on Zeta
         await vi.waitFor(() => expect(onConsole.map(([game]) => game?.id)).toEqual(['party']));
@@ -124,9 +124,9 @@ describe('catalogue', () => {
         const { socket } = await joinRaw(roomCode, 'Mario');
 
         socket.emit(ServerEvents.navigateCatalogue, { direction: 'sideways' });
-        socket.emit(ServerEvents.navigateCatalogue, 'down');
+        socket.emit(ServerEvents.navigateCatalogue, 'right');
         socket.emit(ServerEvents.navigateCatalogue);
-        socket.emit(ServerEvents.navigateCatalogue, { direction: 'down' });
+        socket.emit(ServerEvents.navigateCatalogue, { direction: 'right' });
 
         await vi.waitFor(() => expect(onConsole.map(([game]) => game?.id)).toEqual(['party']));
     });
@@ -139,9 +139,9 @@ describe('catalogue', () => {
         );
 
         await host.startGame();
-        host.navigateCatalogue('down');
+        host.navigateCatalogue('right');
         await host.stopGame();
-        host.navigateCatalogue('down');
+        host.navigateCatalogue('right');
 
         // Only the navigation made back in the lobby counts
         await vi.waitFor(() => expect(onConsole.map(([game]) => game?.id)).toEqual(['party']));

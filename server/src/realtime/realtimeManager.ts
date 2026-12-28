@@ -1,4 +1,5 @@
 import type { Server, Socket } from 'socket.io';
+import type { CatalogueSelectionEvent } from 'common/catalogue';
 import { ClientEvents } from 'common/events';
 import type { GameInfo } from 'common/gameManifest';
 import type { AccountsOptions } from '../accounts/accounts.types.js';
@@ -42,6 +43,14 @@ export class RealtimeManager {
             : (this.catalogue.get(room.selectedGameId) ?? null);
     }
 
+    selectionOf(room: Room): CatalogueSelectionEvent {
+        return { selectedGame: this.selectedGame(room), focus: room.catalogueFocus };
+    }
+
+    emitSelection(room: Room): void {
+        this.io.to(room.roomCode).emit(ClientEvents.catalogueSelection, this.selectionOf(room));
+    }
+
     emitPlayers(room: Room): void {
         this.io.to(room.roomSocketId).emit(ClientEvents.updatePlayers, room.getPlayersInfos());
     }
@@ -61,7 +70,7 @@ export class RealtimeManager {
 
     emitPlayerView(socket: Socket, room: Room, player: Player): void {
         if (room.phase !== 'playing' || !room.game) {
-            socket.emit(ClientEvents.catalogueSelection, { selectedGame: this.selectedGame(room) });
+            socket.emit(ClientEvents.catalogueSelection, this.selectionOf(room));
 
             return;
         }

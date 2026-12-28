@@ -1,5 +1,6 @@
 import type { ConsoleSDK } from 'sdk';
 import type { ConsoleEventHandlers } from '../console.types';
+import { focusAnnouncement } from './catalogueRemote';
 
 export function listenToConsole(sdk: ConsoleSDK, on: ConsoleEventHandlers): void {
     sdk.onConnect(() => {
@@ -15,14 +16,21 @@ export function listenToConsole(sdk: ConsoleSDK, on: ConsoleEventHandlers): void
         on.setGames(catalogue.games);
         on.setSelectedGameId(catalogue.selectedGameId);
     });
-    sdk.onCatalogueSelection((selectedGame) => {
+    sdk.onCatalogueSelection((selectedGame, focus) => {
         on.setSelectedGameId(selectedGame?.id ?? null);
+        on.setCatalogueFocus(focus);
         if (selectedGame) {
-            on.announce(`Jeu sélectionné : ${selectedGame.name}`);
+            on.announce(
+                focusAnnouncement(focus, selectedGame.name) ??
+                    `Jeu sélectionné : ${selectedGame.name}`,
+            );
         }
     });
     sdk.onGameStarted(on.gameStarted);
-    sdk.onGameStopped(on.gameStopped);
+    sdk.onGameStopped((reason) => {
+        on.setCatalogueFocus('game');
+        on.gameStopped(reason);
+    });
     sdk.onRoomClosed(on.roomClosed);
     sdk.onDisconnectedUser((playerId) => {
         on.setPlayers((prev) => prev.filter((player) => player.playerId !== playerId));
