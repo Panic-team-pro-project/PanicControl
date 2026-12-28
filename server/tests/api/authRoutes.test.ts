@@ -1,6 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { accountErrorMessages, AccountErrorCodes } from 'common/accounts';
+import { apiErrorMessages, ApiErrorCodes } from 'common/accounts';
 import bcrypt from 'bcryptjs';
 import { MongoClient, ObjectId, type Db } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
@@ -99,11 +99,11 @@ async function register(base: string, nickname = 'Luigi'): Promise<{ token: stri
     return (await res.json()) as { token: string };
 }
 
-async function expectError(res: Response, status: number, code: keyof typeof AccountErrorCodes) {
-    const value = AccountErrorCodes[code];
+async function expectError(res: Response, status: number, code: keyof typeof ApiErrorCodes) {
+    const value = ApiErrorCodes[code];
 
     expect(res.status).toBe(status);
-    expect(await res.json()).toEqual({ error: value, message: accountErrorMessages[value] });
+    expect(await res.json()).toEqual({ error: value, message: apiErrorMessages[value] });
 }
 
 describe('POST /register', () => {
@@ -197,8 +197,8 @@ describe('POST /login', () => {
         const wrongBody = await wrong.json();
         expect(wrongBody).toEqual(await unknown.json());
         expect(wrongBody).toEqual({
-            error: AccountErrorCodes.invalidCredentials,
-            message: accountErrorMessages.INVALID_CREDENTIALS,
+            error: ApiErrorCodes.invalidCredentials,
+            message: apiErrorMessages.INVALID_CREDENTIALS,
         });
     });
 

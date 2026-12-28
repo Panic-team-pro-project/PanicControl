@@ -1,4 +1,6 @@
-import type { AccountErrorCode } from './accounts.js';
+import type { ApiErrorCode, avatarIds } from './accounts.js';
+
+export type AvatarId = (typeof avatarIds)[number];
 
 export interface AccountUser {
     id: string;
@@ -12,10 +14,18 @@ export interface AuthResponse {
 }
 
 export interface MeResponse {
-    user: AccountUser & { createdAt: string };
+    user: AccountUser & { createdAt: string; avatar: AvatarId | null; favoriteGames: string[] };
 }
 
-export interface AccountErrorBody {
-    error: AccountErrorCode;
+export interface UpdateProfileBody {
+    avatar: AvatarId | null;
+}
+
+export interface DeleteAccountBody {
+    password: string;
+}
+
+export interface ApiErrorBody {
+    error: ApiErrorCode;
     message: string;
 }

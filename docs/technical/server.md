@@ -55,20 +55,28 @@ Account routes (JSON, only when MongoDB is reachable and `JWT_SECRET` is set; ot
 answers 503 `ACCOUNTS_UNAVAILABLE` and guest play is unaffected). Authenticated routes read
 `Authorization: Bearer <token>` (see the [data model](data-model.md#session-token-bearer)):
 
-| Route                     | Input                    | Success                                            | Errors                                                                                        |
-| ------------------------- | ------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `POST /api/auth/register` | `{ nickname, password }` | 201 `{ token, expiresAt, user: { id, nickname } }` | 400 `INVALID_PAYLOAD`, `INVALID_NICKNAME`, `INVALID_PASSWORD`; 409 `NICKNAME_TAKEN`; 429; 503 |
-| `POST /api/auth/login`    | `{ nickname, password }` | 200, same body as register                         | 400 `INVALID_PAYLOAD`; 401 `INVALID_CREDENTIALS`; 429; 503                                    |
-| `POST /api/auth/logout`   | Bearer token             | 204, every earlier token is rejected               | 401 `UNAUTHENTICATED`; 503                                                                    |
-| `GET /api/auth/me`        | Bearer token             | 200 `{ user: { id, nickname, createdAt } }`        | 401 `UNAUTHENTICATED`; 503                                                                    |
+| Route                                   | Input                                                | Success                                                                                          | Errors                                                                                        |
+| --------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `POST /api/auth/register`               | `{ nickname, password }`                             | 201 `{ token, expiresAt, user: { id, nickname } }`                                               | 400 `INVALID_PAYLOAD`, `INVALID_NICKNAME`, `INVALID_PASSWORD`; 409 `NICKNAME_TAKEN`; 429; 503 |
+| `POST /api/auth/login`                  | `{ nickname, password }`                             | 200, same body as register                                                                       | 400 `INVALID_PAYLOAD`; 401 `INVALID_CREDENTIALS`; 429; 503                                    |
+| `POST /api/auth/logout`                 | Bearer token                                         | 204, every earlier token is rejected                                                             | 401 `UNAUTHENTICATED`; 503                                                                    |
+| `GET /api/auth/me`                      | Bearer token                                         | 200 `{ user: { id, nickname, createdAt, avatar, favoriteGames } }` (`avatar` is an id or `null`) | 401 `UNAUTHENTICATED`; 503                                                                    |
+| `PATCH /api/auth/me`                    | Bearer token, `{ avatar: AvatarId \| null }` exactly | 200, same body as `GET /me`                                                                      | 400 `INVALID_PAYLOAD`, `INVALID_AVATAR`; 401; 503                                             |
+| `PUT /api/auth/me/favorites/:gameId`    | Bearer token                                         | 200, same body as `GET /me` (idempotent)                                                         | 401; 404 `UNKNOWN_GAME` (not in the catalogue); 503                                           |
+| `DELETE /api/auth/me/favorites/:gameId` | Bearer token                                         | 200, same body as `GET /me` (accepted even if the game left the catalogue)                       | 401; 503                                                                                      |
+| `DELETE /api/auth/me`                   | Bearer token, `{ password }` exactly                 | 204, account deleted, its tokens are rejected                                                    | 400 `INVALID_PAYLOAD`; 401; 403 `WRONG_PASSWORD`; 429; 503                                    |
 
-- Errors always have the body `{ error: CODE, message }` with a French message (`common/accounts`).
+Public catalogue list: `GET /api/games` answers 200 `{ games: [{ id, name }] }` sorted by name (no
+other manifest field). Any other `/api/*` path or method answers 404 `{ error: 'NOT_FOUND', message }`.
+
+- Errors always have the body `{ error: CODE, message }` with a French message; codes are `ApiErrorCodes` from `common/accounts`.
 - Passwords are hashed with bcrypt (cost 12) and are never returned or logged. A password needs 8
   characters or more, a letter, a digit, and at most 72 bytes.
 - Register and login are limited per IP (`AUTH_RATE_LIMIT_MAX` requests per
   `AUTH_RATE_LIMIT_WINDOW_MS`), then answer 429 `TOO_MANY_REQUESTS`.
 - The body is limited to 1 kB; a malformed or oversized body gives 400 `INVALID_PAYLOAD`.
-- CORS on `/api/auth` uses `CORS_ORIGIN` and allows the `Authorization` header.
+- CORS on `/api/auth` uses `CORS_ORIGIN`, allows the `Authorization` header and the methods GET, POST, PATCH, PUT, DELETE.
+- Account deletion shares the login rate limiter.
 
 Game files:
 

@@ -1,4 +1,4 @@
-import { AccountErrorCodes } from 'common/accounts';
+import { ApiErrorCodes } from 'common/accounts';
 import { describe, expect, it } from 'vitest';
 import { parseLogin, parseRegistration } from '../../src/accounts/credentials.js';
 
@@ -17,7 +17,7 @@ describe('parseRegistration', () => {
 
     it('rejects a body that is not a plain object', () => {
         for (const body of [null, undefined, [], 'text', 42]) {
-            expect(codeOf(parseRegistration(body))).toBe(AccountErrorCodes.invalidPayload);
+            expect(codeOf(parseRegistration(body))).toBe(ApiErrorCodes.invalidPayload);
         }
     });
 
@@ -26,7 +26,7 @@ describe('parseRegistration', () => {
 
         for (const nickname of nicknames) {
             expect(codeOf(parseRegistration({ nickname, password }))).toBe(
-                AccountErrorCodes.invalidNickname,
+                ApiErrorCodes.invalidNickname,
             );
         }
     });
@@ -36,7 +36,7 @@ describe('parseRegistration', () => {
 
         for (const value of passwords) {
             expect(codeOf(parseRegistration({ nickname: 'Luigi', password: value }))).toBe(
-                AccountErrorCodes.invalidPassword,
+                ApiErrorCodes.invalidPassword,
             );
         }
     });
@@ -69,7 +69,7 @@ describe('parseLogin', () => {
         ];
 
         for (const body of bodies) {
-            expect(codeOf(parseLogin(body))).toBe(AccountErrorCodes.invalidPayload);
+            expect(codeOf(parseLogin(body))).toBe(ApiErrorCodes.invalidPayload);
         }
     });
 });

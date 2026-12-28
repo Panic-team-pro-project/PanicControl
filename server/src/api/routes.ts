@@ -1,3 +1,4 @@
+import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import type { AccountsOptions } from '../accounts/accounts.types.js';
 import {
@@ -9,7 +10,9 @@ import {
 } from '../config.js';
 import type { Catalogue } from '../games/catalogue.js';
 import { setupAuthRoutes } from './authRoutes.js';
+import { setupCatalogueRoutes } from './catalogueRoutes.js';
 import { setupGameFileRoutes } from './gameFiles.js';
+import { notFoundHandler } from './httpErrors.js';
 
 export function setupRoutes(app: Express): void {
     app.get('/', (req: Request, res: Response) => {
@@ -34,6 +37,9 @@ export function createApp(options: {
     const app = express();
     setupRoutes(app);
     setupGameFileRoutes(app, options);
-    setupAuthRoutes(app, options.accounts ?? disabledAccounts);
+    const accounts = options.accounts ?? disabledAccounts;
+    setupAuthRoutes(app, accounts, options.catalogue);
+    setupCatalogueRoutes(app, options.catalogue, accounts.corsOrigin);
+    app.use('/api', cors({ origin: accounts.corsOrigin }), notFoundHandler);
     return app;
 }

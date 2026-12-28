@@ -1,17 +1,8 @@
-import { AccountErrorCodes, accountErrorMessages } from 'common/accounts';
-import type { AccountErrorBody, AccountErrorCode } from 'common/accounts';
+import { ApiErrorCodes } from 'common/accounts';
 import cors from 'cors';
-import express, {
-    type Express,
-    type NextFunction,
-    type Request,
-    type RequestHandler,
-    type Response,
-} from 'express';
+import express, { type Express, type RequestHandler, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import type { Db } from 'mongodb';
 import {
-    authenticate,
     loginAccount,
     logoutAccount,
     registerAccount,
@@ -19,25 +10,12 @@ import {
 } from '../accounts/accountService.js';
 import type { AccountsOptions, AuthResult } from '../accounts/accounts.types.js';
 import { parseLogin, parseRegistration } from '../accounts/credentials.js';
+import type { Catalogue } from '../games/catalogue.js';
+import { requireSession, withAccounts } from './accountGuard.js';
+import { jsonErrorHandler, sendError } from './httpErrors.js';
+import { registerProfileRoutes } from './profileRoutes.js';
 
 const authPath = '/api/auth';
-
-const statusByCode: Record<AccountErrorCode, number> = {
-    [AccountErrorCodes.invalidPayload]: 400,
-    [AccountErrorCodes.invalidNickname]: 400,
-    [AccountErrorCodes.invalidPassword]: 400,
-    [AccountErrorCodes.nicknameTaken]: 409,
-    [AccountErrorCodes.invalidCredentials]: 401,
-    [AccountErrorCodes.unauthenticated]: 401,
-    [AccountErrorCodes.tooManyRequests]: 429,
-    [AccountErrorCodes.accountsUnavailable]: 503,
-    [AccountErrorCodes.internalError]: 500,
-};
-
-function sendError(res: Response, code: AccountErrorCode): void {
-    const body: AccountErrorBody = { error: code, message: accountErrorMessages[code] };
-    res.status(statusByCode[code]).json(body);
-}
 
 function sendAuthResult(res: Response, result: AuthResult, successStatus: number): void {
     if (!result.ok) {
@@ -53,43 +31,15 @@ function createLimiter(options: AccountsOptions): RequestHandler {
         limit: options.rateLimit.limit,
         standardHeaders: 'draft-7',
         legacyHeaders: false,
-        handler: (_req, res) => sendError(res, AccountErrorCodes.tooManyRequests),
+        handler: (_req, res) => sendError(res, ApiErrorCodes.tooManyRequests),
     });
 }
 
-type AccountHandler = (req: Request, res: Response, db: Db, secret: string) => Promise<void>;
-
-function withAccounts(options: AccountsOptions, handler: AccountHandler): RequestHandler {
-    return (req, res, next) => {
-        const db = options.getDb();
-        if (!db || !options.jwtSecret) {
-            sendError(res, AccountErrorCodes.accountsUnavailable);
-            return;
-        }
-        handler(req, res, db, options.jwtSecret).catch(next);
-    };
-}
-
-function authErrorHandler(err: unknown, _req: Request, res: Response, next: NextFunction): void {
-    if (res.headersSent) {
-        next(err);
-        return;
-    }
-
-    const status = (err as { status?: unknown } | null)?.status;
-    if (typeof status === 'number' && status >= 400 && status < 500) {
-        sendError(res, AccountErrorCodes.invalidPayload);
-        return;
-    }
-
-    console.error(
-        'Erreur inattendue sur les routes de comptes :',
-        err instanceof Error ? err.message : 'inconnue',
-    );
-    sendError(res, AccountErrorCodes.internalError);
-}
-
-export function setupAuthRoutes(app: Express, options: AccountsOptions): void {
+export function setupAuthRoutes(
+    app: Express,
+    options: AccountsOptions,
+    catalogue: Catalogue,
+): void {
     const router = express.Router();
     const limiter = createLimiter(options);
 
@@ -97,7 +47,7 @@ export function setupAuthRoutes(app: Express, options: AccountsOptions): void {
         cors({
             origin: options.corsOrigin,
             allowedHeaders: ['Content-Type', 'Authorization'],
-            methods: ['GET', 'POST'],
+            methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
         }),
     );
     router.use(express.json({ limit: '1kb' }));
@@ -135,9 +85,8 @@ export function setupAuthRoutes(app: Express, options: AccountsOptions): void {
     router.post(
         '/logout',
         withAccounts(options, async (req, res, db, secret) => {
-            const session = await authenticate(options, db, secret, req.headers.authorization);
+            const session = await requireSession(options, db, secret, req, res);
             if (!session) {
-                sendError(res, AccountErrorCodes.unauthenticated);
                 return;
             }
             await logoutAccount(options, db, session);
@@ -148,15 +97,16 @@ export function setupAuthRoutes(app: Express, options: AccountsOptions): void {
     router.get(
         '/me',
         withAccounts(options, async (req, res, db, secret) => {
-            const session = await authenticate(options, db, secret, req.headers.authorization);
+            const session = await requireSession(options, db, secret, req, res);
             if (!session) {
-                sendError(res, AccountErrorCodes.unauthenticated);
                 return;
             }
             res.status(200).json(toMeResponse(session.user));
         }),
     );
 
-    router.use(authErrorHandler);
+    registerProfileRoutes(router, options, catalogue, limiter);
+
+    router.use(jsonErrorHandler);
     app.use(authPath, router);
 }

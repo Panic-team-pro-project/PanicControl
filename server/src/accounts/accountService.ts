@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { AccountErrorCodes } from 'common/accounts';
+import { ApiErrorCodes } from 'common/accounts';
 import type { MeResponse } from 'common/accounts';
 import { ObjectId, type Collection, type Db } from 'mongodb';
 import { usersCollectionName } from '../database/database.js';
@@ -91,7 +91,7 @@ export async function registerAccount(
         await users(db).insertOne(user);
     } catch (error) {
         if (isDuplicateKey(error)) {
-            return { ok: false, code: AccountErrorCodes.nicknameTaken };
+            return { ok: false, code: ApiErrorCodes.nicknameTaken };
         }
         throw error;
     }
@@ -115,7 +115,7 @@ export async function loginAccount(
     );
 
     if (!user || !matches) {
-        return { ok: false, code: AccountErrorCodes.invalidCredentials };
+        return { ok: false, code: ApiErrorCodes.invalidCredentials };
     }
 
     return startSession(options, secret, user);
@@ -168,6 +168,8 @@ export function toMeResponse(user: UserDocument): MeResponse {
             id: user._id.toHexString(),
             nickname: user.nickname,
             createdAt: user.createdAt.toISOString(),
+            avatar: user.avatar ?? null,
+            favoriteGames: user.favoriteGames,
         },
     };
 }

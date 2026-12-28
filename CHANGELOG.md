@@ -21,6 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Server: profile routes under `/api/auth/me` (preset avatar, favourite games, account deletion with password), public `GET /api/games`, JSON 404 for unknown `/api/*`; account error codes renamed `ApiErrorCodes`.
+- Web app: sign-up, sign-in and profile pages (avatar, favourite games, account deletion) at `/register`, `/login`, `/profile`.
 - Server: account registration, login and logout under `/api/auth` with bearer tokens (bcrypt passwords, 24 hour JWT, rate limited, disabled without `JWT_SECRET` or MongoDB), with `GET /api/auth/me`.
 - Settings: `JWT_SECRET`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`.
 - Server: MongoDB connection (`MONGO_URL`) with the `users` indexes, and a `mongo` service with a persistent volume in both Docker stacks.

@@ -1,4 +1,4 @@
-import { AccountErrorCodes } from 'common/accounts';
+import { ApiErrorCodes } from 'common/accounts';
 import { validatePlayerName } from '../moderation/pseudoFilter.js';
 import type { CredentialsResult } from './accounts.types.js';
 
@@ -20,15 +20,15 @@ function isValidPassword(password: string): boolean {
 
 export function parseRegistration(body: unknown): CredentialsResult {
     if (!isPlainObject(body)) {
-        return { ok: false, code: AccountErrorCodes.invalidPayload };
+        return { ok: false, code: ApiErrorCodes.invalidPayload };
     }
 
     const { nickname, password } = body;
     if (typeof nickname !== 'string' || !validatePlayerName(nickname)) {
-        return { ok: false, code: AccountErrorCodes.invalidNickname };
+        return { ok: false, code: ApiErrorCodes.invalidNickname };
     }
     if (typeof password !== 'string' || !isValidPassword(password)) {
-        return { ok: false, code: AccountErrorCodes.invalidPassword };
+        return { ok: false, code: ApiErrorCodes.invalidPassword };
     }
 
     return { ok: true, credentials: { nickname: nickname.trim(), password } };
@@ -36,7 +36,7 @@ export function parseRegistration(body: unknown): CredentialsResult {
 
 export function parseLogin(body: unknown): CredentialsResult {
     if (!isPlainObject(body)) {
-        return { ok: false, code: AccountErrorCodes.invalidPayload };
+        return { ok: false, code: ApiErrorCodes.invalidPayload };
     }
 
     const { nickname, password } = body;
@@ -47,7 +47,7 @@ export function parseLogin(body: unknown): CredentialsResult {
         password === '' ||
         Buffer.byteLength(password, 'utf8') > maxPasswordBytes
     ) {
-        return { ok: false, code: AccountErrorCodes.invalidPayload };
+        return { ok: false, code: ApiErrorCodes.invalidPayload };
     }
 
     return { ok: true, credentials: { nickname: nickname.trim(), password } };

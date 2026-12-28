@@ -18,3 +18,12 @@ export interface GameManifest {
 }
 
 export type GameInfo = GameManifest & { screenUrl: string };
+
+export interface GameSummary {
+    id: string;
+    name: string;
+}
+
+export interface GamesListResponse {
+    games: GameSummary[];
+}
