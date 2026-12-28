@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Coucou Panique</title>
+        <link rel="stylesheet" href="screen.css" />
+        <script type="module" src="screen.js"></script>
+    </head>
+    <body>
+        <main>
+            <h1>👋 Coucou Panique</h1>
+            <p id="status">Connexion à la console…</p>
+
+            <section class="last-wave" aria-label="Dernier coucou">
+                <p id="last-wave">—</p>
+            </section>
+
+            <section aria-labelledby="players-title">
+                <h2 id="players-title">Joueurs</h2>
+                <ul id="players" class="players"></ul>
+            </section>
+
+            <!-- Announces each coucou to screen readers (throttled in screen.js) -->
+            <div id="announcer" class="sr-only" aria-live="polite"></div>
+        </main>
+    </body>
+</html>

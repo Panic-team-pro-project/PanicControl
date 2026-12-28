@@ -1,0 +1,24 @@
+{
+  "id": "coucou-panique",
+  "name": "Coucou Panique",
+  "version": "0.1.0",
+  "description": "Chaque joueur appuie pour dire coucou : l'écran salue qui a appuyé, et le premier à 20 coucous gagne. Le jeu d'exemple de PanicControl.",
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "durationMinutes": 5,
+  "controllerComponents": ["button"],
+  "accessibilityFeatures": ["noFlashing", "noVibration"],
+  "achievements": [
+    {
+      "id": "premier-coucou",
+      "name": "Premier coucou",
+      "description": "Dire coucou pour la première fois."
+    },
+    {
+      "id": "coucou-en-folie",
+      "name": "Coucou en folie",
+      "description": "Dire 10 coucous dans la même partie."
+    }
+  ],
+  "entry": { "screen": "screen.html" }
+}
