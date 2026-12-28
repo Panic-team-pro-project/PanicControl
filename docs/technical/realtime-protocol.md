@@ -54,6 +54,7 @@ the server): a game used an event it may not use (see [postMessage bridge](#post
 | `navigate_catalogue`    | host player            | lobby   | `{ direction }` up, down, left, right                                    | none (invalid is ignored)                                            | room gets `catalogue_selection` if the selection changed |
 | `start_game`            | host player            | lobby   | none                                                                     | ack                                                                  | room gets `game_started`; console gets `update_players`  |
 | `stop_game`             | host player or console | playing | `{ reason? }` (`stopped` by default; console only: `crashed`, `timeout`) | ack                                                                  | room gets `game_stopped`; console gets `update_players`  |
+| `end_game`              | console                | playing | `{ results: [{ playerId, won, score? }] }`                               | ack                                                                  | none (history and stats of signed-in players updated)    |
 | `send_action`           | connected player       | playing | `{ type, data? }`                                                        | none (invalid is dropped)                                            | console only: `player_action`                            |
 | `broadcast_message`     | console                | playing | `{ type, data? }`                                                        | none                                                                 | every player socket: `game_message` (`isPrivate: false`) |
 | `send_private_message`  | console                | playing | `{ playerId, type, data? }`                                              | ack                                                                  | that player only: `game_message` (`isPrivate: true`)     |
@@ -87,6 +88,10 @@ Details:
   `GAME_ALREADY_RUNNING`, `NO_GAME_SELECTED`, `NOT_ENOUGH_PLAYERS`, `TOO_MANY_PLAYERS`. The player count
   includes disconnected players still in their grace period.
 - **`stop_game`** can fail with `NOT_IN_ROOM`, `NOT_HOST` or `NO_GAME_RUNNING`.
+- **`end_game`** can fail with `NOT_IN_ROOM`, `NOT_CONSOLE`, `NO_GAME_RUNNING`, `INVALID_PAYLOAD` (bad
+  shape, `won` not a boolean, `score` not a finite number, duplicate `playerId`) or `PLAYER_NOT_FOUND`
+  (players in grace time count as present). On any error nothing is recorded. The game id comes from
+  the room. The game keeps running: each call is one match.
 - **`send_private_message`** can fail with `NOT_IN_ROOM`, `NOT_CONSOLE`, `NO_GAME_RUNNING`,
   `INVALID_PAYLOAD`, `PLAYER_NOT_FOUND`, `PLAYER_DISCONNECTED`.
 - **`set_player_role` / `set_player_status`** can fail with `NOT_IN_ROOM`, `NOT_CONSOLE`,
@@ -192,7 +197,7 @@ The `bridge:` prefix avoids collisions with socket events.
 ### Allowlist
 
 A game screen page may send only: `broadcast_message`, `send_private_message`, `set_player_role`,
-`set_player_status`, `ping_server`, `ping_player` and `bridge:ready` (`gameAllowedEvents`,
+`set_player_status`, `end_game`, `ping_server`, `ping_player` and `bridge:ready` (`gameAllowedEvents`,
 `isGameAllowedEvent`). `send_action` and `answer_ping` are controller-only and not allowed.
 Everything else (`create_room`, `reconnect_to_room`, and all controller events) is refused with
 `NOT_ALLOWED`. The platform enforces this, because the iframe can post without the SDK. The SDK also

@@ -8,7 +8,7 @@ import { MongoClient, type Db } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/api/routes.js';
-import { connectDatabase } from '../../src/database/database.js';
+import { connectDatabase, usersCollectionName } from '../../src/database/database.js';
 import { loadCatalogue } from '../../src/games/catalogueLoader.js';
 
 const secret = 's'.repeat(32);
@@ -126,6 +126,57 @@ describe('GET /me profile fields', () => {
 
         expect(user.avatar).toBeNull();
         expect(user.favoriteGames).toEqual([]);
+        expect(user.history).toEqual([]);
+        expect(user.stats).toEqual([]);
+    });
+
+    it('returns the recorded history and stats with ISO dates', async () => {
+        const db = await connectDatabase(url);
+        if (!db) {
+            throw new Error('connectDatabase returned null');
+        }
+        dbs.push(db);
+        const base = await start(db);
+        const token = await register(base);
+        const endedAt = new Date('2026-01-02T03:04:05.000Z');
+        await db.collection(usersCollectionName).updateOne(
+            { nickname: 'Luigi' },
+            {
+                $set: {
+                    history: [
+                        { gameId: 'party', endedAt, won: true, score: 9 },
+                        { gameId: 'duo', endedAt, won: false },
+                    ],
+                    stats: [
+                        {
+                            gameId: 'party',
+                            played: 2,
+                            wins: 1,
+                            bestScore: 9,
+                            lastPlayedAt: endedAt,
+                        },
+                        { gameId: 'duo', played: 1, wins: 0, lastPlayedAt: endedAt },
+                    ],
+                },
+            },
+        );
+
+        const user = await getMe(base, token);
+
+        expect(user.history).toEqual([
+            { gameId: 'party', endedAt: endedAt.toISOString(), won: true, score: 9 },
+            { gameId: 'duo', endedAt: endedAt.toISOString(), won: false },
+        ]);
+        expect(user.stats).toEqual([
+            {
+                gameId: 'party',
+                played: 2,
+                wins: 1,
+                bestScore: 9,
+                lastPlayedAt: endedAt.toISOString(),
+            },
+            { gameId: 'duo', played: 1, wins: 0, lastPlayedAt: endedAt.toISOString() },
+        ]);
     });
 });
 

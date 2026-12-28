@@ -1,6 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import { ClientEvents } from 'common/events';
 import type { GameInfo } from 'common/gameManifest';
+import type { AccountsOptions } from '../accounts/accounts.types.js';
 import type { Catalogue } from '../games/catalogue.js';
 import type { Player } from '../rooms/player.js';
 import type { Room } from '../rooms/room.js';
@@ -12,6 +13,7 @@ export class RealtimeManager {
         readonly io: Server,
         readonly rooms: RoomManager,
         readonly catalogue: Catalogue,
+        readonly accounts: AccountsOptions | undefined = undefined,
     ) {}
 
     identify(socket: Socket): Sender | undefined {

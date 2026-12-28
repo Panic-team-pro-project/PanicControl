@@ -4,6 +4,8 @@ import { UserRound } from 'lucide-react';
 import DeleteAccountDialog from './components/DeleteAccountDialog';
 import AvatarPicker from './components/AvatarPicker';
 import FavoriteGames from './components/FavoriteGames';
+import MatchHistory from './components/MatchHistory';
+import PlayerStats from './components/PlayerStats';
 import { useAccount } from './hooks/useAccount';
 import { useFocusHeading } from './hooks/useFocusHeading';
 import { useProfile } from './hooks/useProfile';
@@ -53,6 +55,10 @@ export default function ProfilePage(): JSX.Element | null {
                 disabled={profile.pending}
                 onToggle={(game, favorite) => void profile.toggleFavorite(game, favorite)}
             />
+            <h2>Statistics</h2>
+            <PlayerStats stats={user.stats} games={profile.games} />
+            <h2>Match history</h2>
+            <MatchHistory history={user.history} games={profile.games} />
             <div aria-live="polite" className="account-status">
                 {profile.message}
             </div>

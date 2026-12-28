@@ -3,6 +3,7 @@ import type {
     BridgeMessage,
     TrafficDirection,
     ControllerLayout,
+    EndGamePayload,
     GameManifest,
     PlayerListInfo,
     TrafficEntry,
@@ -14,6 +15,7 @@ export interface BridgeConsole {
     setPlayerRole(playerId: string, role: string | null): Promise<void>;
     setPlayerStatus(playerId: string, status: string | null): Promise<void>;
     setControllerLayout(layout: ControllerLayout, playerId?: string): Promise<void>;
+    endGame(payload: EndGamePayload): Promise<void>;
     measureServerLatency(timeoutMs?: number): Promise<number>;
     measureLatency(playerId: string, timeoutMs?: number): Promise<number>;
     onAnyAction(callback: (playerId: string, type: string, data: unknown) => void): () => void;

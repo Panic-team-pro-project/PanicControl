@@ -1,6 +1,7 @@
 import { ClientEvents, ServerEvents } from 'common/events';
 import type { ControllerLayout } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
+import type { EndGamePayload } from 'common/gameResults';
 import type { GameStopReason, StopGamePayload } from 'common/gameStop';
 import { selectChannel, type SocketFactory } from '../channels/channelFactory.js';
 import { BaseSDK } from '../shared/baseSDK.js';
@@ -173,6 +174,17 @@ export class ConsoleSDKCore<
      */
     stopGame(reason: GameStopReason = 'stopped'): Promise<void> {
         return this.channel.request(ServerEvents.stopGame, { reason } satisfies StopGamePayload);
+    }
+
+    /**
+     * Reports the results of the match. History and stats are recorded for signed-in players
+     * only; the game keeps running (no phase change) and can call this once per match. Console
+     * only: from inside a game iframe it goes through the platform bridge. Rejects with a
+     * `PanicControlError` (`NOT_IN_ROOM`, `NOT_CONSOLE`, `NO_GAME_RUNNING`, `INVALID_PAYLOAD`
+     * for a bad shape, a non-finite score or a duplicate `playerId`, `PLAYER_NOT_FOUND`).
+     */
+    endGame(payload: EndGamePayload): Promise<void> {
+        return this.channel.request(ServerEvents.endGame, payload);
     }
 
     /**

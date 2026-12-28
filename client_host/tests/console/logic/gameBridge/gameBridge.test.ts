@@ -34,6 +34,7 @@ function setup(callbacksOptions: Partial<GameBridgeOptions> = {}) {
         setPlayerRole: vi.fn().mockResolvedValue(undefined),
         setPlayerStatus: vi.fn().mockResolvedValue(undefined),
         setControllerLayout: vi.fn().mockResolvedValue(undefined),
+        endGame: vi.fn().mockResolvedValue(undefined),
         measureServerLatency: vi.fn().mockResolvedValue(5),
         measureLatency: vi.fn().mockResolvedValue(5),
         onAnyAction: vi.fn((cb) => {
@@ -289,6 +290,40 @@ describe('game bridge', () => {
             envelope('response', 'set_controller_layout', {
                 id: '24',
                 error: { code: 'NO_GAME_RUNNING', message: 'No game' },
+            }),
+            '*',
+        );
+    });
+
+    it('relays end_game with the parsed results and acknowledges it', async () => {
+        const t = setup();
+        const results = [
+            { playerId: 'p1', won: true, score: 12 },
+            { playerId: 'p2', won: false },
+        ];
+        t.send(envelope('request', 'end_game', { id: '30', payload: { results } }));
+        await t.flush();
+        expect(t.sdk.endGame).toHaveBeenCalledWith({ results });
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'end_game', { id: '30' }),
+            '*',
+        );
+    });
+
+    it('rejects an invalid end_game payload without relaying it', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'end_game', {
+                id: '31',
+                payload: { results: [{ playerId: 'p1', won: 'yes' }] },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.endGame).not.toHaveBeenCalled();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'end_game', {
+                id: '31',
+                error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
             }),
             '*',
         );

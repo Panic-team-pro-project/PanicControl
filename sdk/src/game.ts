@@ -20,6 +20,7 @@ export {
     type GameManifest,
 } from 'common/gameManifest';
 export { type Direction, directions } from 'common/controllerLayout';
+export type { EndGamePayload, GameResult } from 'common/gameResults';
 export type { PlayerListInfo } from './console/console.types.js';
 export type { ConsoleSDKOptions };
 export type { CatalogueState, MessageMap } from './shared/shared.types.js';

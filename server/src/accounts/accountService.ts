@@ -170,6 +170,19 @@ export function toMeResponse(user: UserDocument): MeResponse {
             createdAt: user.createdAt.toISOString(),
             avatar: user.avatar ?? null,
             favoriteGames: user.favoriteGames,
+            history: (user.history ?? []).map((entry) => ({
+                gameId: entry.gameId,
+                endedAt: entry.endedAt.toISOString(),
+                won: entry.won,
+                ...(entry.score === undefined ? {} : { score: entry.score }),
+            })),
+            stats: (user.stats ?? []).map((stats) => ({
+                gameId: stats.gameId,
+                played: stats.played,
+                wins: stats.wins,
+                ...(stats.bestScore === undefined ? {} : { bestScore: stats.bestScore }),
+                lastPlayedAt: stats.lastPlayedAt.toISOString(),
+            })),
         },
     };
 }

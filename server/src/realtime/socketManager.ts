@@ -8,6 +8,7 @@ import { registerConsoleHandlers } from './handlers/consoleHandlers.js';
 import { registerControllerLayoutHandlers } from './handlers/controllerLayoutHandlers.js';
 import { registerDisconnectHandlers } from './handlers/disconnectHandlers.js';
 import { registerGameHandlers } from './handlers/gameHandlers.js';
+import { registerGameResultHandlers } from './handlers/gameResultHandlers.js';
 import { registerJoinHandlers } from './handlers/joinHandlers.js';
 import { registerLatencyHandlers } from './handlers/latencyHandlers.js';
 import { registerMessageHandlers } from './handlers/messageHandlers.js';
@@ -25,6 +26,7 @@ const handlerGroups: RegisterHandlers[] = [
     registerMessageHandlers,
     registerPlayerLabelHandlers,
     registerControllerLayoutHandlers,
+    registerGameResultHandlers,
     registerLatencyHandlers,
 ];
 
@@ -32,7 +34,7 @@ export class SocketManager {
     private readonly realtime: RealtimeManager;
 
     constructor(io: Server, catalogue: Catalogue, accounts?: AccountsOptions) {
-        this.realtime = new RealtimeManager(io, new RoomManager(io), catalogue);
+        this.realtime = new RealtimeManager(io, new RoomManager(io), catalogue, accounts);
         registerAccountMiddleware(io, accounts);
         io.on('connection', (socket: Socket) => {
             console.log(`🟢 Un client connecté : ${socket.id}`);

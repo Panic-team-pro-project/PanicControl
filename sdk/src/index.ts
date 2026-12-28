@@ -44,6 +44,7 @@ export {
 } from 'common/controllerLayout';
 
 export { type GameStopReason, gameStopReasons, isGameStopReason } from 'common/gameStop';
+export { type EndGamePayload, type GameResult, parseEndGamePayload } from 'common/gameResults';
 
 export {
     BridgeErrorCodes,

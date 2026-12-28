@@ -495,6 +495,30 @@ describe('ConsoleSDK stopGame and stop reason', () => {
         await expect(sdk.stopGame()).rejects.toMatchObject({ code: 'NO_GAME_RUNNING' });
     });
 
+    it('endGame sends the results and resolves on an ok ack', async () => {
+        const sdk = create();
+        const payload = {
+            results: [
+                { playerId: 'p1', won: true, score: 12 },
+                { playerId: 'p2', won: false },
+            ],
+        };
+
+        await expect(sdk.endGame(payload)).resolves.toBeUndefined();
+
+        expect(socket.requests).toEqual([['end_game', payload]]);
+    });
+
+    it('endGame rejects with the server code', async () => {
+        const sdk = create();
+        socket.ack = { ok: false, error: { code: 'INVALID_PAYLOAD', message: 'Bad results' } };
+
+        const error = await sdk.endGame({ results: [] }).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(PanicControlError);
+        expect(error).toMatchObject({ code: 'INVALID_PAYLOAD' });
+    });
+
     it('onGameStopped receives the reason', () => {
         const sdk = create();
         const seen: string[] = [];

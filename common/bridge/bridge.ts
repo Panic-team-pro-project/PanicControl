@@ -28,6 +28,7 @@ export const gameAllowedEvents: ReadonlySet<string> = new Set<string>([
     ServerEvents.setPlayerRole,
     ServerEvents.setPlayerStatus,
     ServerEvents.setControllerLayout,
+    ServerEvents.endGame,
     ServerEvents.pingServer,
     ServerEvents.pingPlayer,
     BridgeEvents.ready,

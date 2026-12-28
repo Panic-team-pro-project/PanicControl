@@ -13,8 +13,29 @@ export interface AuthResponse {
     user: AccountUser;
 }
 
+export interface HistoryEntry {
+    gameId: string;
+    endedAt: string;
+    won: boolean;
+    score?: number;
+}
+
+export interface GameStats {
+    gameId: string;
+    played: number;
+    wins: number;
+    bestScore?: number;
+    lastPlayedAt: string;
+}
+
 export interface MeResponse {
-    user: AccountUser & { createdAt: string; avatar: AvatarId | null; favoriteGames: string[] };
+    user: AccountUser & {
+        createdAt: string;
+        avatar: AvatarId | null;
+        favoriteGames: string[];
+        history: HistoryEntry[];
+        stats: GameStats[];
+    };
 }
 
 export interface UpdateProfileBody {

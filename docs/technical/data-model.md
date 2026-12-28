@@ -152,8 +152,8 @@ short: `id`, `name`, `version`, `minPlayers`, `maxPlayers`, `durationMinutes`,
 
 ## Accounts (MongoDB)
 
-Target schema: only the collection and its indexes exist today; the fields are implemented by issues
-#84 to #89. Guests are never stored. The choice is explained in
+Account fields, history and stats are implemented (#84 to #87); achievements and leaderboards are
+still to come (#88, #89). Guests are never stored. The choice is explained in
 [ADR 0003](../adr/0003-account-storage-single-users-collection.md).
 
 ```mermaid

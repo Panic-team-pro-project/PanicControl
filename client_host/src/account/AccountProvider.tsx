@@ -62,7 +62,14 @@ export default function AccountProvider({ children }: { children: ReactNode }): 
             saveAccountSession(localStorage, { token: auth.token, expiresAt: auth.expiresAt });
             setSessionExpired(false);
             setToken(auth.token);
-            setUser({ ...auth.user, createdAt: '', avatar: null, favoriteGames: [] });
+            setUser({
+                ...auth.user,
+                createdAt: '',
+                avatar: null,
+                favoriteGames: [],
+                history: [],
+                stats: [],
+            });
             setStatus('signedIn');
             // Complete profile (avatar, favourites) is fetched right after the sign-in.
             api.me(auth.token)

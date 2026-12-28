@@ -228,6 +228,56 @@
     background: rgba(0, 0, 0, 0.75);
 }
 
+.stats-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+}
+
+.stats-summary > div {
+    padding: 0.75rem;
+    border: 1px solid var(--host-border, rgba(163, 255, 79, 0.18));
+    border-radius: 0.5rem;
+}
+
+.stats-summary dt {
+    font-size: 0.875rem;
+}
+
+.stats-summary dd {
+    margin: 0.25rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.account-table-scroll {
+    overflow-x: auto;
+}
+
+.account-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.account-table caption {
+    padding: 0.5rem 0;
+    text-align: left;
+    font-weight: 700;
+}
+
+.account-table th,
+.account-table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--host-border, rgba(163, 255, 79, 0.18));
+    text-align: left;
+}
+
+.account-table th.account-num,
+.account-table td.account-num {
+    text-align: right;
+}
+
 .account-page :focus-visible,
 .account-dialog :focus-visible {
     outline: 3px solid #ffffff;

@@ -36,3 +36,10 @@ export interface AccountContextValue {
     updateUser: (me: MeResponse) => void;
     forget: (reason?: 'expired') => void;
 }
+
+export interface StatsSummary {
+    played: number;
+    wins: number;
+    winRate: number | null;
+    mostPlayedGameId: string | null;
+}

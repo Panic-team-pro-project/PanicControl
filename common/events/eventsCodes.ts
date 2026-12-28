@@ -45,6 +45,7 @@ export const ServerEvents = {
     setPlayerRole: 'set_player_role',
     setPlayerStatus: 'set_player_status',
     setControllerLayout: 'set_controller_layout',
+    endGame: 'end_game',
 
     // latency (developer mode)
     pingServer: 'ping_server',

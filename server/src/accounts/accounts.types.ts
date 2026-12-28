@@ -1,6 +1,27 @@
 import type { ObjectId, Db } from 'mongodb';
 import type { ApiErrorCode, AuthResponse, AvatarId } from 'common/accounts';
 
+export interface HistoryEntryDocument {
+    gameId: string;
+    endedAt: Date;
+    won: boolean;
+    score?: number;
+}
+
+export interface GameStatsDocument {
+    gameId: string;
+    played: number;
+    wins: number;
+    bestScore?: number;
+    lastPlayedAt: Date;
+}
+
+export interface MatchRecord {
+    userId: string;
+    won: boolean;
+    score?: number;
+}
+
 export interface UserDocument {
     _id: ObjectId;
     nickname: string;
@@ -8,8 +29,8 @@ export interface UserDocument {
     sessionVersion: number;
     avatar?: AvatarId | null;
     favoriteGames: string[];
-    history: unknown[];
-    stats: unknown[];
+    history: HistoryEntryDocument[];
+    stats: GameStatsDocument[];
     achievements: string[];
     createdAt: Date;
     updatedAt: Date;

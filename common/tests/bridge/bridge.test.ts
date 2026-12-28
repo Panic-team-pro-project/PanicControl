@@ -13,6 +13,11 @@ describe('isGameAllowedEvent', () => {
         expect(isGameAllowedEvent(ServerEvents.setControllerLayout)).toBe(true);
     });
 
+    it('allows the end of game event', () => {
+        expect(isGameAllowedEvent(ServerEvents.endGame)).toBe(true);
+        expect(isGameAllowedEvent('end_game')).toBe(true);
+    });
+
     it('refuses platform events', () => {
         const refused = [
             'create_room',

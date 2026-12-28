@@ -14,6 +14,29 @@ export interface ProfileState {
     toggleFavorite: (game: { id: string; name: string }, favorite: boolean) => Promise<void>;
 }
 
+function useRefreshProfile(): void {
+    const { api, token, updateUser } = useAccount();
+
+    useEffect(() => {
+        if (token === null) {
+            return undefined;
+        }
+
+        let cancelled = false;
+        api.me(token)
+            .then((me) => {
+                if (!cancelled) {
+                    updateUser(me);
+                }
+            })
+            .catch(() => undefined);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [api, token, updateUser]);
+}
+
 export function useProfile(): ProfileState {
     const { api, token, forget, updateUser } = useAccount();
     const [games, setGames] = useState<GameSummary[] | null>(null);
@@ -21,6 +44,8 @@ export function useProfile(): ProfileState {
     const [pending, setPending] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState<string | null>(null);
+
+    useRefreshProfile();
 
     useEffect(() => {
         let cancelled = false;
