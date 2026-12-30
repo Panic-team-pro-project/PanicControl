@@ -5,6 +5,8 @@ import {
     isPlainObject,
     isStringOrNull,
     parseControllerLayout,
+    parseEndGamePayload,
+    parseUnlockAchievementPayload,
 } from 'sdk';
 import type { BridgeMessage } from 'sdk';
 import type {
@@ -43,6 +45,18 @@ const handlers: Readonly<Record<string, RequestHandler>> = {
         }
 
         return isNonEmptyString(playerId) ? () => sdk.setControllerLayout(layout, playerId) : null;
+    },
+    [ServerEvents.endGame]: (payload, sdk) => {
+        const parsed = parseEndGamePayload(payload);
+
+        return parsed === null ? null : () => sdk.endGame(parsed);
+    },
+    [ServerEvents.unlockAchievement]: (payload, sdk) => {
+        const parsed = parseUnlockAchievementPayload(payload);
+
+        return parsed === null
+            ? null
+            : () => sdk.unlockAchievement(parsed.playerId, parsed.achievementId);
     },
     [ServerEvents.pingPlayer]: ({ playerId, pingId }, sdk, send) =>
         isNonEmptyString(playerId) && typeof pingId === 'number'

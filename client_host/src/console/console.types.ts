@@ -1,5 +1,13 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { ConsoleSDK, GameInfo, GameManifest, GameStopReason, PlayerListInfo } from 'sdk';
+import type {
+    CatalogueCommandEvent,
+    CatalogueFocus,
+    ConsoleSDK,
+    GameInfo,
+    GameManifest,
+    GameStopReason,
+    PlayerListInfo,
+} from 'sdk';
 import type { GameFailureReason } from './logic/gameWatchdog.types';
 
 export interface RunningGame {
@@ -14,6 +22,8 @@ export interface ConsoleSession {
     playersRef: RefObject<PlayerListInfo[]>;
     games: GameManifest[];
     selectedGameId: string | null;
+    catalogueFocus: CatalogueFocus;
+    onCatalogueCommand: (callback: (event: CatalogueCommandEvent) => void) => () => void;
     running: RunningGame | null;
     isReconnecting: boolean;
     announcement: string;
@@ -48,6 +58,7 @@ export interface CatalogueSetters {
     setConnected: (connected: boolean) => void;
     setGames: (games: GameManifest[]) => void;
     setSelectedGameId: (id: string | null) => void;
+    setCatalogueFocus: (focus: CatalogueFocus) => void;
     setIsReconnecting: (reconnecting: boolean) => void;
 }
 
@@ -58,7 +69,22 @@ export interface ConsoleEventHandlers {
     setPlayers: Dispatch<SetStateAction<PlayerListInfo[]>>;
     setGames: (games: GameManifest[]) => void;
     setSelectedGameId: (id: string | null) => void;
+    setCatalogueFocus: (focus: CatalogueFocus) => void;
     gameStarted: (game: GameInfo) => void;
     gameStopped: (reason: GameStopReason) => void;
     roomClosed: (message: string) => void;
+}
+
+export interface GameCardFavorite {
+    active: boolean;
+    pending: boolean;
+    onToggle: () => void;
+}
+
+export type CardPanel = 'achievements' | 'leaderboard';
+
+/** Panel open on a catalogue card, from the keyboard, the mouse or the host's controller. */
+export interface OpenCardPanel {
+    gameId: string;
+    panel: CardPanel;
 }

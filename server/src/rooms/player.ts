@@ -1,23 +1,20 @@
 import type { ControllerLayout } from 'common/controllerLayout';
+import type { PlayerAccount } from './room.types.js';
 
 export class Player {
-    socketId: string;
-    playerId: string;
-    name: string;
-    isConnected: boolean;
+    isConnected = true;
     disconnectTimer?: NodeJS.Timeout | undefined;
-    isHost: boolean;
     role: string | null = null;
     status: string | null = null;
     controllerLayout: ControllerLayout | null = null;
+    account: PlayerAccount | null = null;
 
-    constructor(socketId: string, playerId: string, name: string, isHost: boolean = false) {
-        this.socketId = socketId;
-        this.name = name;
-        this.playerId = playerId;
-        this.isConnected = true;
-        this.isHost = isHost;
-    }
+    constructor(
+        public socketId: string,
+        readonly playerId: string,
+        public name: string,
+        public isHost = false,
+    ) {}
 
     resetGameState(): void {
         this.role = null;

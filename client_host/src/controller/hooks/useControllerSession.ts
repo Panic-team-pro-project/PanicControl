@@ -3,10 +3,12 @@ import { ControllerSDK } from 'sdk';
 import { sdkDebug, serverUrl } from '../../config';
 import { errorMessage } from '../../shared/logic/errorMessage';
 import { forgetPlayerId, loadPlayerId, savePlayerId } from '../../shared/logic/savedSession';
-import { playerAlreadyConnected } from '../logic/controllerUi';
-import type { ControllerSession } from '../controller.types';
+import { joinRefusalMessage, playerAlreadyConnected } from '../logic/controllerUi';
+import type { ControllerSession, JoinIdentity } from '../controller.types';
 
-export function useControllerSession(): ControllerSession {
+export function useControllerSession(
+    identity: Pick<JoinIdentity, 'mode' | 'token'>,
+): ControllerSession {
     const sdkRef = useRef<ControllerSDK | null>(null);
     const [connected, setConnected] = useState(false);
     const [joinedSdk, setJoinedSdk] = useState<ControllerSDK | null>(null);
@@ -14,8 +16,14 @@ export function useControllerSession(): ControllerSession {
     const [feedback, setFeedback] = useState('En attente de connexion...');
     const [joining, setJoining] = useState(false);
 
+    const { mode, token } = identity;
+
     useEffect(() => {
-        const sdk = new ControllerSDK({ serverUrl, debug: sdkDebug });
+        if (mode === 'pending') {
+            return undefined;
+        }
+
+        const sdk = new ControllerSDK({ serverUrl, debug: sdkDebug, ...(token ? { token } : {}) });
         sdkRef.current = sdk;
 
         sdk.onConnect(() => {
@@ -36,9 +44,10 @@ export function useControllerSession(): ControllerSession {
 
         return () => {
             sdk.disconnect();
+            setConnected(false);
             sdkRef.current = null;
         };
-    }, []);
+    }, [mode, token]);
 
     async function join(code: string, name: string): Promise<boolean> {
         setError('');
@@ -62,15 +71,17 @@ export function useControllerSession(): ControllerSession {
             setFeedback('Manette prête !');
             return true;
         } catch (err) {
+            const refusal = joinRefusalMessage(err);
+
             if (err instanceof Error && err.message === playerAlreadyConnected) {
-                setError('Ta place est encore active. Réessaie dans quelques secondes.');
+                setError(refusal ?? '');
                 return false;
             }
             if (savedPlayerId) {
                 forgetPlayerId();
             }
 
-            setError(errorMessage(err, 'Impossible de rejoindre le salon.'));
+            setError(refusal ?? errorMessage(err, 'Impossible de rejoindre le salon.'));
             return false;
         } finally {
             setJoining(false);

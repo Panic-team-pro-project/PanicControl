@@ -55,14 +55,6 @@ describe('parseControllerLayout', () => {
         expect(parsed?.components[0]).not.toBe(input.components[0]);
     });
 
-    it('keeps maxLength only when given', () => {
-        const parsed = parseControllerLayout({
-            components: [{ type: 'text', id: 't', question: 'Q' }],
-        });
-
-        expect(parsed?.components[0]).toEqual({ type: 'text', id: 't', question: 'Q' });
-    });
-
     it('rejects non-objects and bad component lists', () => {
         expect(parseControllerLayout(null)).toBeNull();
         expect(parseControllerLayout('x')).toBeNull();

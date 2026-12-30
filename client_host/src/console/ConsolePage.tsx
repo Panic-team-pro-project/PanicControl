@@ -55,6 +55,8 @@ export default function Console(): JSX.Element {
                 catalogueTitleRef={catalogueTitleRef}
                 games={session.games}
                 selectedGameId={session.selectedGameId}
+                catalogueFocus={session.catalogueFocus}
+                onCatalogueCommand={session.onCatalogueCommand}
                 connectedCount={connectedCount}
                 stopNotice={session.stopNotice}
             />

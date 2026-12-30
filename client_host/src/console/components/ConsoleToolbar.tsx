@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import type { PlayerListInfo } from 'sdk';
 import ConnectionStatus from '../../shared/components/ConnectionStatus';
 import HostLogo from '../../shared/components/HostLogo';
+import { avatarImageUrl } from '../../account/logic/avatars';
 import { useFullscreen } from '../../shared/logic/fullscreen';
 
 interface ConsoleToolbarProps {
@@ -71,6 +72,15 @@ export default function ConsoleToolbar({
 function PlayerChip({ player }: { player: PlayerListInfo }): JSX.Element {
     return (
         <li className="player-chip">
+            {player.avatar !== null && (
+                <img
+                    className="player-chip-avatar"
+                    src={avatarImageUrl(player.avatar)}
+                    alt=""
+                    width={28}
+                    height={28}
+                />
+            )}
             <strong>{player.name}</strong>
             {player.isHost && <span className="host-crown">👑 Hôte</span>}
             <span

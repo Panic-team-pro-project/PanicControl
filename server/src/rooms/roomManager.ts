@@ -5,25 +5,17 @@ import { generateRoomCode } from './ids.js';
 import { Room } from './room.js';
 
 export class RoomManager {
-    private rooms = new Map<string, Room>();
-    private cleanupInterval: NodeJS.Timeout;
-    private io: Server;
+    private readonly rooms = new Map<string, Room>();
 
-    constructor(io: Server) {
-        this.io = io;
-        this.cleanupInterval = setInterval(() => {
-            this.cleanInactiveRooms(roomInactivityMs);
-        }, roomCleanupIntervalMs);
+    constructor(private readonly io: Server) {
+        setInterval(() => this.cleanInactiveRooms(), roomCleanupIntervalMs);
     }
 
-    private cleanInactiveRooms(inactivityThreshold: number): void {
+    private cleanInactiveRooms(): void {
         const now = Date.now();
-        for (const [roomCode, room] of this.rooms.entries()) {
-            if (now - room.lastActionTimestamp > inactivityThreshold) {
-                console.log(`Room ${roomCode} has been inactive for too long. Removing it.`);
-
+        for (const [roomCode, room] of this.rooms) {
+            if (now - room.lastActionTimestamp > roomInactivityMs) {
                 this.rooms.delete(roomCode);
-
                 this.io.to(roomCode).emit(ClientEvents.roomClosed, {
                     message: 'Room has been closed due to inactivity.',
                 });

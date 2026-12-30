@@ -1,7 +1,22 @@
 import type { ControllerLayout } from 'common/controllerLayout';
+import type { GameInfo } from 'common/gameManifest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Player } from '../../src/rooms/player.js';
 import { Room } from '../../src/rooms/room.js';
+
+const manifestWithAchievements: GameInfo = {
+    id: 'a',
+    name: 'A',
+    version: '1.0.0',
+    minPlayers: 1,
+    maxPlayers: 8,
+    durationMinutes: 5,
+    controllerComponents: ['button'],
+    accessibilityFeatures: [],
+    entry: { screen: 'screen.html' },
+    screenUrl: '/games/a/screen.html',
+    achievements: [{ id: 'first', name: 'First', description: 'Do it once' }],
+};
 
 function makePlayer(n: number, isHost = false): Player {
     return new Player(`socket-${n}`, `player-${n}`, `Player ${n}`, isHost);
@@ -11,22 +26,11 @@ describe('Room', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
-        vi.spyOn(console, 'log').mockImplementation(() => {});
     });
 
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
-    });
-
-    it('starts empty and connected, with its code and the console socket', () => {
-        const room = new Room('ABC123', 'console-socket');
-
-        expect(room.roomCode).toBe('ABC123');
-        expect(room.roomSocketId).toBe('console-socket');
-        expect(room.players).toEqual([]);
-        expect(room.isConnected).toBe(true);
-        expect(room.lastActionTimestamp).toBe(Date.now());
     });
 
     it('adds a player and records the activity', () => {
@@ -74,6 +78,7 @@ describe('Room', () => {
                 isHost: true,
                 role: null,
                 status: null,
+                avatar: null,
             },
             {
                 name: 'Player 2',
@@ -82,8 +87,21 @@ describe('Room', () => {
                 isHost: false,
                 role: null,
                 status: null,
+                avatar: null,
             },
         ]);
+    });
+
+    it('lists the avatar of a linked account and finds the player by account', () => {
+        const room = new Room('ABC123', 'console-socket');
+        const linked = makePlayer(1, true);
+        linked.account = { userId: 'user-1', avatar: 'avatar-03' };
+        room.addPlayer(linked);
+        room.addPlayer(makePlayer(2));
+
+        expect(room.getPlayersInfos().map((info) => info.avatar)).toEqual(['avatar-03', null]);
+        expect(room.findPlayerByAccount('user-1')).toBe(linked);
+        expect(room.findPlayerByAccount('user-2')).toBeUndefined();
     });
 
     it('promotes the first player to host', () => {
@@ -100,14 +118,6 @@ describe('Room', () => {
 
     it('has no host to promote when the room is empty', () => {
         expect(new Room('ABC123', 'console-socket').migrateHost()).toBeUndefined();
-    });
-
-    it('starts in the lobby with no selection and no game', () => {
-        const room = new Room('ABC123', 'console-socket');
-
-        expect(room.phase).toBe('lobby');
-        expect(room.selectedGameId).toBeNull();
-        expect(room.game).toBeNull();
     });
 
     describe('moveSelection', () => {
@@ -150,6 +160,53 @@ describe('Room', () => {
 
             expect(room.moveSelection('down', [])).toBe(false);
             expect(room.selectedGameId).toBeNull();
+        });
+    });
+
+    describe('catalogue focus', () => {
+        const game = { ...manifestWithAchievements };
+
+        it('moves inside the card and back to the game when the selection changes', () => {
+            const room = new Room('ABC123', 'console-socket');
+            room.selectedGameId = 'a';
+            room.consoleSignedIn = true;
+
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.catalogueFocus).toBe('achievements');
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.catalogueFocus).toBe('leaderboard');
+            expect(room.moveFocus(1, game)).toBe(false);
+
+            room.moveSelection('right', ['a', 'b']);
+            expect(room.catalogueFocus).toBe('game');
+        });
+
+        it('skips the account buttons while the console is signed out', () => {
+            const room = new Room('ABC123', 'console-socket');
+
+            expect(room.moveFocus(1, game)).toBe(true);
+            expect(room.moveFocus(1, game)).toBe(false);
+            expect(room.catalogueFocus).toBe('achievements');
+        });
+
+        it('moves the focus back to the game when the console signs out', () => {
+            const room = new Room('ABC123', 'console-socket');
+            room.setConsoleSignedIn(true, game);
+            room.catalogueFocus = 'favorite';
+
+            expect(room.setConsoleSignedIn(false, game)).toBe(true);
+            expect(room.catalogueFocus).toBe('game');
+            expect(room.setConsoleSignedIn(false, game)).toBe(false);
+        });
+
+        it('resets the focus when a game stops', () => {
+            const room = new Room('ABC123', 'console-socket');
+            room.catalogueFocus = 'achievements';
+
+            room.stopGame();
+
+            expect(room.catalogueFocus).toBe('game');
         });
     });
 

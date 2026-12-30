@@ -32,6 +32,7 @@ export function useControllerState(sdk: ControllerSDK): ControllerState {
     return {
         isHost: useSyncExternalStore(subscribe, () => sdk.isHost),
         selectedGame: useSyncExternalStore(subscribe, () => sdk.selectedGame),
+        catalogueFocus: useSyncExternalStore(subscribe, () => sdk.catalogueFocus),
         game: useSyncExternalStore(subscribe, () => sdk.game),
         role: useSyncExternalStore(subscribe, () => sdk.role),
         status: useSyncExternalStore(subscribe, () => sdk.status),

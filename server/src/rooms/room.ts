@@ -1,3 +1,4 @@
+import { catalogueFocusOptions, moveCatalogueFocus, type CatalogueFocus } from 'common/catalogue';
 import type { ControllerLayout, Direction } from 'common/controllerLayout';
 import type { GameInfo } from 'common/gameManifest';
 import { maxPlayersPerRoom } from '../config.js';
@@ -6,25 +7,22 @@ import type { PlayerInfo } from 'common/players';
 import type { RoomPhase } from './room.types.js';
 
 export class Room {
-    roomCode: string;
-    roomSocketId: string;
-    players: Player[];
-    lastActionTimestamp: number;
-    isConnected: boolean = true;
+    players: Player[] = [];
+    lastActionTimestamp = Date.now();
+    isConnected = true;
     disconnectTimer?: NodeJS.Timeout | undefined;
-    readonly maxPlayers: number;
     phase: RoomPhase = 'lobby';
     selectedGameId: string | null = null;
+    catalogueFocus: CatalogueFocus = 'game';
+    consoleSignedIn = false;
     game: GameInfo | null = null;
     controllerLayout: ControllerLayout | null = null;
 
-    constructor(roomCode: string, roomSocketId: string, maxPlayers: number = maxPlayersPerRoom) {
-        this.roomCode = roomCode;
-        this.roomSocketId = roomSocketId;
-        this.players = [];
-        this.lastActionTimestamp = Date.now();
-        this.maxPlayers = maxPlayers;
-    }
+    constructor(
+        readonly roomCode: string,
+        public roomSocketId: string,
+        readonly maxPlayers: number = maxPlayersPerRoom,
+    ) {}
 
     resetDisconnectTimer(): void {
         if (this.disconnectTimer) {
@@ -60,11 +58,16 @@ export class Room {
             isHost: player.isHost,
             role: player.role,
             status: player.status,
+            avatar: player.account?.avatar ?? null,
         }));
     }
 
     findPlayer(playerId: string): Player | undefined {
         return this.players.find((player) => player.playerId === playerId);
+    }
+
+    findPlayerByAccount(userId: string): Player | undefined {
+        return this.players.find((player) => player.account?.userId === userId);
     }
 
     moveSelection(direction: Direction, gameIds: string[]): boolean {
@@ -86,6 +89,30 @@ export class Room {
         }
 
         this.selectedGameId = next;
+        this.catalogueFocus = 'game';
+
+        return true;
+    }
+
+    /** Moves the focus inside the selected card; `false` when it stays where it was. */
+    moveFocus(step: -1 | 1, game: GameInfo | null): boolean {
+        const options = catalogueFocusOptions(game, this.consoleSignedIn);
+        const next = moveCatalogueFocus(options, this.catalogueFocus, step);
+        if (next === this.catalogueFocus) {
+            return false;
+        }
+        this.catalogueFocus = next;
+
+        return true;
+    }
+
+    /** Records whether the console is signed in; `true` when the focus had to move back. */
+    setConsoleSignedIn(signedIn: boolean, game: GameInfo | null): boolean {
+        this.consoleSignedIn = signedIn;
+        if (catalogueFocusOptions(game, signedIn).includes(this.catalogueFocus)) {
+            return false;
+        }
+        this.catalogueFocus = 'game';
 
         return true;
     }
@@ -93,6 +120,10 @@ export class Room {
     startGame(manifest: GameInfo): void {
         this.phase = 'playing';
         this.game = manifest;
+        this.resetGameState();
+    }
+
+    private resetGameState(): void {
         this.controllerLayout = null;
         this.players.forEach((player) => player.resetGameState());
         this.updateLastActionTimestamp();
@@ -100,10 +131,9 @@ export class Room {
 
     stopGame(): void {
         this.phase = 'lobby';
+        this.catalogueFocus = 'game';
         this.game = null;
-        this.controllerLayout = null;
-        this.players.forEach((player) => player.resetGameState());
-        this.updateLastActionTimestamp();
+        this.resetGameState();
     }
 
     layoutFor(player: Player): ControllerLayout | null {
@@ -119,11 +149,9 @@ export class Room {
 
     migrateHost(): Player | undefined {
         const newHost = this.players[0];
-        if (!newHost) {
-            console.log(`⚠️ Aucun joueur restant pour devenir l'hôte du salon ${this.roomCode}.`);
-            return undefined;
+        if (newHost) {
+            newHost.isHost = true;
         }
-        newHost.isHost = true;
 
         return newHost;
     }

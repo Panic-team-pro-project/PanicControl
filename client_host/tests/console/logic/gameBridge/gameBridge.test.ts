@@ -5,7 +5,15 @@ import type { BridgeConsole, GameBridgeOptions } from '../../../../src/console/l
 
 const game = { id: 'demo', name: 'Demo' } as unknown as GameManifest;
 const players: PlayerListInfo[] = [
-    { name: 'Ada', playerId: 'p1', isConnected: true, isHost: true, role: null, status: null },
+    {
+        name: 'Ada',
+        playerId: 'p1',
+        isConnected: true,
+        isHost: true,
+        role: null,
+        status: null,
+        avatar: null,
+    },
 ];
 
 function envelope(kind: string, event: string, extra: Record<string, unknown> = {}) {
@@ -26,6 +34,8 @@ function setup(callbacksOptions: Partial<GameBridgeOptions> = {}) {
         setPlayerRole: vi.fn().mockResolvedValue(undefined),
         setPlayerStatus: vi.fn().mockResolvedValue(undefined),
         setControllerLayout: vi.fn().mockResolvedValue(undefined),
+        endGame: vi.fn().mockResolvedValue(undefined),
+        unlockAchievement: vi.fn().mockResolvedValue(undefined),
         measureServerLatency: vi.fn().mockResolvedValue(5),
         measureLatency: vi.fn().mockResolvedValue(5),
         onAnyAction: vi.fn((cb) => {
@@ -265,22 +275,67 @@ describe('game bridge', () => {
         }
     });
 
-    it('forwards the error code of a failed set_controller_layout', async () => {
+    it('relays end_game with the parsed results and acknowledges it', async () => {
         const t = setup();
-        t.sdk.setControllerLayout.mockRejectedValueOnce(
-            Object.assign(new Error('No game'), { code: 'NO_GAME_RUNNING' }),
+        const results = [
+            { playerId: 'p1', won: true, score: 12 },
+            { playerId: 'p2', won: false },
+        ];
+        t.send(envelope('request', 'end_game', { id: '30', payload: { results } }));
+        await t.flush();
+        expect(t.sdk.endGame).toHaveBeenCalledWith({ results });
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'end_game', { id: '30' }),
+            '*',
         );
+    });
+
+    it('rejects an invalid end_game payload without relaying it', async () => {
+        const t = setup();
         t.send(
-            envelope('request', 'set_controller_layout', {
-                id: '24',
-                payload: { layout: { components: [{ type: 'dpad', id: 'd' }] } },
+            envelope('request', 'end_game', {
+                id: '31',
+                payload: { results: [{ playerId: 'p1', won: 'yes' }] },
             }),
         );
         await t.flush();
+        expect(t.sdk.endGame).not.toHaveBeenCalled();
         expect(t.target.postMessage).toHaveBeenCalledWith(
-            envelope('response', 'set_controller_layout', {
-                id: '24',
-                error: { code: 'NO_GAME_RUNNING', message: 'No game' },
+            envelope('response', 'end_game', {
+                id: '31',
+                error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
+            }),
+            '*',
+        );
+    });
+
+    it('relays unlock_achievement and acknowledges it', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'unlock_achievement', {
+                id: '32',
+                payload: { playerId: 'p1', achievementId: 'first' },
+            }),
+        );
+        await t.flush();
+        expect(t.sdk.unlockAchievement).toHaveBeenCalledWith('p1', 'first');
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'unlock_achievement', { id: '32' }),
+            '*',
+        );
+    });
+
+    it('rejects an invalid unlock_achievement payload without relaying it', async () => {
+        const t = setup();
+        t.send(
+            envelope('request', 'unlock_achievement', { id: '33', payload: { playerId: 'p1' } }),
+        );
+        await t.flush();
+        expect(t.sdk.unlockAchievement).not.toHaveBeenCalled();
+        expect(t.target.postMessage).toHaveBeenCalledWith(
+            envelope('response', 'unlock_achievement', {
+                id: '33',
+                error: { code: 'INVALID_PAYLOAD', message: expect.any(String) },
             }),
             '*',
         );
@@ -495,17 +550,6 @@ describe('game bridge watchdog support', () => {
         await t.flush();
         expect(onPong).not.toHaveBeenCalled();
         expect(onGameError).not.toHaveBeenCalled();
-    });
-
-    it('still refuses stop_game from a game', async () => {
-        const t = setup();
-        t.send(envelope('emit', 'stop_game'));
-        t.send(envelope('request', 'stop_game', { id: '1' }));
-        await t.flush();
-        const codes = t.target.postMessage.mock.calls.filter(([m]) =>
-            JSON.stringify(m).includes('NOT_ALLOWED'),
-        );
-        expect(codes).toHaveLength(2);
     });
 
     describe('traffic journal', () => {

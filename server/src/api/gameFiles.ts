@@ -9,7 +9,7 @@ export const gameCsp =
     "connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; " +
     "form-action 'none'";
 
-export interface GameFileRoutesOptions {
+interface GameFileRoutesOptions {
     catalogue: Catalogue;
     sdkBundlePath: string;
 }

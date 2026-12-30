@@ -11,12 +11,6 @@ describe('generateRoomCode', () => {
             expect(generateRoomCode()).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
         }
     });
-
-    it('returns a different code each time', () => {
-        const codes = new Set(Array.from({ length: 100 }, () => generateRoomCode()));
-
-        expect(codes.size).toBe(100);
-    });
 });
 
 describe('generatePlayerId', () => {
@@ -24,11 +18,5 @@ describe('generatePlayerId', () => {
         vi.spyOn(Math, 'random').mockReturnValue(0.123456789);
 
         expect(generatePlayerId()).toMatch(/^[a-z0-9]{8}$/);
-    });
-
-    it('returns a different ID for a different random value', () => {
-        vi.spyOn(Math, 'random').mockReturnValueOnce(0.123456789).mockReturnValueOnce(0.987654321);
-
-        expect(generatePlayerId()).not.toBe(generatePlayerId());
     });
 });

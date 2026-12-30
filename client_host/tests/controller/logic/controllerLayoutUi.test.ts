@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ControllerComponentSpec } from 'sdk';
 import {
-    layoutWaitingMessage,
     componentKey,
     componentLabel,
     layoutAnnouncement,
 } from '../../../src/controller/logic/controllerLayoutUi';
 
 describe('controllerLayoutUi', () => {
-    it("donne un message d'attente en français", () => {
-        expect(layoutWaitingMessage).toBe('En attente de la manette du jeu…');
-    });
-
     it('décrit chaque type de composant', () => {
         expect(componentLabel({ type: 'button', id: 'a', label: 'Coucou !' })).toBe(
             'bouton « Coucou ! »',

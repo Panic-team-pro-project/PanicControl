@@ -18,6 +18,40 @@ function reject(override: Record<string, unknown>, maxRoomPlayers = 8): void {
     expect(result.ok).toBe(false);
 }
 
+describe('validateGameManifest achievements', () => {
+    const win = { id: 'first-win', name: 'First win', description: 'Win a match' };
+
+    it('keeps the valid achievements and warns about the invalid ones', () => {
+        const result = validateGameManifest({
+            ...valid,
+            achievements: [win, { id: 'Bad_Id', name: 'x', description: 'y' }, 'nope'],
+        });
+
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.manifest.achievements).toEqual([win]);
+            expect(result.warnings).toHaveLength(2);
+        }
+    });
+
+    it('keeps the game when every achievement is invalid', () => {
+        const result = validateGameManifest({ ...valid, achievements: [{ id: 1 }] });
+
+        expect(result.ok).toBe(true);
+        if (result.ok) {
+            expect(result.manifest).not.toHaveProperty('achievements');
+            expect(result.warnings).toHaveLength(1);
+        }
+    });
+
+    it('returns no warnings for a valid list', () => {
+        expect(validateGameManifest({ ...valid, achievements: [win] })).toEqual({
+            ok: true,
+            manifest: { ...valid, achievements: [win] },
+        });
+    });
+});
+
 describe('validateGameManifest', () => {
     it('accepts a valid manifest without description', () => {
         expect(validateGameManifest(valid)).toEqual({ ok: true, manifest: valid });

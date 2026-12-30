@@ -7,8 +7,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Games: optional manifest field `achievements` (`{ id, name, description }`, up to 50); invalid entries are skipped with a server warning.
+- SDK: `ConsoleSDK.unlockAchievement(playerId, achievementId)` (event `unlock_achievement`, also allowed through the game bridge), with the new error code `UNKNOWN_ACHIEVEMENT`.
+- Server: an unlocked achievement is stored once per signed-in account; guests store nothing.
+- Server: per-game leaderboard `GET /api/games/:gameId/leaderboard` (signed-in players only): top 10 by best score, or by wins then win rate (from 5 games) when the game records no score, plus the caller's own rank.
+- Web: when the console is signed in to an account, each catalogue game card has a "Voir le classement" button that opens the game's leaderboard in a dialog, with the player's own row highlighted even outside the top 10.
+- Controller: the host reaches every button of the selected catalogue card from the phone. Left and right change the game, up and down move a visible focus inside the card (game, achievements, favourite, leaderboard), OK activates the focused element (or starts the game), and a new "Retour" button closes what is open. Favourite and leaderboard act for the account signed in on the console.
+- Protocol: `catalogue_selection` carries `focus`; new `catalogue_command` (host → server → console) and `set_console_account` (console). SDK: `ControllerSDK.catalogueFocus` and `sendCatalogueCommand`, `ConsoleSDK.setAccountSignedIn` and `onCatalogueCommand` (not in the game bundle), and `onCatalogueSelection` passes the focus as a second argument.
+- Web: signed-in players add or remove a favourite game with a star button on each catalogue game card ("Ajouter aux favoris" / "Favori"); the profile page now only lists the favourite games.
+- Web app: an Achievements section on the profile page and the achievements list on the console catalogue cards.
+- Coucou Panique: two achievements, "Premier coucou" and "Coucou en folie", and an end: the first
+  player to 20 coucous wins, and the results go to `endGame` (history and stats of signed-in players).
+
 ### Changed
 
+- Controller: on the host's catalogue d-pad, up and down no longer change the game (left and right do); they move the focus inside the selected card.
 - Web app: code organised by domain (`home/`, `console/`, `controller/`, `devtools/`, `shared/`), each split into `components/`, `hooks/` and `logic/`, with one folder per controller widget (`controller/widgets/<type>/`, CSS included) and tests mirroring `src/`; types in `*.types.ts`; the controls share one send rate limiter (`controller/logic/rateLimiter.ts`). No behaviour change. Unused template assets, unused CSS files and the unused `@use-gesture/react` dependency removed.
 - SDK: re-exports `isPlainObject`, `isNonEmptyString` and `isStringOrNull` from `common/validation` for the platform page (the web app no longer keeps its own copies).
 - Code rules: errors in the source files of every package, a new package included; the progressive setup (`cleanedPackages`, `npm run lint:cleanup`) is removed.
@@ -21,6 +36,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- SDK: `ConsoleSDK.endGame({ results })` reports a finished match (`EndGamePayload`, `GameResult`, `parseEndGamePayload`); new socket event `end_game`, allowed from a game screen page.
+- Server: records match history (last 50) and per-game statistics for signed-in players on `end_game`; `GET /api/auth/me` returns `user.history` and `user.stats`.
+- Web app: the profile page shows statistics (games played, wins, win rate, most played game, per-game table) and the match history.
+- Controller linked to a signed-in account: the phone join form uses the account nickname and avatar, lets the player choose "Jouer en invité" instead, and guests get a sign-in link that returns to the room (`returnTo`). The console player chips show avatars. `PlayerInfo.avatar` (`AvatarId | null`) and the `ControllerSDK` `token` option (sent in the Socket.IO handshake) are new.
+- Server: profile routes under `/api/auth/me` (preset avatar, favourite games, account deletion with password), public `GET /api/games`, JSON 404 for unknown `/api/*`; account error codes renamed `ApiErrorCodes`.
+- Web app: sign-up, sign-in and profile pages (avatar, favourite games, account deletion) at `/register`, `/login`, `/profile`.
+- Server: account registration, login and logout under `/api/auth` with bearer tokens (bcrypt passwords, 24 hour JWT, rate limited, disabled without `JWT_SECRET` or MongoDB), with `GET /api/auth/me`.
+- Settings: `JWT_SECRET`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`.
+- Server: MongoDB connection (`MONGO_URL`) with the `users` indexes, and a `mongo` service with a persistent volume in both Docker stacks.
+- Docs: ADR 0003 (player accounts in a single MongoDB `users` collection: options, choice, consequences) and the account data model (users document, history, stats, achievements, field dictionary, spec entities mapping).
 - Web app: developer mode virtual controllers show the controller layout chosen by the game, like a phone (a late or reconnecting controller gets the current layout), so a full game can be played without phones; the manual action form stays as a fallback.
 - Web app: the developer mode message log shows the console to game iframe (postMessage) traffic under the source "Jeu", included in the JSON export; ping/pong are left out, entries are rate-limited (10 per second per kind, 100 per second overall), and game errors (`bridge:error`) are highlighted with an "Erreur du jeu" label.
 - Console: game watchdog. A game that does not send `bridge:ready` within 15 s of the iframe load is stopped with reason `timeout`; once ready, the platform sends `bridge:ping` every 5 s and the SDK answers `bridge:pong` by itself, and 3 missed answers stop the game with reason `crashed`. Uncaught errors and unhandled rejections of the game page are reported with `bridge:error` and logged on the console page. Known limit (process isolation) documented in ADR 0002.

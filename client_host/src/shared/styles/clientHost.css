@@ -351,6 +351,13 @@
     font-weight: 700;
 }
 
+.player-chip-avatar {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
 .host-crown {
     color: var(--host-green);
 }
@@ -922,4 +929,125 @@ ul.game-grid {
     padding-left: 1.25rem;
     color: var(--host-muted);
     font-size: 12px;
+}
+
+.achievement-list {
+    margin-top: 10px;
+    color: var(--host-text);
+    font-size: 14px;
+}
+
+.achievement-list summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    cursor: pointer;
+    color: var(--host-green);
+    font-weight: 700;
+}
+
+.achievement-list summary:focus-visible {
+    outline: 3px solid var(--host-green);
+    outline-offset: 3px;
+}
+
+.achievement-list ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.game-card-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    margin-top: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--host-green);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.game-card-favorite {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    min-width: 44px;
+    margin-top: 10px;
+    margin-right: 1rem;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--host-green);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--host-green);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.game-card-favorite[aria-pressed='true'] {
+    background: var(--host-green);
+    color: #080b08;
+}
+
+.game-card-favorite:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.game-card-favorite:focus-visible,
+.game-card-link:focus-visible {
+    outline: 3px solid var(--host-green);
+    outline-offset: 3px;
+}
+
+.remote-focus {
+    outline: 4px solid var(--host-text);
+    outline-offset: 4px;
+    border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .remote-focus {
+        transition: outline-offset 120ms ease-out;
+    }
+}
+
+.leaderboard-dialog {
+    width: min(92vw, 44rem);
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 1.25rem;
+    border: 2px solid var(--host-green);
+    border-radius: 13px;
+    background: var(--host-panel);
+    color: var(--host-text);
+}
+
+.leaderboard-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.75);
+}
+
+.leaderboard-dialog-close {
+    min-width: 44px;
+    min-height: 44px;
+    margin-top: 1rem;
+    padding: 0.5rem 1.25rem;
+    border: 2px solid var(--host-green);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--host-green);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.leaderboard-dialog-close:focus-visible {
+    outline: 3px solid var(--host-green);
+    outline-offset: 3px;
 }

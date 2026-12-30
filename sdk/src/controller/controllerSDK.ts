@@ -1,4 +1,10 @@
 import { io } from 'socket.io-client';
+import {
+    isCatalogueFocus,
+    type CatalogueCommand,
+    type CatalogueFocus,
+    type CatalogueSelectionEvent,
+} from 'common/catalogue';
 import { ClientEvents, ServerEvents } from 'common/events';
 import {
     type ControllerLayout,
@@ -16,6 +22,10 @@ import type { ControllerSDKOptions, MessageMeta, PlayerState } from './controlle
 
 function createChannel(options: ControllerSDKOptions): Channel {
     if (options.serverUrl !== undefined) {
+        if (options.token !== undefined && options.token !== '') {
+            return new SocketChannel(io(options.serverUrl, { auth: { token: options.token } }));
+        }
+
         return new SocketChannel(io(options.serverUrl));
     }
     if (options.channel === undefined) {
@@ -38,6 +48,7 @@ export class ControllerSDK<
 > extends BaseSDK {
     private host = false;
     private currentSelectedGame: GameInfo | null = null;
+    private currentFocus: CatalogueFocus = 'game';
     private currentRole: string | null = null;
     private currentStatus: string | null = null;
     private currentLayout: ControllerLayout | null = null;
@@ -59,15 +70,10 @@ export class ControllerSDK<
         this.channel.on(ClientEvents.promoteToHost, () => {
             this.host = true;
         });
-        this.channel.on(
-            ClientEvents.catalogueSelection,
-            (data: { selectedGame: GameInfo | null }) => {
-                this.currentSelectedGame = resolveOptionalGameUrl(
-                    data.selectedGame,
-                    this.serverUrl,
-                );
-            },
-        );
+        this.channel.on(ClientEvents.catalogueSelection, (data: CatalogueSelectionEvent) => {
+            this.currentSelectedGame = resolveOptionalGameUrl(data.selectedGame, this.serverUrl);
+            this.currentFocus = isCatalogueFocus(data.focus) ? data.focus : 'game';
+        });
         this.channel.on(ClientEvents.gameStarted, () => this.resetGameState());
         this.channel.on(ClientEvents.gameStopped, () => this.resetGameState());
         this.channel.on(ClientEvents.controllerLayout, (data: { layout?: unknown }) => {
@@ -97,6 +103,11 @@ export class ControllerSDK<
         return this.currentSelectedGame;
     }
 
+    /** Element of the selected card the host points at; `game` means OK starts it. */
+    get catalogueFocus(): CatalogueFocus {
+        return this.currentFocus;
+    }
+
     /** Secret role given by the game, `null` when there is none. */
     get role(): string | null {
         return this.currentRole;
@@ -113,6 +124,7 @@ export class ControllerSDK<
     }
 
     private resetGameState(): void {
+        this.currentFocus = 'game';
         this.currentRole = null;
         this.currentStatus = null;
         this.currentLayout = null;
@@ -173,10 +185,20 @@ export class ControllerSDK<
 
     /**
      * Moves the catalogue selection. Host only: the server ignores it from anyone else,
-     * and outside the lobby.
+     * and outside the lobby. Left and right change the game, up and down move the focus inside
+     * its card (see `catalogueFocus`).
      */
     navigateCatalogue(direction: Direction): void {
         this.channel.emit(ServerEvents.navigateCatalogue, { direction });
+    }
+
+    /**
+     * Asks the console to activate (`activate`) the focused element of the selected card, such
+     * as opening its leaderboard, or to close what is open (`back`). Host only, in the lobby;
+     * the server ignores it otherwise. To start the game, use `startGame`.
+     */
+    sendCatalogueCommand(command: CatalogueCommand): void {
+        this.channel.emit(ServerEvents.catalogueCommand, { command });
     }
 
     /**

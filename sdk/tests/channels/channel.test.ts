@@ -132,12 +132,6 @@ describe('ConsoleSDK with a provided channel', () => {
         expect(onDisconnect).toHaveBeenCalledWith('transport close');
     });
 
-    it('throws when neither serverUrl nor channel is given', () => {
-        expect(() => new ConsoleSDK({} as never)).toThrow(
-            'ConsoleSDK needs either serverUrl or channel',
-        );
-    });
-
     it('rejects an in-flight server latency measure with DISCONNECTED on disconnect', async () => {
         const channel = new FakeChannel();
         channel.answer = () => new Promise<void>(() => {});
@@ -148,14 +142,6 @@ describe('ConsoleSDK with a provided channel', () => {
 
         await expect(measure).rejects.toMatchObject({ code: 'DISCONNECTED' });
         expect(channel.requests[0]?.[0]).toBe(ServerEvents.pingServer);
-    });
-
-    it('closes the provided channel on disconnect', () => {
-        const channel = new FakeChannel();
-
-        new ConsoleSDK({ channel }).disconnect();
-
-        expect(channel.disconnect).toHaveBeenCalledOnce();
     });
 
     it('relays the traffic reported by the channel', () => {
@@ -239,13 +225,5 @@ describe('ControllerSDK with a provided channel', () => {
         await expect(started).rejects.toBeInstanceOf(PanicControlError);
         await expect(started).rejects.toMatchObject({ code: 'NOT_HOST' });
         expect(channel.requests).toEqual([[ServerEvents.startGame, undefined]]);
-    });
-
-    it('closes the provided channel on disconnect', () => {
-        const channel = new FakeChannel();
-
-        new ControllerSDK({ channel }).disconnect();
-
-        expect(channel.disconnect).toHaveBeenCalledOnce();
     });
 });

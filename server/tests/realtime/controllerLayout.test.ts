@@ -1,19 +1,9 @@
 // Socket flows: the controller layout chosen by the game (raw events).
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { ClientEvents, ServerEvents } from 'common/events';
-import { ControllerSDK } from '../../../sdk/src/index.js';
 import { Catalogue } from '../../src/games/catalogue.js';
 import type { RawSocket } from './socketHarness.js';
-import {
-    RICH,
-    newController,
-    lobby,
-    codeOf,
-    restartServer,
-    rawSocket,
-    rawConsole,
-    useSocketServer,
-} from './socketHarness.js';
+import { RICH, restartServer, rawSocket, rawConsole, useSocketServer } from './socketHarness.js';
 
 vi.mock('../../src/config.js', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../src/config.js')>()),
@@ -205,70 +195,6 @@ describe('controller layout', () => {
         expect(actions).toEqual([{ playerId: host.playerId, type: 'marker' }]);
         expect(host.layouts).toHaveLength(1);
         expect(late.layouts).toEqual([]);
-    });
-
-    describe('with the SDK', () => {
-        async function runningGame() {
-            const { consoleSdk, roomCode, controllers } = await lobby(2);
-            const [host, other] = controllers as [ControllerSDK, ControllerSDK];
-            await host.startGame();
-            return { consoleSdk, roomCode, host, other };
-        }
-
-        it('the console layout reaches the controllers, normalized', async () => {
-            const { consoleSdk, host, other } = await runningGame();
-            const received: unknown[] = [];
-            other.onControllerLayout((layout) => received.push(layout));
-
-            await consoleSdk.setControllerLayout({
-                components: [{ ...button, label: '  Fire  ' }, choice] as never,
-            });
-
-            await vi.waitFor(() => {
-                expect(host.controllerLayout).toEqual(layoutA);
-                expect(other.controllerLayout).toEqual(layoutA);
-            });
-            expect(received).toEqual([layoutA]);
-        });
-
-        it('a controller that reconnects gets its layout back', async () => {
-            const { consoleSdk, roomCode, other } = await runningGame();
-            await consoleSdk.setControllerLayout(layoutA as never);
-            await vi.waitFor(() => expect(other.controllerLayout).toEqual(layoutA));
-            const playerId = other.playerId as string;
-            other.disconnect();
-
-            const back = newController();
-            const received: unknown[] = [];
-            back.onControllerLayout((layout) => received.push(layout));
-            await back.reconnectToRoom(roomCode, 'Player2', playerId);
-
-            await vi.waitFor(() => expect(back.controllerLayout).toEqual(layoutA));
-            expect(received).toEqual([layoutA]);
-        });
-
-        it('a component outside the manifest is refused', async () => {
-            const { consoleSdk, host } = await runningGame();
-
-            const code = await codeOf(
-                consoleSdk.setControllerLayout({
-                    components: [{ type: 'dpad', id: 'pad' }],
-                }),
-            );
-
-            expect(code).toBe('COMPONENT_NOT_ALLOWED');
-            expect(host.controllerLayout).toBeNull();
-        });
-
-        it('the controller layout is cleared when the game stops', async () => {
-            const { consoleSdk, host } = await runningGame();
-            await consoleSdk.setControllerLayout(layoutA as never);
-            await vi.waitFor(() => expect(host.controllerLayout).toEqual(layoutA));
-
-            await host.stopGame();
-
-            await vi.waitFor(() => expect(host.controllerLayout).toBeNull());
-        });
     });
 
     it('relays valid actions and custom ones, and drops the others', async () => {

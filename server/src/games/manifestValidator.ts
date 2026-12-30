@@ -6,8 +6,10 @@ import {
 } from 'common/gameManifest';
 import { isPlainObject } from 'common/validation';
 import { maxPlayersPerRoom } from '../config.js';
+import { readAchievements } from './achievementsValidator.js';
 
-export type ManifestResult = { ok: true; manifest: GameManifest } | { ok: false; reason: string };
+type ManifestResult =
+    { ok: true; manifest: GameManifest; warnings?: string[] } | { ok: false; reason: string };
 
 const idPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const versionPattern = /^\d+\.\d+\.\d+$/;
@@ -70,14 +72,12 @@ function readEntry(value: unknown): GameEntry | { error: string } {
         return { error: 'entry must be an object with screen' };
     }
 
-    const raw = value;
-    for (const key of Object.keys(raw)) {
-        if (key !== 'screen') {
-            return { error: `entry has an unknown key "${key}"` };
-        }
+    const unknownKey = Object.keys(value).find((key) => key !== 'screen');
+    if (unknownKey !== undefined) {
+        return { error: `entry has an unknown key "${unknownKey}"` };
     }
 
-    const screen = readEntryPath(raw.screen);
+    const screen = readEntryPath(value.screen);
     if (screen === undefined) {
         return {
             error: 'entry.screen must be a relative path to an .html file inside the game folder',
@@ -203,5 +203,10 @@ export function validateGameManifest(
         manifest.description = description;
     }
 
-    return { ok: true, manifest };
+    const { achievements, warnings } = readAchievements(raw.achievements);
+    if (achievements) {
+        manifest.achievements = achievements;
+    }
+
+    return warnings.length > 0 ? { ok: true, manifest, warnings } : { ok: true, manifest };
 }

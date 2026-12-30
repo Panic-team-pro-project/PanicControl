@@ -19,18 +19,19 @@ games/color-rush/
 
 ## Fields
 
-| Field                   | Type     | Constraints                                                                                                                       |
-| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                    | string   | kebab-case (`a-z`, `0-9`, single dashes), 3 to 40 characters, equal to the folder name                                            |
-| `name`                  | string   | 1 to 50 characters (trimmed)                                                                                                      |
-| `version`               | string   | `x.y.z`, digits only                                                                                                              |
-| `minPlayers`            | integer  | from 1 to the room limit (`MAX_PLAYERS_PER_ROOM`, default 8), not greater than `maxPlayers`                                       |
-| `maxPlayers`            | integer  | from 1 to the room limit                                                                                                          |
-| `durationMinutes`       | integer  | from 1 to 180                                                                                                                     |
-| `controllerComponents`  | string[] | non-empty, no duplicates, among `button`, `dpad`, `joystick`, `touch`, `text`, `choice`, `drawing`, `motion`                      |
-| `accessibilityFeatures` | string[] | may be empty, no duplicates, among `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`, `noFlashing`, `noVibration` |
-| `entry`                 | object   | `{ "screen": "<file>.html" }`, `screen` required, no other key                                                                    |
-| `description`           | string   | optional, at most 200 characters                                                                                                  |
+| Field                   | Type     | Constraints                                                                                                                             |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | string   | kebab-case (`a-z`, `0-9`, single dashes), 3 to 40 characters, equal to the folder name                                                  |
+| `name`                  | string   | 1 to 50 characters (trimmed)                                                                                                            |
+| `version`               | string   | `x.y.z`, digits only                                                                                                                    |
+| `minPlayers`            | integer  | from 1 to the room limit (`MAX_PLAYERS_PER_ROOM`, default 8), not greater than `maxPlayers`                                             |
+| `maxPlayers`            | integer  | from 1 to the room limit                                                                                                                |
+| `durationMinutes`       | integer  | from 1 to 180                                                                                                                           |
+| `controllerComponents`  | string[] | non-empty, no duplicates, among `button`, `dpad`, `joystick`, `touch`, `text`, `choice`, `drawing`, `motion`                            |
+| `accessibilityFeatures` | string[] | may be empty, no duplicates, among `colorBlind`, `textSize`, `slowDown`, `textToSpeech`, `subtitles`, `noFlashing`, `noVibration`       |
+| `entry`                 | object   | `{ "screen": "<file>.html" }`, `screen` required, no other key                                                                          |
+| `description`           | string   | optional, at most 200 characters                                                                                                        |
+| `achievements`          | object[] | optional, at most 50 entries `{ id, name, description }`: `id` kebab-case up to 64 characters, `name` up to 60, `description` up to 200 |
 
 Unknown fields are ignored (dropped).
 
@@ -48,6 +49,8 @@ Unknown fields are ignored (dropped).
   listed here is refused with `COMPONENT_NOT_ALLOWED`. `drawing` can be declared but layouts do not
   support it yet.
 - `accessibilityFeatures`: which accessibility options your game supports. Shown in the catalogue.
+- `achievements`: the achievements your game can unlock with `sdk.unlockAchievement`. Shown in the
+  catalogue and on the profile of signed-in players.
 - `entry`: the screen page of the game.
 
 ### `entry`
@@ -114,7 +117,7 @@ What this means for your code:
 ## How the catalogue uses it
 
 The console shows one card per valid game with its name, description, player range, duration and
-accessibility features. The catalogue is sorted by game name (`localeCompare`), so the initially selected game is the
+accessibility features, plus the list of achievements when the game declares some. The catalogue is sorted by game name (`localeCompare`), so the initially selected game is the
 first by name. The host navigates with the d-pad on their phone. Games receive their own
 manifest, plus its `screenUrl`, through `sdk.game` and `onGameStarted`.
 
@@ -123,6 +126,10 @@ manifest, plus its `screenUrl`, through `sdk.game` and `onGameStarted`.
 At startup the server checks every folder of `games/`. A package with a missing or invalid manifest,
 or a missing entry file, is skipped (and not served). The server logs one warning naming the folder and the reason;
 it does not crash and the other games stay available.
+
+Invalid `achievements` entries (wrong shape, id not kebab-case, text too long, duplicate id after
+the first) are skipped with a server warning, and entries beyond 50 are dropped; the game stays in
+the catalogue.
 
 ## Add a game
 

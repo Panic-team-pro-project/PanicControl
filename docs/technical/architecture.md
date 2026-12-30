@@ -187,9 +187,13 @@ The job is named "Tests and Coverage" but there is no coverage step yet.
 
 ## Decisions
 
-Architecture decisions are recorded in [docs/adr/](../adr/). Current record:
+Architecture decisions are recorded in [docs/adr/](../adr/). Current records:
 [ADR 0001: game packages and launch](../adr/0001-game-packages-and-launch.md) (package format, launch
-flow, channel abstraction, alternatives). Team rules: [commit rules](../COMMIT_RULES.md),
+flow, channel abstraction, alternatives),
+[ADR 0002: games in sandboxed iframes with a postMessage bridge](../adr/0002-game-iframes-and-postmessage-bridge.md)
+and
+[ADR 0003: accounts in a single MongoDB `users` collection](../adr/0003-account-storage-single-users-collection.md).
+Team rules: [commit rules](../COMMIT_RULES.md),
 [good practice](../GOOD_PRACTICE.md), [CONTRIBUTING](../../CONTRIBUTING.md).
 
 ## Not yet available

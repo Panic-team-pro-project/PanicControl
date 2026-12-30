@@ -4,6 +4,7 @@ import { validatePlayerName } from '../../moderation/pseudoFilter.js';
 import { generatePlayerId } from '../../rooms/ids.js';
 import { Player } from '../../rooms/player.js';
 import type { Room } from '../../rooms/room.js';
+import type { SocketAccount } from '../realtime.types.js';
 import type { RealtimeManager } from '../realtimeManager.js';
 
 function refuse(socket: Socket, message: string): undefined {
@@ -12,16 +13,27 @@ function refuse(socket: Socket, message: string): undefined {
     return undefined;
 }
 
-function reconnectPlayer(socket: Socket, player: Player, playerName: string): Player | undefined {
+function reconnectPlayer(
+    socket: Socket,
+    player: Player,
+    typedName: string,
+    account: SocketAccount | undefined,
+): Player | undefined {
     if (player.isConnected) {
-        console.log(`❌ Reconnexion refusée, joueur déjà connecté : ${player.playerId}`);
         return refuse(socket, 'This player is already connected.');
     }
+    if (player.account && account && player.account.userId !== account.userId) {
+        return refuse(socket, 'This player is linked to another account.');
+    }
+    if (!player.account && account && !validatePlayerName(typedName)) {
+        return refuse(socket, 'Invalid player name');
+    }
 
-    console.log(`🔄 Joueur ${player.name} (${socket.id}) s'est reconnecté avec succès.`);
     player.socketId = socket.id;
     player.isConnected = true;
-    player.name = playerName;
+    if (!player.account) {
+        player.name = typedName;
+    }
     player.resetDisconnectTimer();
 
     return player;
@@ -31,18 +43,15 @@ function addPlayer(
     socket: Socket,
     room: Room,
     playerId: string,
-    playerName: string,
+    typedName: string,
+    account: SocketAccount | undefined,
 ): Player | undefined {
-    const isHost = room.players.length === 0;
-    if (isHost) {
-        console.log(
-            `⚠️ Le salon ${room.roomCode} est vide. Le joueur ${playerName} (${socket.id}) devient l'hôte.`,
-        );
+    const name = account?.nickname ?? typedName;
+    const player = new Player(socket.id, playerId, name, room.players.length === 0);
+    if (account) {
+        player.account = { userId: account.userId, avatar: account.avatar };
     }
-
-    const player = new Player(socket.id, playerId, playerName, isHost);
     if (!room.addPlayer(player)) {
-        console.log(`⚠️ Salon complet : ${room.roomCode}`);
         return refuse(socket, 'Room is full');
     }
 
@@ -52,18 +61,24 @@ function addPlayer(
 function seatPlayer(
     socket: Socket,
     room: Room,
-    playerName: string,
+    typedName: string,
     playerId: string | undefined,
 ): Player | undefined {
+    const account = socket.data.account as SocketAccount | undefined;
     const id = playerId || generatePlayerId();
-    console.log(
-        `🔑 Tentative de connexion du joueur ${playerName} (${socket.id}) au salon ${room.roomCode} newPlayerId: ${id}`,
-    );
     const known = room.findPlayer(id);
+    if (known) {
+        return reconnectPlayer(socket, known, typedName, account);
+    }
 
-    return known
-        ? reconnectPlayer(socket, known, playerName)
-        : addPlayer(socket, room, id, playerName);
+    const linked = account ? room.findPlayerByAccount(account.userId) : undefined;
+    if (linked?.isConnected) {
+        return refuse(socket, 'This account is already in the room.');
+    }
+
+    return linked
+        ? reconnectPlayer(socket, linked, typedName, account)
+        : addPlayer(socket, room, id, typedName, account);
 }
 
 function joinRoom(
@@ -84,12 +99,10 @@ function joinRoom(
 
     const room = realtime.rooms.getRoom(roomCode);
     if (!room) {
-        console.log(`❌ Salon introuvable : ${roomCode}`);
         refuse(socket, 'Room not found');
         return;
     }
-    if (!validatePlayerName(playerName)) {
-        console.log(`❌ Nom de joueur invalide : ${playerName}`);
+    if (!socket.data.account && !validatePlayerName(playerName)) {
         refuse(socket, 'Invalid player name');
         return;
     }
@@ -102,7 +115,6 @@ function joinRoom(
     socket.join(roomCode);
     socket.data.roomCode = roomCode;
 
-    console.log(`📱 Joueur ${playerName} (${socket.id}) a rejoint ${roomCode}`);
     socket.emit(ClientEvents.playerJoined, { playerId: player.playerId, isHost: player.isHost });
     realtime.emitPlayerView(socket, room, player);
     realtime.emitPlayers(room);

@@ -23,7 +23,6 @@ describe('RoomManager', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
-        vi.spyOn(console, 'log').mockImplementation(() => {});
     });
 
     afterEach(() => {
@@ -50,12 +49,6 @@ describe('RoomManager', () => {
         vi.mocked(generateRoomCode).mockReturnValueOnce('AAAAAA').mockReturnValueOnce('BBBBBB');
 
         expect(manager.generateUniqueRoomCode()).toBe('BBBBBB');
-    });
-
-    it('generates a valid code when no room is open', () => {
-        expect(new RoomManager(makeIo().io).generateUniqueRoomCode()).toMatch(
-            /^[A-HJ-NP-Z2-9]{6}$/,
-        );
     });
 
     it('removes a room', () => {

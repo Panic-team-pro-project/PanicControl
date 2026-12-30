@@ -14,6 +14,7 @@ const defaultMessages: Record<ErrorCode, string> = {
     [ErrorCodes.playerNotFound]: 'Player not found',
     [ErrorCodes.playerDisconnected]: 'Player is disconnected',
     [ErrorCodes.componentNotAllowed]: 'A component is not declared by the game',
+    [ErrorCodes.unknownAchievement]: 'This achievement is not declared by the game',
 };
 
 export function replyOk(ack: unknown): void {
@@ -31,8 +32,4 @@ export function replyError(
         (ack as Ack)({ ok: false, error: { code, message } });
     }
     return undefined;
-}
-
-export function ignore(event: string, reason: string): void {
-    console.warn(`⚠️ ${event} ignoré : ${reason}`);
 }

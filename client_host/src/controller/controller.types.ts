@@ -1,8 +1,16 @@
-import type { ControllerLayout, ControllerSDK, GameManifest, GameStopReason } from 'sdk';
+import type {
+    CatalogueFocus,
+    ControllerLayout,
+    ControllerSDK,
+    GameManifest,
+    GameStopReason,
+} from 'sdk';
+import type { AvatarId } from 'common/accounts';
 
 export interface ControllerState {
     isHost: boolean;
     selectedGame: GameManifest | null;
+    catalogueFocus: CatalogueFocus;
     game: GameManifest | null;
     role: string | null;
     status: string | null;
@@ -17,4 +25,19 @@ export interface ControllerSession {
     feedback: string;
     joining: boolean;
     join: (code: string, name: string) => Promise<boolean>;
+}
+
+export interface JoinIdentityInput {
+    status: 'loading' | 'guest' | 'signedIn';
+    nickname: string | null;
+    avatar: AvatarId | null;
+    token: string | null;
+    playAsGuest: boolean;
+}
+
+export interface JoinIdentity {
+    mode: 'pending' | 'account' | 'guest';
+    token: string | null;
+    lockedName: string | null;
+    avatar: AvatarId | null;
 }

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PanicControlError } from 'sdk';
 import type { GameManifest } from 'sdk';
-import { dpadButtons, actionErrorMessage } from '../../../src/controller/logic/controllerUi';
+import {
+    accountAlreadyInRoom,
+    actionErrorMessage,
+    joinRefusalMessage,
+    okButtonLabel,
+    playerAlreadyConnected,
+    playerLinkedToOtherAccount,
+} from '../../../src/controller/logic/controllerUi';
 
 const DUO: GameManifest = {
     id: 'duo',
@@ -77,14 +84,30 @@ describe('actionErrorMessage', () => {
     });
 });
 
-describe('dpadButtons', () => {
-    it('has the 4 directions, each with a French label', () => {
-        expect(dpadButtons.map((button) => button.direction).sort()).toEqual([
-            'down',
-            'left',
-            'right',
-            'up',
-        ]);
-        expect(dpadButtons.every((button) => button.label.length > 0)).toBe(true);
+describe('joinRefusalMessage', () => {
+    it('translates the account and seat refusals', () => {
+        expect(joinRefusalMessage(new Error(accountAlreadyInRoom))).toBe(
+            'Ton compte est déjà dans ce salon sur un autre appareil.',
+        );
+        expect(joinRefusalMessage(new Error(playerLinkedToOtherAccount))).toBe(
+            'Cette place appartient à un autre compte.',
+        );
+        expect(joinRefusalMessage(new Error(playerAlreadyConnected))).toBe(
+            'Ta place est encore active. Réessaie dans quelques secondes.',
+        );
+    });
+
+    it('returns null for anything else', () => {
+        expect(joinRefusalMessage(new Error('boom'))).toBeNull();
+        expect(joinRefusalMessage('boom')).toBeNull();
+    });
+});
+
+describe('okButtonLabel', () => {
+    it('names what OK does on the focused element', () => {
+        expect(okButtonLabel('game', false)).toBe('OK — Lancer le jeu');
+        expect(okButtonLabel('leaderboard', false)).toBe('OK — Voir le classement');
+        expect(okButtonLabel('favorite', false)).toBe('OK — Ajouter ou retirer des favoris');
+        expect(okButtonLabel('game', true)).toBe('Lancement…');
     });
 });

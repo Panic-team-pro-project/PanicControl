@@ -101,6 +101,34 @@ describe('malformed requests and leaks', () => {
         },
     );
 
+    const consoleOnlyEvents = [
+        ServerEvents.sendPrivateMessage,
+        ServerEvents.setPlayerRole,
+        ServerEvents.setPlayerStatus,
+        ServerEvents.setControllerLayout,
+        ServerEvents.endGame,
+        ServerEvents.unlockAchievement,
+    ];
+
+    it.each(consoleOnlyEvents)('%s is reserved to the console during a game', async (event) => {
+        const { consoleSocket, host } = await rawGame();
+        const outsider = rawSocket();
+
+        expect(await consoleSocket.emitWithAck(event, {})).toMatchObject({
+            ok: false,
+            error: { code: 'NO_GAME_RUNNING' },
+        });
+        await host.socket.emitWithAck(ServerEvents.startGame, {});
+        expect(await host.socket.emitWithAck(event, {})).toMatchObject({
+            ok: false,
+            error: { code: 'NOT_CONSOLE' },
+        });
+        expect(await outsider.emitWithAck(event, {})).toMatchObject({
+            ok: false,
+            error: { code: 'NOT_IN_ROOM' },
+        });
+    });
+
     it('a controller never receives the player list nor the ID of a player who drops', async () => {
         const consoleSdk = newConsole();
         const roomCode = await consoleSdk.createRoom();

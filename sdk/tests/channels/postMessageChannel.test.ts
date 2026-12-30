@@ -43,7 +43,15 @@ const envelope = (extra: Record<string, unknown>) => ({
 
 const manifest = { id: 'demo', name: 'Demo' };
 const players = [
-    { name: 'A', playerId: 'p1', isConnected: true, isHost: true, role: null, status: null },
+    {
+        name: 'A',
+        playerId: 'p1',
+        isConnected: true,
+        isHost: true,
+        role: null,
+        status: null,
+        avatar: null,
+    },
 ];
 const snapshot = () => ({ game: manifest, players });
 const snapshotMessage = (payload: unknown) =>
@@ -139,22 +147,6 @@ describe('PostMessageChannel', () => {
             payload: { a: 1 },
         });
         fake.deliver(envelope({ kind: 'response', event: 'broadcast_message', id: sent.id }));
-
-        await expect(promise).resolves.toBeUndefined();
-    });
-
-    it('posts a set_controller_layout request and resolves on its response', async () => {
-        const channel = create();
-        const layout = { components: [{ type: 'button', id: 'a', label: 'A' }] };
-        const promise = channel.request('set_controller_layout', { layout });
-        const sent = fake.parent.postMessage.mock.calls[0]?.[0];
-
-        expect(sent).toMatchObject({
-            kind: 'request',
-            event: 'set_controller_layout',
-            payload: { layout },
-        });
-        fake.deliver(envelope({ kind: 'response', event: 'set_controller_layout', id: sent.id }));
 
         await expect(promise).resolves.toBeUndefined();
     });

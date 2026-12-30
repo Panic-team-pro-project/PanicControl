@@ -1,3 +1,4 @@
+import type { AchievementDefinition } from '../achievements/index.js';
 import type { AccessibilityFeature, ControllerComponent } from './gameManifest.js';
 
 export interface GameEntry {
@@ -15,6 +16,17 @@ export interface GameManifest {
     accessibilityFeatures: AccessibilityFeature[];
     entry: GameEntry;
     description?: string;
+    achievements?: AchievementDefinition[];
 }
 
 export type GameInfo = GameManifest & { screenUrl: string };
+
+export interface GameSummary {
+    id: string;
+    name: string;
+    achievements?: AchievementDefinition[];
+}
+
+export interface GamesListResponse {
+    games: GameSummary[];
+}

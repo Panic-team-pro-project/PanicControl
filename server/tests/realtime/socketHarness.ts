@@ -7,10 +7,12 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { ClientEvents, ServerEvents } from 'common/events';
 import type { GameInfo } from 'common/gameManifest';
 import { ConsoleSDK, ControllerSDK, PanicControlError } from '../../../sdk/src/index.js';
+import { SocketChannel } from '../../../sdk/src/channels/socketChannel.js';
 import type { PlayerListInfo } from '../../../sdk/src/index.js';
 // The SDK hides its socket, and some cases need a client that sends what the SDK never would
 import { io as rawIo } from '../../../sdk/node_modules/socket.io-client/build/esm/index.js';
 import type { Socket as RawSocket } from '../../../sdk/node_modules/socket.io-client/build/esm/index.js';
+import type { AccountsOptions } from '../../src/accounts/accounts.types.js';
 import { Catalogue } from '../../src/games/catalogue.js';
 import { SocketManager } from '../../src/realtime/socketManager.js';
 
@@ -44,7 +46,13 @@ export function manifest(
 
 // Sorted by name by the catalogue: Duo, Party, Zeta. Duo is selected when a room is created.
 export const DUO = manifest('duo', 'Duo', 2, 2);
-export const PARTY = manifest('party', 'Party', 1, 8);
+export const PARTY: GameInfo = {
+    ...manifest('party', 'Party', 1, 8),
+    achievements: [
+        { id: 'first-win', name: 'First win', description: 'Win a match' },
+        { id: 'perfect-round', name: 'Perfect round', description: 'Lose no life' },
+    ],
+};
 export const ZETA = manifest('zeta', 'Zeta', 1, 8);
 // Alone in its catalogue in the controller layout tests
 export const RICH = manifest('rich', 'Rich', 1, 8, ['button', 'choice', 'text']);
@@ -53,10 +61,10 @@ let io: Server;
 let url: string;
 const clients: { disconnect(): void }[] = [];
 
-async function startServer(catalogue: Catalogue): Promise<void> {
+async function startServer(catalogue: Catalogue, accounts?: AccountsOptions): Promise<void> {
     const httpServer = createServer();
     io = new Server(httpServer);
-    new SocketManager(io, catalogue);
+    new SocketManager(io, catalogue, accounts);
 
     await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
@@ -70,12 +78,11 @@ async function stopServer(): Promise<void> {
 }
 
 // Starts a server with the Duo, Party and Zeta games before each test and stops it after
-export function useSocketServer(): void {
+export function useSocketServer(accounts?: () => AccountsOptions | undefined): void {
     beforeEach(async () => {
-        vi.spyOn(console, 'log').mockImplementation(() => {});
         vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-        await startServer(new Catalogue([ZETA, DUO, PARTY]));
+        await startServer(new Catalogue([ZETA, DUO, PARTY]), accounts?.());
     });
 
     afterEach(async () => {
@@ -91,8 +98,11 @@ export function newConsole(): ConsoleSDK {
     return sdk;
 }
 
-export function newController(): ControllerSDK {
-    const sdk = new ControllerSDK({ serverUrl: url });
+export function newController(token?: string): ControllerSDK {
+    const sdk =
+        token === undefined
+            ? new ControllerSDK({ serverUrl: url })
+            : new ControllerSDK({ channel: new SocketChannel(rawIo(url, { auth: { token } })) });
     clients.push(sdk);
     return sdk;
 }
@@ -102,11 +112,6 @@ export function watchPlayers(consoleSdk: ConsoleSDK): PlayerListInfo[][] {
     const updates: PlayerListInfo[][] = [];
     consoleSdk.onUpdatePlayers((players) => updates.push(players));
     return updates;
-}
-
-// Number of sockets connected to the server
-export function connectedSockets(): number {
-    return io.sockets.sockets.size;
 }
 
 // Arguments of every call of a listener, in order
@@ -135,7 +140,7 @@ export async function lobby(
 
 // The host moves the selection from Duo to Party, which accepts any number of players
 export async function selectParty(host: ControllerSDK): Promise<void> {
-    host.navigateCatalogue('down');
+    host.navigateCatalogue('right');
     await vi.waitFor(() => expect(host.selectedGame?.id).toBe('party'));
 }
 

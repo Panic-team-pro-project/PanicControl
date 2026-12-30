@@ -1,19 +1,36 @@
 import type { JSX } from 'react';
-import type { GameManifest } from 'sdk';
+import type { CatalogueFocus, GameManifest } from 'sdk';
+import { useAccount } from '../../account/hooks/useAccount';
+import GameCardActions from './GameCardActions';
 import { featureLabels, playersLabel } from '../logic/catalogueLabels';
+import type { CardPanel, GameCardFavorite } from '../console.types';
+
+function cardClass(isSelected: boolean, focused: boolean): string {
+    const selected = isSelected ? ' console-game-card-selected' : '';
+
+    return `console-game-card${selected}${focused ? ' remote-focus-card' : ''}`;
+}
 
 export default function GameCard({
     game,
     isSelected,
+    favorite,
+    remoteFocus,
+    panel,
+    onPanelChange,
 }: {
     game: GameManifest;
     isSelected: boolean;
+    favorite?: GameCardFavorite;
+    remoteFocus: CatalogueFocus;
+    panel: CardPanel | null;
+    onPanelChange: (panel: CardPanel | null) => void;
 }): JSX.Element {
+    const { status } = useAccount();
+
     return (
         <li
-            className={
-                isSelected ? 'console-game-card console-game-card-selected' : 'console-game-card'
-            }
+            className={cardClass(isSelected, isSelected && remoteFocus === 'game')}
             aria-current={isSelected ? 'true' : undefined}
         >
             <div className="game-details">
@@ -32,6 +49,14 @@ export default function GameCard({
                         ))}
                     </ul>
                 )}
+                <GameCardActions
+                    game={game}
+                    remoteFocus={isSelected ? remoteFocus : null}
+                    panel={panel}
+                    onPanelChange={onPanelChange}
+                    favorite={favorite}
+                    signedIn={status === 'signedIn'}
+                />
             </div>
         </li>
     );

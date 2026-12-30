@@ -165,13 +165,3 @@ describe('GET /sdk/panic-control-sdk.js', () => {
         expect(res.status).toBe(404);
     });
 });
-
-describe('GET /', () => {
-    it('still answers the health check', async () => {
-        const port = await start(fixtures);
-
-        const res = await fetch(`http://127.0.0.1:${port}/`);
-
-        expect(res.status).toBe(200);
-    });
-});

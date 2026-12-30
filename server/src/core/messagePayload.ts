@@ -1,9 +1,9 @@
 import { isPlainObject } from 'common/validation';
 import { maxMessageBytes } from '../config.js';
 
-export type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
+type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export interface GameMessage {
+interface GameMessage {
     type: string;
     data: unknown;
 }

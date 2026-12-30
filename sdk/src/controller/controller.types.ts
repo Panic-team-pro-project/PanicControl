@@ -6,6 +6,8 @@ export type ControllerSDKOptions = TransportOptions & {
     playerId?: string;
     /** Logs connection events to the browser console. Off by default. */
     debug?: boolean;
+    /** Account session token sent in the Socket.IO handshake. Omit it to join as a guest. Ignored when `channel` is given. */
+    token?: string;
 };
 
 /** What the screen decided about one player. Both are `null` until the game sets them. */

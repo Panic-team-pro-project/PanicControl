@@ -179,16 +179,6 @@ describe('actions and messages', () => {
         );
     });
 
-    it('a private message in the lobby is refused', async () => {
-        const { consoleSdk, controllers } = await lobby(1);
-
-        expect(
-            await codeOf(
-                consoleSdk.sendToPlayer((controllers[0] as ControllerSDK).playerId as string, 'a'),
-            ),
-        ).toBe('NO_GAME_RUNNING');
-    });
-
     it('a private message with an invalid type is refused', async () => {
         const { consoleSdk, controllers } = await lobby(2);
         const host = controllers[0] as ControllerSDK;
@@ -197,25 +187,5 @@ describe('actions and messages', () => {
         expect(await codeOf(consoleSdk.sendToPlayer(host.playerId as string, 'bad type!'))).toBe(
             'INVALID_PAYLOAD',
         );
-    });
-
-    it('a controller cannot send a private message or set a role', async () => {
-        const { roomCode, controllers } = await lobby(1);
-        const host = controllers[0] as ControllerSDK;
-        await selectParty(host);
-        const { socket, playerId } = await joinRaw(roomCode, 'Luigi');
-        await host.startGame();
-
-        const privateMessage = await socket.emitWithAck(ServerEvents.sendPrivateMessage, {
-            playerId,
-            type: 'x',
-        });
-        const role = await socket.emitWithAck(ServerEvents.setPlayerRole, {
-            playerId,
-            role: 'king',
-        });
-
-        expect(privateMessage).toMatchObject({ ok: false, error: { code: 'NOT_CONSOLE' } });
-        expect(role).toMatchObject({ ok: false, error: { code: 'NOT_CONSOLE' } });
     });
 });

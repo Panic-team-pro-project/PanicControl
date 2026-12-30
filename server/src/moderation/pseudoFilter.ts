@@ -18,17 +18,14 @@ const profanityFilter = new Filter({
     ],
 });
 
+const maxNameLength = 20;
+
 export function validatePlayerName(name: string): boolean {
-    const trimmedName = name.trim();
+    const trimmed = name.trim();
 
-    if (trimmedName.length === 0 || trimmedName.length > 20) {
-        return false;
-    }
-
-    const lowerCaseName = trimmedName.toLowerCase();
-    if (profanityFilter.isProfane(lowerCaseName)) {
-        return false;
-    }
-
-    return true;
+    return (
+        trimmed.length > 0 &&
+        trimmed.length <= maxNameLength &&
+        !profanityFilter.isProfane(trimmed.toLowerCase())
+    );
 }
